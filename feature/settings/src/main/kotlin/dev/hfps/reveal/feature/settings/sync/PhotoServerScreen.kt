@@ -340,7 +340,7 @@ fun PhotoServerScreen(
  * Stateless Photo server screen (screenshots, tests). [now] formats "last sync" (fixed in screenshots);
  * [confirmUnpair] and [pairAgainOpen] open it with that sheet shown.
  */
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun PhotoServerContent(
     state: SyncUiState,

@@ -153,6 +153,7 @@ private fun NotPaired(actions: BackupActions) {
     }
 }
 
+@Suppress("LongMethod")
 @Composable
 private fun Paired(state: BackupUiState, actions: BackupActions) {
     val options = state.options
@@ -178,7 +179,8 @@ private fun Paired(state: BackupUiState, actions: BackupActions) {
             onCheckedChange = { actions.onOptions(options.copy(originalsWifiOnly = it)) },
             modifier = Modifier.testTag(SyncTags.WIFI_ONLY),
         )
-        // Hand-offs: the folders' two modes, "Only photos you edit" by default (FIX/W); a choice only with originals on.
+        // Hand-offs: the folders' two modes, "Only photos you edit" by default (FIX/W); a choice only with originals
+        // on.
         HfpsSwitchRow(
             title = stringResource(R.string.sync_handoff_backup),
             subtitle = stringResource(

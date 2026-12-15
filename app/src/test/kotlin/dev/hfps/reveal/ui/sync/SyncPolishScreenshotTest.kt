@@ -35,7 +35,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** FIX/W goldens: the conflict chooser (Settings -> Storage is in `SettingsScreenshotTest`). Fictional device names, synthetic pictures. */
+/**
+ * FIX/W goldens: the conflict chooser (Settings -> Storage is in `SettingsScreenshotTest`). Fictional device names,
+ * synthetic pictures.
+ */
 internal object PolishSamples {
     private const val NOW = 1_762_851_600_000L
 

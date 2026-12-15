@@ -36,6 +36,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /** Every row of the grouped structure on one page (ADR 0005 "Grouped structure"), with sample text only. */
+@Suppress("LongMethod")
 @Composable
 internal fun GroupedSample() {
     HfpsGroupedScaffold(

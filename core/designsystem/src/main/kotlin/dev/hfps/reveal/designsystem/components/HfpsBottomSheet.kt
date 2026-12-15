@@ -42,11 +42,13 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  *
  * It opens fully expanded, with no half-height stop (`skipPartiallyExpanded`), so **one back always closes it**.
  * With a half-height stop, Material's sheet takes back from the expanded state as "collapse to half" whenever the
- * content is taller than half the window: a sheet whose content grows after it opened (details that load after it opens)
+ * content is taller than half the window: a sheet whose content grows after it opened (details that load after it
+ * opens)
  * gains that stop while expanded, and on a shorter window (a phone at 450 dpi, a larger font) back only collapsed it.
  *
  * On wide windows (tablets, unfolded foldables, >= [DialogMinWidth]) the same content opens as a centred dialog
- * (docs/plan/ux.md: "dialogs/side sheets on tablets"), like [RevealBottomSheet]: a bottom drawer across a 1280dp screen is far from the hand
+ * (docs/plan/ux.md: "dialogs/side sheets on tablets"), like [RevealBottomSheet]: a bottom drawer across a 1280dp
+ * screen is far from the hand
  * and stretches the form.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -111,7 +113,7 @@ fun HfpsBottomSheet(
                 Modifier
                     .padding(top = 10.dp, bottom = 8.dp)
                     .size(36.dp, 4.dp)
-                    .background(lerp(c.card, c.mutedForeground, 0.45f), RoundedCornerShape(2.dp)),
+                    .background(lerp(c.card, c.mutedForeground, HANDLE_MIX), RoundedCornerShape(2.dp)),
             )
         },
         content = body,
@@ -127,3 +129,6 @@ fun HfpsSheetActions(modifier: Modifier = Modifier, content: @Composable RowScop
         content = content,
     )
 }
+
+/** The handle's colour: between the card and the muted text (the switch's off track too). */
+internal const val HANDLE_MIX = 0.45f

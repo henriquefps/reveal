@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -144,7 +145,7 @@ fun HfpsSwitchRow(
 private fun HfpsSwitch(on: Boolean) {
     val c = RevealTheme.colors
     val x by animateDpAsState(if (on) 18.dp else 0.dp, label = "thumb")
-    val off = lerp(c.card, c.mutedForeground, 0.45f)
+    val off = lerp(c.card, c.mutedForeground, HANDLE_MIX)
     val thumb = when {
         on -> c.primaryForeground
         c.isDark -> c.foreground
@@ -156,7 +157,13 @@ private fun HfpsSwitch(on: Boolean) {
             .background(if (on) c.primary else off, CircleShape)
             .padding(3.dp),
     ) {
-        Box(Modifier.offset(x = x).size(20.dp).shadow(1.dp, CircleShape).background(thumb, CircleShape))
+        Box(
+            Modifier
+                .offset { IntOffset(x.roundToPx(), 0) }
+                .size(20.dp)
+                .shadow(1.dp, CircleShape)
+                .background(thumb, CircleShape),
+        )
     }
 }
 

@@ -1,39 +1,53 @@
 package dev.hfps.reveal.feature.settings
 
+import android.text.format.Formatter
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.hfps.reveal.designsystem.components.RevealScaffold
-import dev.hfps.reveal.designsystem.components.RevealTopBar
+import dev.hfps.reveal.data.storage.AppStorage
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
+import dev.hfps.reveal.designsystem.theme.ThemeMode
+import dev.hfps.reveal.feature.settings.appearance.AppLanguage
 import dev.hfps.reveal.feature.settings.appearance.AppearanceScreen
+import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
+import dev.hfps.reveal.feature.settings.appearance.ThemeModeStore
+import dev.hfps.reveal.feature.settings.appearance.label
 import dev.hfps.reveal.feature.settings.editing.EditingScreen
 import dev.hfps.reveal.feature.settings.folders.FoldersAccessScreen
 import dev.hfps.reveal.feature.settings.storage.StorageScreen
 import dev.hfps.reveal.feature.settings.sync.BackupSyncScreen
 import dev.hfps.reveal.feature.settings.sync.PhotoServerScreen
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceScreen
-import dev.hfps.reveal.feature.settings.sync.statusTitle
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
+import dev.hfps.reveal.sync.files.ServerFiles
+import dev.hfps.reveal.sync.thumbs.LibraryThumbs
 import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /**
  * The entries of the Settings hub, top to bottom: each opens its own screen. A new setting goes into the screen of
@@ -49,19 +63,52 @@ enum class SettingsEntry(val tag: String) {
     ABOUT("settings_about"),
 }
 
-/** What the hub's rows say about the server (the only entry whose subtitle changes). */
+/** The values the hub's rows show: the server's name (null = not paired), the theme and language, the space used. */
 @Immutable
-data class SettingsHubState(val server: String? = null, val status: SyncStatus = SyncStatus())
+data class SettingsHubState(
+    val server: String? = null,
+    val status: SyncStatus = SyncStatus(),
+    val theme: ThemeMode = ThemeMode.System,
+    val language: LanguageChoice = LanguageChoice.SYSTEM,
+    /** What Reveal stores on this device; null while measuring. */
+    val storageBytes: Long? = null,
+)
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(sync: SyncRepository) : ViewModel() {
-    val state: StateFlow<SettingsHubState> = combine(sync.account, sync.status) { account, status ->
-        SettingsHubState(account?.let { it.serverName.ifBlank { it.url } }, status)
+class SettingsViewModel @Inject constructor(
+    sync: SyncRepository,
+    themes: ThemeModeStore,
+    private val language: AppLanguage,
+    private val storage: AppStorage,
+    // Made here so their caches are registered with the budget before they are measured (as Cache and storage does).
+    @Suppress("unused") private val serverFiles: ServerFiles,
+    @Suppress("unused") private val libraryThumbs: LibraryThumbs,
+) : ViewModel() {
+    private val storageBytes = MutableStateFlow<Long?>(null)
+
+    val state: StateFlow<SettingsHubState> = combine(
+        sync.account,
+        sync.status,
+        themes.mode,
+        language.choice,
+        storageBytes,
+    ) { account, status, theme, choice, bytes ->
+        SettingsHubState(account?.let { it.serverName.ifBlank { it.url } }, status, theme, choice, bytes)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_MS),
-        SettingsHubState(sync.account.value?.let { it.serverName.ifBlank { it.url } }),
+        SettingsHubState(
+            server = sync.account.value?.let { it.serverName.ifBlank { it.url } },
+            theme = themes.mode.value,
+            language = language.choice.value,
+        ),
     )
+
+    /** On every return to the hub: the language may have changed in the system, the cache may have grown. */
+    fun refresh() {
+        language.refresh()
+        viewModelScope.launch { storageBytes.value = storage.usage().total }
+    }
 
     private companion object {
         const val STOP_MS = 5_000L
@@ -124,39 +171,46 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     SettingsContent(state = state, onBack = onBack, onEntry = onEntry, modifier = modifier)
 }
 
-/** Stateless Settings hub (screenshots, tests). [now] formats the last sync (fixed in screenshots). */
+/** The hub's groups, top to bottom: each holds entries in [SettingsEntry]'s order. */
+private val HubGroups = listOf(
+    R.string.hub_section_sync to listOf(SettingsEntry.SERVER, SettingsEntry.BACKUP),
+    R.string.hub_section_library to listOf(SettingsEntry.FOLDERS, SettingsEntry.STORAGE),
+    R.string.hub_section_app to listOf(SettingsEntry.APPEARANCE, SettingsEntry.EDITING, SettingsEntry.ABOUT),
+)
+
+/** Stateless Settings hub (screenshots, tests). */
 @Composable
 fun SettingsContent(
     state: SettingsHubState,
     onBack: () -> Unit,
     onEntry: (SettingsEntry) -> Unit,
     modifier: Modifier = Modifier,
-    now: Long = System.currentTimeMillis(),
 ) {
-    RevealScaffold(
-        modifier = modifier.testTag(SettingsTags.SCREEN),
-        topBar = {
-            RevealTopBar(
-                title = stringResource(R.string.settings_title),
-                onBack = onBack,
-                backContentDescription = stringResource(R.string.settings_back),
-            )
-        },
+    SettingsPage(
+        title = stringResource(R.string.settings_title),
+        intro = stringResource(R.string.hub_intro),
+        onBack = onBack,
+        tag = SettingsTags.SCREEN,
+        modifier = modifier,
     ) {
-        SettingsBody {
-            for (entry in SettingsEntry.entries) {
-                val problem = entry == SettingsEntry.SERVER && state.server != null && state.status.problem != null
-                NavigationRow(
-                    title = stringResource(entry.title()),
-                    subtitle = subtitle(entry, state, now),
-                    icon = entry.icon(),
-                    iconTint = if (problem) RevealTheme.colors.warning else RevealTheme.colors.mutedForeground,
-                    onClick = { onEntry(entry) },
-                    tag = entry.tag,
-                )
+        for ((title, entries) in HubGroups) {
+            HfpsGroup(title = stringResource(title)) {
+                for (entry in entries) {
+                    val problem = entry == SettingsEntry.SERVER && state.server != null && state.status.problem != null
+                    HfpsListRow(
+                        title = stringResource(entry.title()),
+                        icon = entry.icon(),
+                        iconTint = if (problem) RevealTheme.colors.warning else null,
+                        value = value(entry, state),
+                        mark = RowMark.Screen,
+                        onClick = { onEntry(entry) },
+                        modifier = Modifier.testTag(entry.tag),
+                    )
+                }
             }
         }
     }
@@ -187,22 +241,18 @@ private fun SettingsEntry.icon(): ImageVector = when (this) {
     SettingsEntry.ABOUT -> PhosphorRegular.ShieldCheck
 }
 
+/** The current value at a row's end, where one value sums its page up. */
 @Composable
-private fun subtitle(entry: SettingsEntry, state: SettingsHubState, now: Long): String = when (entry) {
-    SettingsEntry.SERVER -> state.server?.let {
-        stringResource(R.string.hub_server_on, it, statusTitle(state.status, now))
-    }
-        ?: stringResource(R.string.hub_server_off)
+private fun value(entry: SettingsEntry, state: SettingsHubState): String? = when (entry) {
+    SettingsEntry.SERVER -> state.server ?: stringResource(R.string.hub_server_off)
 
-    SettingsEntry.BACKUP -> stringResource(R.string.hub_backup_subtitle)
+    SettingsEntry.STORAGE -> state.storageBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
 
-    SettingsEntry.FOLDERS -> stringResource(R.string.hub_folders_subtitle)
+    SettingsEntry.APPEARANCE -> stringResource(
+        R.string.hub_appearance_value,
+        stringResource(state.theme.label()),
+        stringResource(state.language.label()),
+    )
 
-    SettingsEntry.STORAGE -> stringResource(R.string.hub_storage_subtitle)
-
-    SettingsEntry.APPEARANCE -> stringResource(R.string.hub_appearance_subtitle)
-
-    SettingsEntry.EDITING -> stringResource(R.string.hub_editing_subtitle)
-
-    SettingsEntry.ABOUT -> stringResource(R.string.hub_about_subtitle)
+    else -> null
 }

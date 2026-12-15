@@ -2,10 +2,8 @@ package dev.hfps.reveal.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
-import com.github.takahirom.roborazzi.captureRoboImage
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.reveal.data.handoff.GalleryAccessState
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -14,7 +12,6 @@ import dev.hfps.reveal.feature.settings.SettingsContent
 import dev.hfps.reveal.feature.settings.SettingsHubState
 import dev.hfps.reveal.feature.settings.appearance.AppearanceActions
 import dev.hfps.reveal.feature.settings.appearance.AppearanceContent
-import dev.hfps.reveal.feature.settings.appearance.AppearanceSection
 import dev.hfps.reveal.feature.settings.appearance.AppearanceUiState
 import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
 import dev.hfps.reveal.feature.settings.editing.EditingContent
@@ -22,17 +19,25 @@ import dev.hfps.reveal.feature.settings.folders.BackupFolder
 import dev.hfps.reveal.feature.settings.folders.FoldersAccessContent
 import dev.hfps.reveal.feature.settings.folders.FoldersActions
 import dev.hfps.reveal.feature.settings.folders.FoldersUiState
+import dev.hfps.reveal.feature.settings.storage.StorageContent
 import dev.hfps.reveal.feature.settings.sync.BackupActions
 import dev.hfps.reveal.feature.settings.sync.BackupSyncContent
 import dev.hfps.reveal.feature.settings.sync.BackupUiState
+import dev.hfps.reveal.feature.settings.sync.PairingState
 import dev.hfps.reveal.feature.settings.sync.PhotoServerContent
 import dev.hfps.reveal.feature.settings.sync.SyncActions
 import dev.hfps.reveal.feature.settings.sync.SyncUiState
+import dev.hfps.reveal.feature.settings.sync.ThisDeviceActions
+import dev.hfps.reveal.feature.settings.sync.ThisDeviceContent
+import dev.hfps.reveal.feature.settings.sync.ThisDeviceState
+import dev.hfps.reveal.sync.ClaimProblem
 import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.account.SyncOptions
 import dev.hfps.reveal.ui.about.AboutContent
 import dev.hfps.reveal.ui.about.LicenceEntry
+import dev.hfps.reveal.ui.sync.DeviceSamples
+import dev.hfps.reveal.ui.sync.PolishSamples
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +55,13 @@ internal object SettingsSamples {
         uploadedBytes = 1_850_000_000,
         serverPhotos = 2481,
     )
-    val hub = SettingsHubState(server = "Home server", status = status)
+    val hub = SettingsHubState(
+        server = "Home server",
+        status = status,
+        theme = ThemeMode.System,
+        language = LanguageChoice.PORTUGUESE_BRAZIL,
+        storageBytes = 2_278_000_000,
+    )
     val server = SyncUiState(account = account, status = status)
     val backup = BackupUiState(paired = true, options = SyncOptions(), status = status, handoffBackup = false)
     val folders = FoldersUiState(
@@ -73,24 +84,66 @@ internal object SettingsSamples {
 }
 
 /**
- * Settings goldens under `screenshots/settings/`: the hub and each of its screens in pt-BR (the owner's language),
- * `phone_<screen>_<light|dark>.png`. Photo server's dialogs and states in English: `SyncScreenshotTest` (sync/).
+ * Settings goldens under `screenshots/settings/`: the hub, every screen and every confirmation sheet in pt-BR (the
+ * owner's language), `<phone|tablet>_<screen>_<light|dark>.png`. The phone is the owner's S24 Ultra in dp (384 dp
+ * wide), taller than the screen so a whole page fits; the tablet is a Galaxy Tab S9 (1495 x 934 dp), where sheets are
+ * centred dialogs. The whole screen is captured, so sheets and dialogs show over their page.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "pt-rBR-w390dp-h1000dp-xhdpi")
-abstract class SettingsScreenshotBase(private val dark: Boolean) {
+abstract class SettingsScreenshotBase(private val device: String, private val dark: Boolean) {
     @get:Rule
     val composeRule = createComposeRule()
 
-    @Test fun hub() = shot("settings") { SettingsContent(SettingsSamples.hub, {}, {}, now = SettingsSamples.NOW) }
+    private val now = SettingsSamples.NOW
 
-    @Test fun server() = shot("server") {
-        PhotoServerContent(SettingsSamples.server, SyncActions(), now = SettingsSamples.NOW)
-    }
+    @Test fun hub() = shot("settings") { SettingsContent(SettingsSamples.hub, {}, {}) }
+
+    @Test fun hubNotPaired() = shot("settings_unpaired") { SettingsContent(SettingsHubState(), {}, {}) }
+
+    @Test fun server() = shot("server") { PhotoServerContent(SettingsSamples.server, SyncActions(), now = now) }
 
     @Test fun serverNotPaired() = shot("server_unpaired") {
-        PhotoServerContent(SyncUiState(), SyncActions(), now = SettingsSamples.NOW)
+        PhotoServerContent(SyncUiState(), SyncActions(), now = now)
+    }
+
+    @Test fun unpairSheet() = shot("server_unpair") {
+        PhotoServerContent(SettingsSamples.server, SyncActions(), now = now, confirmUnpair = true)
+    }
+
+    @Test fun pairAgainSheet() = shot("server_pair_again") {
+        PhotoServerContent(SettingsSamples.server, SyncActions(), now = now, pairAgainOpen = true)
+    }
+
+    @Test fun keyReuseSheet() = shot("server_key_reuse") {
+        PhotoServerContent(
+            SettingsSamples.server.copy(pairing = PairingState.ConfirmKeyReuse("203.0.113.7")),
+            SyncActions(),
+            now = now,
+        )
+    }
+
+    @Test fun switchSheet() = shot("server_switch") {
+        PhotoServerContent(
+            SettingsSamples.server.copy(pairing = PairingState.ConfirmSwitch("Studio NAS", "Pixel 8")),
+            SyncActions(),
+            now = now,
+        )
+    }
+
+    @Test fun samePhoneSheet() = shot("server_same_phone") {
+        PhotoServerContent(SettingsSamples.server.copy(samePhone = DeviceSamples.samePhone), SyncActions(), now = now)
+    }
+
+    @Test fun thisDevice() = shot("this_device") {
+        ThisDeviceContent(ThisDeviceState.Loaded(DeviceSamples.grouped), ThisDeviceActions())
+    }
+
+    @Test fun claimFailedSheet() = shot("this_device_claim_failed") {
+        ThisDeviceContent(
+            ThisDeviceState.Loaded(DeviceSamples.grouped, problem = ClaimProblem.SAME_APP),
+            ThisDeviceActions(),
+        )
     }
 
     @Test fun backup() = shot("backup") { BackupSyncContent(SettingsSamples.backup, BackupActions()) }
@@ -99,25 +152,14 @@ abstract class SettingsScreenshotBase(private val dark: Boolean) {
 
     @Test fun folders() = shot("folders") { FoldersAccessContent(SettingsSamples.folders, FoldersActions()) }
 
-    @Test fun appearance() = shot("appearance") {
-        AppearanceContent(AppearanceUiState(ThemeMode.Dark, LanguageChoice.SYSTEM), AppearanceActions())
+    @Test fun storage() = shot("storage") { StorageContent(PolishSamples.storage, {}, {}, {}) }
+
+    @Test fun clearCacheSheet() = shot("storage_clear") {
+        StorageContent(PolishSamples.storage, {}, {}, {}, confirmClear = true)
     }
 
-    /** The language menu open (a popup: the whole screen is captured). */
-    @OptIn(ExperimentalRoborazziApi::class)
-    @Test
-    fun appearanceDropdown() {
-        composeRule.setContent {
-            RevealTheme(darkTheme = dark) {
-                AppearanceContent(
-                    AppearanceUiState(ThemeMode.System, LanguageChoice.PORTUGUESE_BRAZIL),
-                    AppearanceActions(),
-                    openSection = AppearanceSection.LANGUAGE,
-                )
-            }
-        }
-        composeRule.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/settings/phone_appearance_dropdown_${mode()}.png")
+    @Test fun appearance() = shot("appearance") {
+        AppearanceContent(AppearanceUiState(ThemeMode.Dark, LanguageChoice.SYSTEM), AppearanceActions())
     }
 
     @Test fun editing() = shot("editing") {
@@ -125,54 +167,50 @@ abstract class SettingsScreenshotBase(private val dark: Boolean) {
     }
 
     @Test fun about() = shot("about") {
-        AboutContent(version = "0.10.0 (1000)", licences = SettingsSamples.licences, onBack = {})
+        AboutContent(version = "0.11.0 (1100)", licences = SettingsSamples.licences, onBack = {})
     }
 
-    protected fun shot(name: String, content: @Composable () -> Unit) = shoot("phone_${name}_${mode()}", content)
+    protected fun shot(name: String, content: @Composable () -> Unit) =
+        shoot("${device}_${name}_${if (dark) "dark" else "light"}", content)
 
+    @OptIn(ExperimentalRoborazziApi::class)
     protected fun shoot(file: String, content: @Composable () -> Unit) {
         composeRule.setContent { RevealTheme(darkTheme = dark) { content() } }
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/settings/$file.png")
+        composeRule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/settings/$file.png")
     }
-
-    private fun mode() = if (dark) "dark" else "light"
 }
 
-class SettingsLightScreenshotTest : SettingsScreenshotBase(dark = false) {
+private const val PHONE = "pt-rBR-w384dp-h1200dp-xhdpi"
+private const val TABLET = "pt-rBR-w1495dp-h934dp-mdpi"
+
+@Config(sdk = [35], qualifiers = PHONE)
+class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = false) {
+    /** The hub in English (the other locale). */
+    @Config(qualifiers = "en-w384dp-h1200dp-xhdpi")
+    @Test
+    fun hubEnglish() = shoot("phone_settings_en_light") {
+        SettingsContent(SettingsSamples.hub.copy(language = LanguageChoice.ENGLISH), {}, {})
+    }
+
     @Test fun foldersNotPaired() = shoot("phone_folders_unpaired_light") {
         FoldersAccessContent(FoldersUiState(gallery = GalleryAccessState.FULL), FoldersActions())
     }
-
-    /** The hub in English (the other locale). */
-    @Config(qualifiers = "en-w390dp-h1000dp-xhdpi")
-    @Test
-    fun hubEnglish() = shoot("phone_settings_en_light") {
-        SettingsContent(SettingsSamples.hub, {}, {}, now = SettingsSamples.NOW)
-    }
 }
 
-class SettingsDarkScreenshotTest : SettingsScreenshotBase(dark = true) {
-    @Test fun hubNotPaired() = shoot("phone_settings_unpaired_dark") {
-        SettingsContent(SettingsHubState(), {}, {}, now = SettingsSamples.NOW)
-    }
-
+@Config(sdk = [35], qualifiers = PHONE)
+class SettingsPhoneDarkScreenshotTest : SettingsScreenshotBase("phone", dark = true) {
     @Test fun foldersOriginalsOff() = shoot("phone_folders_originals_off_dark") {
         FoldersAccessContent(SettingsSamples.folders.copy(originals = false), FoldersActions())
     }
-}
 
-/** The hub on a tablet (Tab S9): one column, at most 720 dp wide. */
-@RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "pt-rBR-w1280dp-h800dp-hdpi")
-class TabletSettingsScreenshotTest {
-    @get:Rule
-    val composeRule = createComposeRule()
-
-    @Test fun hub() {
-        composeRule.setContent {
-            RevealTheme(darkTheme = true) { SettingsContent(SettingsSamples.hub, {}, {}, now = SettingsSamples.NOW) }
-        }
-        composeRule.onRoot().captureRoboImage("src/test/screenshots/settings/tablet_settings_dark.png")
+    @Test fun storageFreed() = shoot("phone_storage_freed_dark") {
+        StorageContent(PolishSamples.storage.copy(freed = 1_336_000_000), {}, {}, {})
     }
 }
+
+@Config(sdk = [35], qualifiers = TABLET)
+class SettingsTabletLightScreenshotTest : SettingsScreenshotBase("tablet", dark = false)
+
+@Config(sdk = [35], qualifiers = TABLET)
+class SettingsTabletDarkScreenshotTest : SettingsScreenshotBase("tablet", dark = true)

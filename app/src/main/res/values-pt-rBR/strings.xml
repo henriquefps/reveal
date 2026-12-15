@@ -4,6 +4,7 @@
 
     <!-- Sobre -->
     <string name="about_title">Sobre</string>
+    <string name="about_intro">Versão, licenças e o que o Reveal faz com suas fotos e com a rede.</string>
     <string name="about_back">Voltar</string>
     <string name="about_version">Versão %1$s</string>
     <string name="about_licence">Livre e de código aberto</string>

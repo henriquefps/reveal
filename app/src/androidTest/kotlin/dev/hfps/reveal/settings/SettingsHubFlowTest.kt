@@ -4,14 +4,14 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.LocaleList
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -129,9 +129,10 @@ class SettingsHubFlowTest {
 
             scenario.recreate()
             compose.waitUntilAtLeastOneExists(hasTestTag(AppearanceTags.SCREEN), TIMEOUT_MS)
-            var dark = ""
-            scenario.onActivity { dark = it.getString(R.string.appearance_theme_dark) }
-            compose.waitUntilAtLeastOneExists(hasTestTag(AppearanceTags.THEME) and hasState(dark), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(
+                hasTestTag(AppearanceTags.theme(ThemeMode.Dark)) and isSelected(),
+                TIMEOUT_MS,
+            )
             assertThat(backgroundIsDark()).isTrue()
 
             choose(AppearanceTags.THEME, AppearanceTags.theme(ThemeMode.Light))
@@ -169,15 +170,11 @@ class SettingsHubFlowTest {
         }
     }
 
-    /** Opens the dropdown tagged [field] and picks the option tagged [option]. */
+    /** Picks the choice row tagged [option] in the group tagged [field] (a check mark, no menu). */
     private fun choose(field: String, option: String) {
         compose.waitUntilAtLeastOneExists(hasTestTag(field), TIMEOUT_MS)
-        compose.onNodeWithTag(field).performClick()
-        compose.waitUntilAtLeastOneExists(hasTestTag(option), TIMEOUT_MS)
-        compose.onNodeWithTag(option).performClick()
+        compose.onNodeWithTag(option).performScrollTo().performClick()
     }
-
-    private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
     /** A string resolved through the application context, as the app's singletons and workers do. */
     private fun appString(id: Int): String {

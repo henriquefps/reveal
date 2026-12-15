@@ -4,6 +4,7 @@
 
     <!-- About -->
     <string name="about_title">About</string>
+    <string name="about_intro">Version, licences, and what Reveal does with your photos and the network.</string>
     <string name="about_back">Back</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_licence">Free and open source</string>

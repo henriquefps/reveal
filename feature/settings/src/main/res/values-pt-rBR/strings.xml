@@ -177,7 +177,6 @@
     <string name="hub_section_sync">Sincronização</string>
     <string name="hub_section_library">Biblioteca</string>
     <string name="hub_section_app">Aplicativo</string>
-    <string name="hub_appearance_value">%1$s · %2$s</string>
     <string name="server_intro_paired">O servidor que guarda suas edições e backups, e como este aparelho fala com ele.</string>
     <string name="sync_now_subtitle">Envia as mudanças deste aparelho e busca as dos outros agora</string>
     <string name="sync_section_device">Este aparelho</string>

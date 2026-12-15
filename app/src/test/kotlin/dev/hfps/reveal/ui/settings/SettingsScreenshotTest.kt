@@ -31,6 +31,7 @@ import dev.hfps.reveal.feature.settings.sync.ThisDeviceActions
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceContent
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceState
 import dev.hfps.reveal.sync.ClaimProblem
+import dev.hfps.reveal.sync.SyncProblem
 import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.account.SyncOptions
@@ -58,8 +59,6 @@ internal object SettingsSamples {
     val hub = SettingsHubState(
         server = "Home server",
         status = status,
-        theme = ThemeMode.System,
-        language = LanguageChoice.PORTUGUESE_BRAZIL,
         storageBytes = 2_278_000_000,
     )
     val server = SyncUiState(account = account, status = status)
@@ -186,11 +185,20 @@ private const val TABLET = "pt-rBR-w1495dp-h934dp-mdpi"
 
 @Config(sdk = [35], qualifiers = PHONE)
 class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = false) {
+    /** Back up originals off: the switches that depend on it are disabled. */
+    @Test
+    fun backupOriginalsOff() = shoot("phone_backup_originals_off_light") {
+        BackupSyncContent(
+            SettingsSamples.backup.copy(options = SyncOptions(originals = false)),
+            BackupActions(),
+        )
+    }
+
     /** The hub in English (the other locale). */
     @Config(qualifiers = "en-w384dp-h1200dp-xhdpi")
     @Test
     fun hubEnglish() = shoot("phone_settings_en_light") {
-        SettingsContent(SettingsSamples.hub.copy(language = LanguageChoice.ENGLISH), {}, {})
+        SettingsContent(SettingsSamples.hub, {}, {})
     }
 
     @Test fun foldersNotPaired() = shoot("phone_folders_unpaired_light") {
@@ -200,6 +208,19 @@ class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = 
 
 @Config(sdk = [35], qualifiers = PHONE)
 class SettingsPhoneDarkScreenshotTest : SettingsScreenshotBase("phone", dark = true) {
+    /** A sync running (Sync now disabled) after a problem (the status row's warning icon). */
+    @Test
+    fun serverSyncingWithProblem() = shoot("phone_server_problem_dark") {
+        PhotoServerContent(
+            SettingsSamples.server.copy(
+                account = SettingsSamples.account.copy(url = "http://192.168.1.20:3471"),
+                status = SettingsSamples.status.copy(running = true, problem = SyncProblem.OFFLINE),
+            ),
+            SyncActions(),
+            now = SettingsSamples.NOW,
+        )
+    }
+
     @Test fun foldersOriginalsOff() = shoot("phone_folders_originals_off_dark") {
         FoldersAccessContent(SettingsSamples.folders.copy(originals = false), FoldersActions())
     }

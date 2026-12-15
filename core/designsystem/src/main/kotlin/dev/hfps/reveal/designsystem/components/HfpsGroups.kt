@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.ParentDataModifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -97,14 +98,17 @@ fun HfpsIntro(text: String, modifier: Modifier = Modifier) {
  * One group: an optional eyebrow [title] (with an optional [action] at its end, e.g. "Add all"), a card of rows
  * with hairlines between them, inset under the text, and an optional [footnote] explaining the group. Its
  * children are rows ([HfpsListRow], [HfpsChoiceRow], [HfpsSwitchRow]) or any content; the group draws the
- * dividers. For a single choice, pass `Modifier.selectableGroup()` as [cardModifier].
+ * dividers. For a single choice, pass `Modifier.selectableGroup()` as [cardModifier]. [footnoteModifier] reaches the
+ * footnote's text (a test tag); [footnoteColor] is `warning` for a footnote that warns (plain HTTP).
  */
 @Composable
 fun HfpsGroup(
     modifier: Modifier = Modifier,
     cardModifier: Modifier = Modifier,
+    footnoteModifier: Modifier = Modifier,
     title: String? = null,
     footnote: String? = null,
+    footnoteColor: Color = RevealTheme.colors.mutedForeground,
     action: (@Composable () -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
@@ -135,18 +139,18 @@ fun HfpsGroup(
         ) {
             DividedColumn(content)
         }
-        if (footnote != null) HfpsFootnote(footnote)
+        if (footnote != null) HfpsFootnote(footnote, footnoteModifier, footnoteColor)
     }
 }
 
-/** A muted note under a group, explaining it. */
+/** A muted note under a group, explaining it ([color] `warning` when it warns). */
 @Composable
-fun HfpsFootnote(text: String, modifier: Modifier = Modifier) {
+fun HfpsFootnote(text: String, modifier: Modifier = Modifier, color: Color = RevealTheme.colors.mutedForeground) {
     Text(
         text,
         modifier.padding(start = RowPadding, end = RowPadding, top = 6.dp),
         style = RevealTheme.typography.small,
-        color = RevealTheme.colors.mutedForeground,
+        color = color,
     )
 }
 

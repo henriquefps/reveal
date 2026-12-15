@@ -10,9 +10,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.navigation.NavController
@@ -25,12 +23,7 @@ import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
-import dev.hfps.reveal.designsystem.theme.ThemeMode
-import dev.hfps.reveal.feature.settings.appearance.AppLanguage
 import dev.hfps.reveal.feature.settings.appearance.AppearanceScreen
-import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
-import dev.hfps.reveal.feature.settings.appearance.ThemeModeStore
-import dev.hfps.reveal.feature.settings.appearance.label
 import dev.hfps.reveal.feature.settings.editing.EditingScreen
 import dev.hfps.reveal.feature.settings.folders.FoldersAccessScreen
 import dev.hfps.reveal.feature.settings.storage.StorageScreen
@@ -39,10 +32,7 @@ import dev.hfps.reveal.feature.settings.sync.PhotoServerScreen
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceScreen
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
-import dev.hfps.reveal.sync.files.ServerFiles
-import dev.hfps.reveal.sync.thumbs.LibraryThumbs
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -63,51 +53,32 @@ enum class SettingsEntry(val tag: String) {
     ABOUT("settings_about"),
 }
 
-/** The values the hub's rows show: the server's name (null = not paired), the theme and language, the space used. */
+/** The values the hub's rows show: the server's name (null = not paired) and the space used. */
 @Immutable
 data class SettingsHubState(
     val server: String? = null,
     val status: SyncStatus = SyncStatus(),
-    val theme: ThemeMode = ThemeMode.System,
-    val language: LanguageChoice = LanguageChoice.SYSTEM,
     /** What Reveal stores on this device; null while measuring. */
     val storageBytes: Long? = null,
 )
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(
-    sync: SyncRepository,
-    themes: ThemeModeStore,
-    private val language: AppLanguage,
-    private val storage: AppStorage,
-    // Made here so their caches are registered with the budget before they are measured (as Cache and storage does).
-    @Suppress("unused") private val serverFiles: ServerFiles,
-    @Suppress("unused") private val libraryThumbs: LibraryThumbs,
-) : ViewModel() {
-    private val storageBytes = MutableStateFlow<Long?>(null)
-
-    val state: StateFlow<SettingsHubState> = combine(
-        sync.account,
-        sync.status,
-        themes.mode,
-        language.choice,
-        storageBytes,
-    ) { account, status, theme, choice, bytes ->
-        SettingsHubState(account?.let { it.serverName.ifBlank { it.url } }, status, theme, choice, bytes)
+class SettingsViewModel @Inject constructor(sync: SyncRepository, storage: AppStorage) : ViewModel() {
+    val state: StateFlow<SettingsHubState> = combine(sync.account, sync.status, storage.lastUsage) { a, status, usage ->
+        SettingsHubState(a?.let { it.serverName.ifBlank { it.url } }, status, usage?.total)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_MS),
         SettingsHubState(
             server = sync.account.value?.let { it.serverName.ifBlank { it.url } },
-            theme = themes.mode.value,
-            language = language.choice.value,
+            storageBytes = storage.lastUsage.value?.total,
         ),
     )
 
-    /** On every return to the hub: the language may have changed in the system, the cache may have grown. */
-    fun refresh() {
-        language.refresh()
-        viewModelScope.launch { storageBytes.value = storage.usage().total }
+    init {
+        // Measured once per hub visit (this view model's life); Cache and storage and Clear cache update the same
+        // value (AppStorage.lastUsage), so returning from them shows theirs without measuring again.
+        viewModelScope.launch { storage.usage() }
     }
 
     private companion object {
@@ -171,7 +142,6 @@ fun SettingsScreen(
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     SettingsContent(state = state, onBack = onBack, onEntry = onEntry, modifier = modifier)
 }
 
@@ -245,14 +215,6 @@ private fun SettingsEntry.icon(): ImageVector = when (this) {
 @Composable
 private fun value(entry: SettingsEntry, state: SettingsHubState): String? = when (entry) {
     SettingsEntry.SERVER -> state.server ?: stringResource(R.string.hub_server_off)
-
     SettingsEntry.STORAGE -> state.storageBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
-
-    SettingsEntry.APPEARANCE -> stringResource(
-        R.string.hub_appearance_value,
-        stringResource(state.theme.label()),
-        stringResource(state.language.label()),
-    )
-
     else -> null
 }

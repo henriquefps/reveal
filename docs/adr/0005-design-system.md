@@ -91,11 +91,14 @@ names, on Reveal's theme objects:
 - `HfpsGroupedScaffold(topBar, intro)`: one scrolling column on `background` (16 dp sides, at most 640 dp wide,
   centred on tablets) that opens with `HfpsIntro`, a short line saying what the page is for, then its groups.
 - `HfpsGroup(title, footnote, cardModifier)`: an eyebrow heading (uppercase 12, tracking 0.08em), one `card` of rows
-  with a hairline border and the `group` radius (12 dp), and an optional `HfpsFootnote` (13/18, muted) under it. The
+  with a hairline border and the `group` radius (12 dp), and an optional `HfpsFootnote` (13/18, muted; `footnoteColor` `warning` when it warns, `footnoteModifier`
+  for a test tag) under it. The
   group draws the dividers between its rows, inset to where each row's text starts (`DividerInset`).
 - Rows, at least 48 dp with 8 dp vertical padding, subtitles wrap: `HfpsListRow` (leading icon or `leading`, title,
   subtitle, `value` muted at the end, `RowMark.Screen` chevron or `RowMark.External`, `RowTone.Action` in the accent or
-  `RowTone.Danger` in red, `trailing`); `HfpsSwitchRow` (title, subtitle, switch; the whole row toggles, no icon);
+  `RowTone.Danger` in red, `trailing`, `enabled`: false mutes the row and announces it disabled, for a busy action
+  or a setting that does not apply; a row without `onClick` is one TalkBack item); `HfpsSwitchRow` (`enabled` greys
+  the switch) (title, subtitle, switch; the whole row toggles, no icon);
   `HfpsChoiceRow` (title, subtitle, a check mark at the end of the chosen one; put the options in their own group with
   `cardModifier = Modifier.selectableGroup()`; no radio buttons, no dropdowns). A navigation row has an icon, its
   current value and a chevron; info rows (Version) and choice and switch rows have no icon.

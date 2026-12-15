@@ -47,6 +47,8 @@ data class RevealTypography(
     val bodyLarge: TextStyle,
     /** 18 semibold: panel and screen titles. */
     val title: TextStyle,
+    /** 17 semibold: a bottom sheet's title (`HfpsBottomSheet`). */
+    val sheetTitle: TextStyle,
     /** 20 semibold, tabular: headline numbers. */
     val number: TextStyle,
     /** 24 semibold, tabular. */
@@ -81,6 +83,7 @@ internal fun revealTypography(): RevealTypography {
         body = inter(15, 22, FontWeight.Normal),
         bodyLarge = inter(16, 24, FontWeight.Normal),
         title = inter(18, 24, FontWeight.SemiBold),
+        sheetTitle = inter(17, 24, FontWeight.SemiBold),
         number = inter(20, 28, FontWeight.SemiBold, tabular = true),
         numberLarge = inter(24, 32, FontWeight.SemiBold, tabular = true),
         value = inter(14, 20, FontWeight.Normal, tabular = true),

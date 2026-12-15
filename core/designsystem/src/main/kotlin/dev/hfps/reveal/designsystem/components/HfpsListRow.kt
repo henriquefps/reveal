@@ -28,6 +28,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -51,7 +53,8 @@ enum class RowTone { Normal, Action, Danger }
  * [leadingWidth] wide, the [title] with an optional muted [subtitle] (one line saying what it does), the current
  * [value] (muted, at the end) and the [mark]. A navigation row: icon, title, value, [RowMark.Screen]. The whole row
  * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons). The title wraps, never
- * cut: at large font sizes a label must stay readable.
+ * cut: at large font sizes a label must stay readable. [enabled] false (an action that is busy, a setting that does
+ * not apply) mutes the whole row and announces it disabled. A row without [onClick] is one TalkBack item.
  */
 @Composable
 fun HfpsListRow(
@@ -67,6 +70,7 @@ fun HfpsListRow(
     onClickLabel: String? = null,
     leading: (@Composable () -> Unit)? = null,
     leadingWidth: Dp = RowIconSize,
+    enabled: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null,
 ) {
     val c = RevealTheme.colors
@@ -75,25 +79,17 @@ fun HfpsListRow(
             Icon(
                 it,
                 contentDescription = null,
-                tint = iconTint ?: if (tone == RowTone.Danger) c.destructive else c.mutedForeground,
+                tint = iconColor(tone, enabled, iconTint),
                 modifier = Modifier.size(RowIconSize),
             )
         }
     }
-    val target = if (onClick != null) {
-        modifier.clickable(role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
-    } else {
-        modifier
-    }
     RowFrame(
-        modifier = target,
+        modifier = modifier.rowTarget(onClick, onClickLabel, enabled),
         title = title,
         subtitle = subtitle,
-        titleColor = when (tone) {
-            RowTone.Normal -> c.cardForeground
-            RowTone.Action -> c.primary
-            RowTone.Danger -> c.destructive
-        },
+        titleColor = titleColor(tone, enabled),
+        enabled = enabled,
         leading = lead,
         leadingWidth = leadingWidth,
         titleWeight = if (tone == RowTone.Action) FontWeight.Medium else null,
@@ -102,7 +98,7 @@ fun HfpsListRow(
             Text(
                 value,
                 style = RevealTheme.typography.body,
-                color = c.mutedForeground,
+                color = if (enabled) c.mutedForeground else c.mutedForeground.copy(alpha = DISABLED_ALPHA),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 160.dp),
@@ -114,6 +110,35 @@ fun HfpsListRow(
             RowMark.External -> MarkIcon(PhosphorRegular.ArrowSquareOut)
             null -> Unit
         }
+    }
+}
+
+/** The whole row as the target of [onClick]; without one, the row is one TalkBack item. */
+private fun Modifier.rowTarget(onClick: (() -> Unit)?, onClickLabel: String?, enabled: Boolean): Modifier = when {
+    onClick != null -> clickable(enabled = enabled, role = Role.Button, onClickLabel = onClickLabel, onClick = onClick)
+    enabled -> semantics(mergeDescendants = true) {}
+    else -> semantics(mergeDescendants = true) { disabled() }
+}
+
+@Composable
+private fun titleColor(tone: RowTone, enabled: Boolean): Color {
+    val c = RevealTheme.colors
+    return when {
+        !enabled -> c.mutedForeground
+        tone == RowTone.Action -> c.primary
+        tone == RowTone.Danger -> c.destructive
+        else -> c.cardForeground
+    }
+}
+
+@Composable
+private fun iconColor(tone: RowTone, enabled: Boolean, tint: Color?): Color {
+    val c = RevealTheme.colors
+    return when {
+        !enabled -> c.mutedForeground.copy(alpha = DISABLED_ALPHA)
+        tint != null -> tint
+        tone == RowTone.Danger -> c.destructive
+        else -> c.mutedForeground
     }
 }
 
@@ -136,17 +161,24 @@ fun HfpsSwitchRow(
         ),
         title = title,
         subtitle = subtitle,
-        titleColor = RevealTheme.colors.cardForeground,
-    ) { HfpsSwitch(checked) }
+        titleColor = if (enabled) RevealTheme.colors.cardForeground else RevealTheme.colors.mutedForeground,
+        enabled = enabled,
+    ) { HfpsSwitch(checked, enabled) }
 }
 
-/** The switch drawn by [HfpsSwitchRow]: 44x26 track, the accent when on. */
+/** The switch drawn by [HfpsSwitchRow]: 44x26 track, the accent when on; `muted` tracks when disabled. */
 @Composable
-private fun HfpsSwitch(on: Boolean) {
+private fun HfpsSwitch(on: Boolean, enabled: Boolean) {
     val c = RevealTheme.colors
     val x by animateDpAsState(if (on) 18.dp else 0.dp, label = "thumb")
     val off = lerp(c.card, c.mutedForeground, HANDLE_MIX)
+    val track = when {
+        !enabled -> c.muted
+        on -> c.primary
+        else -> off
+    }
     val thumb = when {
+        !enabled -> c.mutedForeground.copy(alpha = DISABLED_ALPHA)
         on -> c.primaryForeground
         c.isDark -> c.foreground
         else -> c.card
@@ -154,7 +186,7 @@ private fun HfpsSwitch(on: Boolean) {
     Box(
         Modifier
             .size(44.dp, 26.dp)
-            .background(if (on) c.primary else off, CircleShape)
+            .background(track, CircleShape)
             .padding(3.dp),
     ) {
         Box(
@@ -185,8 +217,10 @@ internal fun RowFrame(
     leading: (@Composable () -> Unit)? = null,
     leadingWidth: Dp = RowIconSize,
     titleWeight: FontWeight? = null,
+    enabled: Boolean = true,
     end: @Composable RowScope.() -> Unit,
 ) {
+    val subtitleColor = RevealTheme.colors.mutedForeground.let { if (enabled) it else it.copy(alpha = DISABLED_ALPHA) }
     val inset = if (leading != null) RowPadding + leadingWidth + RowGap else RowPadding
     Row(
         modifier = DividerInset(inset)
@@ -208,7 +242,7 @@ internal fun RowFrame(
                 Text(
                     subtitle,
                     style = RevealTheme.typography.small,
-                    color = RevealTheme.colors.mutedForeground,
+                    color = subtitleColor,
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
@@ -216,3 +250,6 @@ internal fun RowFrame(
         end()
     }
 }
+
+/** How much of the muted colour a disabled row's secondary parts keep (Material's disabled content alpha). */
+private const val DISABLED_ALPHA = 0.38f

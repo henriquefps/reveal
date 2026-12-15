@@ -1,7 +1,5 @@
 package dev.hfps.reveal.feature.settings.sync
 
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -10,7 +8,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -179,11 +176,15 @@ fun ThisDeviceContent(state: ThisDeviceState, actions: ThisDeviceActions, modifi
 private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
     val device = state.device
     val note = when {
-        !device.supported -> stringResource(R.string.device_unsupported)
-        "culling" in device.features -> stringResource(R.string.device_culling)
+        !device.supported -> stringResource(R.string.device_unsupported) to ThisDeviceTags.UNSUPPORTED
+        "culling" in device.features -> stringResource(R.string.device_culling) to ThisDeviceTags.CULLING
         else -> null
     }
-    HfpsGroup(title = stringResource(R.string.device_section_this), footnote = note) {
+    HfpsGroup(
+        title = stringResource(R.string.device_section_this),
+        footnote = note?.first,
+        footnoteModifier = note?.let { Modifier.testTag(it.second) } ?: Modifier,
+    ) {
         HfpsListRow(
             title = device.name.ifBlank { stringResource(R.string.device_unnamed) },
             subtitle = listOfNotNull(device.app?.let { appName(it) }, device.model).joinToString(" · ")
@@ -191,12 +192,7 @@ private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
             modifier = Modifier.testTag(ThisDeviceTags.DEVICE),
         )
     }
-    // Tests find the notes by tag; the group's footnote is plain text.
-    if (!device.supported) {
-        TagMarker(ThisDeviceTags.UNSUPPORTED)
-        return
-    }
-    if ("culling" in device.features) TagMarker(ThisDeviceTags.CULLING)
+    if (!device.supported) return
 
     HfpsGroup(
         title = stringResource(R.string.device_section_phone),
@@ -212,7 +208,8 @@ private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
                 subtitle = stringResource(R.string.device_leave_subtitle),
                 icon = PhosphorRegular.LinkBreak,
                 tone = RowTone.Action,
-                onClick = if (state.working) null else actions.onLeave,
+                onClick = actions.onLeave,
+                enabled = !state.working,
                 modifier = Modifier.testTag(ThisDeviceTags.LEAVE),
             )
         }
@@ -226,12 +223,6 @@ private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
             for (candidate in device.candidates) Candidate(candidate, enabled = !state.working, onJoin = actions.onJoin)
         }
     }
-}
-
-/** An empty node carrying [tag]: the footnote it stands for is part of its group. */
-@Composable
-private fun TagMarker(tag: String, modifier: Modifier = Modifier) {
-    Spacer(modifier.size(0.dp).testTag(tag))
 }
 
 @Composable

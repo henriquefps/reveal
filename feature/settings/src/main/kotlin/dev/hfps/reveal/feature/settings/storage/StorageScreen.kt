@@ -236,7 +236,8 @@ fun StorageContent(
                 subtitle = stringResource(R.string.storage_clear_subtitle),
                 icon = PhosphorRegular.Trash,
                 tone = RowTone.Danger,
-                onClick = if (state.clearing) null else ({ confirm = true }),
+                onClick = { confirm = true },
+                enabled = !state.clearing,
                 modifier = Modifier.testTag(StorageTags.CLEAR),
             )
         }

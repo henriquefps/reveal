@@ -3,6 +3,8 @@ package dev.hfps.reveal.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -66,8 +68,6 @@ class GroupedSettingsTest {
             SettingsContent(
                 SettingsHubState(
                     server = "Home server",
-                    theme = ThemeMode.Dark,
-                    language = LanguageChoice.ENGLISH,
                     storageBytes = 2_000_000,
                 ),
                 onBack = {},
@@ -75,7 +75,6 @@ class GroupedSettingsTest {
             )
         }
         compose.onNodeWithTag(SettingsEntry.SERVER.tag).assertExistsWithText("Home server")
-        compose.onNodeWithTag(SettingsEntry.APPEARANCE.tag).assertExistsWithText("Dark · English")
         compose.onNodeWithTag(SettingsEntry.STORAGE.tag).assertExistsWithText("2.0 MB")
         for (entry in SettingsEntry.entries) compose.onNodeWithTag(entry.tag).performScrollTo().performClick()
         assertThat(opened).containsExactlyElementsIn(SettingsEntry.entries).inOrder()
@@ -167,6 +166,32 @@ class GroupedSettingsTest {
         }
         compose.onNodeWithTag(SyncTags.ORIGINALS).assertIsOn().performClick()
         assertThat(changes.single().originals).isFalse()
+    }
+
+    @Test
+    fun busyActionsAndSettingsThatDoNotApplyAreDisabled() {
+        var cleared = 0
+        show {
+            StorageContent(StorageUiState(clearing = true), {}, {}, onClear = { cleared++ })
+        }
+        compose.onNodeWithTag(StorageTags.CLEAR).performScrollTo().assertIsNotEnabled().performClick()
+        compose.onNodeWithTag(StorageTags.CLEAR_SHEET).assertDoesNotExist()
+        assertThat(cleared).isEqualTo(0)
+    }
+
+    @Test
+    fun originalsOffDisablesItsDependentSwitches() {
+        val changes = mutableListOf<SyncOptions>()
+        show {
+            BackupSyncContent(
+                BackupUiState(paired = true, options = SyncOptions(originals = false)),
+                BackupActions(onOptions = { changes += it }),
+            )
+        }
+        compose.onNodeWithTag(SyncTags.WIFI_ONLY).assertIsNotEnabled().performClick()
+        compose.onNodeWithTag(SyncTags.HANDOFF_BACKUP).assertIsNotEnabled()
+        compose.onNodeWithTag(SyncTags.ORIGINALS).assertIsEnabled()
+        assertThat(changes).isEmpty()
     }
 
     private fun SemanticsNodeInteraction.assertExistsWithText(text: String) = assert(hasText(text, substring = true))

@@ -179,7 +179,6 @@
     <string name="hub_section_sync">Sync</string>
     <string name="hub_section_library">Library</string>
     <string name="hub_section_app">App</string>
-    <string name="hub_appearance_value">%1$s · %2$s</string>
     <string name="server_intro_paired">The server that keeps your edits and backups, and how this device talks to it.</string>
     <string name="sync_now_subtitle">Sends this device\'s changes and fetches the others\' now</string>
     <string name="sync_section_device">This device</string>

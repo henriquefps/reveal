@@ -1032,8 +1032,8 @@ device: push the copies to `files/private` with `run-as`, run with `-e dir /data
 
 A hub of short entries (the structure of Hoard's Configurações): `SettingsScreen` lists `SettingsEntry` (Photo server,
 Backup and sync, Folders and photo access, Cache and storage, Appearance and language, Editing and XMP, About) in the
-groups of `HubGroups`, each a navigation row with its current value (`SettingsHubState`: server, theme · language,
-space used) opening its own route (`SettingsRoute.kt`: `PhotoServerRoute` (+ `ThisDeviceRoute`), `BackupSyncRoute`,
+groups of `HubGroups`, each a navigation row with its current value (`SettingsHubState`: server,
+space used from `AppStorage.lastUsage`, measured once per hub visit) opening its own route (`SettingsRoute.kt`: `PhotoServerRoute` (+ `ThisDeviceRoute`), `BackupSyncRoute`,
 `FoldersAccessRoute`, `StorageRoute`, `AppearanceRoute`, `EditingRoute`; About is the app's `AboutRoute`), all added by
 `settingsScreens(navController, onAbout)`. Screens: `sync/PhotoServerScreen` (pairing, status, Sync now, This device,
 pair again and Unpair, both sheets, like the key-reuse, switch and same-phone questions; `SyncTags`),
@@ -1056,7 +1056,8 @@ never a dropdown or radio button); text fields in a group with `GroupTextField`.
 destructive action is alone in the last group (eyebrow + footnote saying what it does, `RowTone.Danger`) and is
 confirmed in an `HfpsBottomSheet(title, subtitle)` with `HfpsSheetActions { SecondaryButton; DestructiveButton }`
 (other questions: a `PrimaryButton`); sheets whose state the goldens need take an initial flag (`confirmClear`,
-`confirmUnpair`, `pairAgainOpen`). Tags go on the rows (a switch row's tag is the toggleable row). A new setting goes
+`confirmUnpair`, `pairAgainOpen`). Tags go on the rows (a switch row's tag is the toggleable row) or on a footnote (`footnoteModifier`). A busy action
+or a setting that does not apply keeps its `onClick` with `enabled = false`, never `onClick = null`. A new setting goes
 into the group of the screen of the entry it belongs to (never back onto the hub), with a subtitle saying what
 changes; a new door from elsewhere is a `SettingsLink` (its `route`) opened with
 `navController.navigateToSettings(link)`. Tests: `SettingsRouteTest`, `LanguageChoiceTest`, `AppearanceStoresTest`,

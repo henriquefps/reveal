@@ -5,6 +5,9 @@ import dev.hfps.reveal.data.handoff.LocalOriginals
 import dev.hfps.reveal.data.handoff.LocalPreviews
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 
 /** How much Reveal stores, by kind, in bytes (Settings -> Storage). */
@@ -44,6 +47,11 @@ class AppStorage(
     private val originals: LocalOriginals? = null,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
+    private val measured = MutableStateFlow<StorageUsage?>(null)
+
+    /** The last [usage] measured (Cache and storage, the Settings hub's value); null before the first. */
+    val lastUsage: StateFlow<StorageUsage?> = measured.asStateFlow()
+
     suspend fun usage(): StorageUsage = withContext(Dispatchers.IO) {
         val areas = budget.areas().groupBy { it.kind }
         val bytes = LinkedHashMap<StorageKind, Long>()
@@ -57,6 +65,7 @@ class AppStorage(
         bytes[StorageKind.OTHER] = otherFiles().sumOf { it.length() } + (uploadsDir?.let(::sizeOf) ?: 0L)
         bytes[StorageKind.LIBRARY] = database().filter { it.isFile }.sumOf { it.length() }
         StorageUsage(bytes, keptPreviews = local.filter { it.keep }.sumOf { it.file.length() })
+            .also { measured.value = it }
     }
 
     /**

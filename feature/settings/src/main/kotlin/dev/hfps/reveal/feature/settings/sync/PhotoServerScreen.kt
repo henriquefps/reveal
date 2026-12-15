@@ -431,6 +431,7 @@ fun PhotoServerContent(
  * Scan or paste a pairing link (unpaired, or pairing again with a new code): two groups, then the error.
  * [onSwitchServer] offers "Switch server" when the code is for another server (only while paired).
  */
+@Suppress("LongMethod")
 @Composable
 private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchServer: (() -> Unit)? = null) {
     var link by rememberSaveable { mutableStateOf("") }
@@ -448,7 +449,8 @@ private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchSe
                 subtitle = stringResource(R.string.sync_scan_subtitle),
                 icon = PhosphorRegular.QrCode,
                 tone = RowTone.Action,
-                onClick = if (busy) null else actions.onScan,
+                onClick = actions.onScan,
+                enabled = !busy,
                 modifier = Modifier.testTag(SyncTags.SCAN),
             )
         }
@@ -492,7 +494,7 @@ private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchSe
     }
 }
 
-@Suppress("LongParameterList")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 private fun Paired(
     account: SyncAccount,
@@ -509,6 +511,7 @@ private fun Paired(
         } else {
             null
         },
+        footnoteColor = RevealTheme.colors.warning,
     ) {
         HfpsListRow(
             title = account.serverName.ifBlank { stringResource(R.string.sync_server_unnamed) },
@@ -518,6 +521,12 @@ private fun Paired(
         HfpsListRow(
             title = statusTitle(status, now),
             subtitle = statusSubtitle(status),
+            icon = when {
+                status.problem != null -> PhosphorRegular.CloudSlash
+                status.pending > 0 || status.running -> PhosphorRegular.CloudArrowUp
+                else -> PhosphorRegular.CloudCheck
+            },
+            iconTint = if (status.problem != null) RevealTheme.colors.warning else null,
             modifier = Modifier.testTag(SyncTags.STATUS),
         )
         HfpsListRow(
@@ -525,7 +534,8 @@ private fun Paired(
             subtitle = stringResource(R.string.sync_now_subtitle),
             icon = PhosphorRegular.ArrowsClockwise,
             tone = RowTone.Action,
-            onClick = if (status.running) null else actions.onSyncNow,
+            onClick = actions.onSyncNow,
+            enabled = !status.running,
             modifier = Modifier.testTag(SyncTags.SYNC_NOW),
         )
     }

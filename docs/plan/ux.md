@@ -132,7 +132,7 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   structure"). Every page opens with one intro line saying what it is for, then its groups: an eyebrow, a card of
   rows (12 dp radius, hairline dividers inset to the row text), an optional footnote. The hub groups its entries into
   Sync (Photo server, value: the server's name or "Not paired"; Backup and sync), Library (Folders and photo access;
-  Cache and storage, value: the space used) and App (Appearance and language, value: theme · language; Editing and
+  Cache and storage, value: the space used) and App (Appearance and language; Editing and
   XMP; About), each a navigation row (Phosphor icon, title, value, chevron) that opens its own screen; Back returns
   to the hub. On/off settings are switch rows (title, one line saying what changes, switch); single choices are their
   own group of choice rows with a check mark at the end of the chosen one (Appearance and language: theme System /

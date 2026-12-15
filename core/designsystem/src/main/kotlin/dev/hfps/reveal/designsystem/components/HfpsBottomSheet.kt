@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -67,7 +66,7 @@ fun HfpsBottomSheet(
             if (title != null) {
                 Text(
                     title,
-                    style = RevealTheme.typography.title.copy(fontSize = 17.sp),
+                    style = RevealTheme.typography.sheetTitle,
                     color = RevealTheme.colors.foreground,
                     modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp).semantics { heading() },
                 )

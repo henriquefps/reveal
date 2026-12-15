@@ -8,7 +8,7 @@ All notable changes to Reveal are documented here. The format follows
 
 ### Changed
 - Settings pages in the grouped layout: each page opens with a line saying what it is for, then groups of rows with
-  a heading and a note under them. The hub shows the paired server, the theme and language, and the space Reveal uses
+  a heading and a note under them. The hub shows the paired server and the space Reveal uses
   next to their entries.
 - Theme and language are picked from a list, the chosen one ticked, instead of a drop-down menu.
 - Unpair, Clear cache and the Photo server's other questions (same server at a new address, switch server, same phone,

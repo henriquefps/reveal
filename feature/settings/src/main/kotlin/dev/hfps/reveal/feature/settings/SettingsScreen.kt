@@ -32,6 +32,8 @@ import dev.hfps.reveal.feature.settings.sync.PhotoServerScreen
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceScreen
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
+import dev.hfps.reveal.sync.files.ServerFiles
+import dev.hfps.reveal.sync.thumbs.LibraryThumbs
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -63,7 +65,13 @@ data class SettingsHubState(
 )
 
 @HiltViewModel
-class SettingsViewModel @Inject constructor(sync: SyncRepository, storage: AppStorage) : ViewModel() {
+class SettingsViewModel @Inject constructor(
+    sync: SyncRepository,
+    storage: AppStorage,
+    // Made here so their caches are registered with the budget before they are measured (as Cache and storage does).
+    @Suppress("unused") private val serverFiles: ServerFiles,
+    @Suppress("unused") private val libraryThumbs: LibraryThumbs,
+) : ViewModel() {
     val state: StateFlow<SettingsHubState> = combine(sync.account, sync.status, storage.lastUsage) { a, status, usage ->
         SettingsHubState(a?.let { it.serverName.ifBlank { it.url } }, status, usage?.total)
     }.stateIn(

@@ -1,24 +1,16 @@
 package dev.hfps.reveal.ui.about
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.BuildConfig
 import dev.hfps.reveal.R
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.RevealListRow
-import dev.hfps.reveal.designsystem.components.RevealRowDivider
-import dev.hfps.reveal.designsystem.components.RevealScaffold
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsGroupedScaffold
+import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.RevealTopBar
-import dev.hfps.reveal.designsystem.theme.RevealTheme
 
 /**
  * About (Settings -> About, and the library's ⋯ menu): version, Reveal's own licence, what Reveal does with photos and
@@ -45,7 +37,7 @@ object AboutTags {
 /** Stateless About content (for screenshots). [version] is the line [AboutVersion.of] makes. */
 @Composable
 fun AboutContent(version: String, licences: List<LicenceEntry>, onBack: () -> Unit, modifier: Modifier = Modifier) {
-    RevealScaffold(
+    HfpsGroupedScaffold(
         modifier = modifier.testTag(AboutTags.SCREEN),
         topBar = {
             RevealTopBar(
@@ -54,41 +46,26 @@ fun AboutContent(version: String, licences: List<LicenceEntry>, onBack: () -> Un
                 backContentDescription = stringResource(R.string.about_back),
             )
         },
+        intro = stringResource(R.string.about_intro),
     ) {
-        LazyColumn(contentPadding = PaddingValues(vertical = 8.dp)) {
-            item {
-                RevealListRow(
-                    title = stringResource(R.string.app_name),
-                    subtitle = stringResource(R.string.about_version, version),
-                    modifier = Modifier.testTag(AboutTags.VERSION),
-                )
-                RevealRowDivider()
-                RevealListRow(
-                    title = stringResource(R.string.about_licence),
-                    subtitle = stringResource(R.string.about_licence_body),
-                )
-                Eyebrow(
-                    text = stringResource(R.string.about_privacy),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-                )
+        HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.app_name),
+                value = stringResource(R.string.about_version, version),
+                modifier = Modifier.testTag(AboutTags.VERSION),
+            )
+            HfpsListRow(
+                title = stringResource(R.string.about_licence),
+                subtitle = stringResource(R.string.about_licence_body),
+            )
+        }
+        HfpsGroup(title = stringResource(R.string.about_privacy)) {
+            for (line in PRIVACY) {
+                HfpsListRow(title = stringResource(line), modifier = Modifier.testTag(AboutTags.PRIVACY))
             }
-            items(PRIVACY, key = { it }) { line ->
-                Text(
-                    stringResource(line),
-                    style = RevealTheme.typography.body,
-                    color = RevealTheme.colors.cardForeground,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp).testTag(AboutTags.PRIVACY),
-                )
-            }
-            item {
-                Eyebrow(
-                    text = stringResource(R.string.about_third_party),
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 24.dp, bottom = 8.dp),
-                )
-            }
-            items(licences, key = { it.component }) { entry ->
-                RevealListRow(title = entry.component, subtitle = entry.licence)
-            }
+        }
+        HfpsGroup(title = stringResource(R.string.about_third_party)) {
+            for (entry in licences) HfpsListRow(title = entry.component, subtitle = entry.licence)
         }
     }
 }

@@ -39,12 +39,16 @@ data class RevealTypography(
     val ui: TextStyle,
     /** 14 medium: buttons and active labels. */
     val uiMedium: TextStyle,
+    /** 13: a row's second line, footnotes under a group, a sheet's subtitle. */
+    val small: TextStyle,
     /** 15: body and detail values, a row's primary label. */
     val body: TextStyle,
     /** 16: longer body text. */
     val bodyLarge: TextStyle,
     /** 18 semibold: panel and screen titles. */
     val title: TextStyle,
+    /** 17 semibold: a bottom sheet's title (`HfpsBottomSheet`). */
+    val sheetTitle: TextStyle,
     /** 20 semibold, tabular: headline numbers. */
     val number: TextStyle,
     /** 24 semibold, tabular. */
@@ -75,9 +79,11 @@ internal fun revealTypography(): RevealTypography {
         eyebrow = inter(12, 16, FontWeight.Medium, tracking = 0.08f),
         ui = inter(14, 20, FontWeight.Normal),
         uiMedium = inter(14, 20, FontWeight.Medium),
+        small = inter(13, 18, FontWeight.Normal),
         body = inter(15, 22, FontWeight.Normal),
         bodyLarge = inter(16, 24, FontWeight.Normal),
         title = inter(18, 24, FontWeight.SemiBold),
+        sheetTitle = inter(17, 24, FontWeight.SemiBold),
         number = inter(20, 28, FontWeight.SemiBold, tabular = true),
         numberLarge = inter(24, 32, FontWeight.SemiBold, tabular = true),
         value = inter(14, 20, FontWeight.Normal, tabular = true),

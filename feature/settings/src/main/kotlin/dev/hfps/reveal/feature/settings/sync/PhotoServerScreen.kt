@@ -5,22 +5,19 @@ import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Icon
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -32,18 +29,22 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.DestructiveButton
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsIntro
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealListRow
-import dev.hfps.reveal.designsystem.components.RevealRowDivider
-import dev.hfps.reveal.designsystem.components.RevealScaffold
-import dev.hfps.reveal.designsystem.components.RevealTopBar
+import dev.hfps.reveal.designsystem.components.RowMark
+import dev.hfps.reveal.designsystem.components.RowPadding
+import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
+import dev.hfps.reveal.feature.settings.GroupTextField
 import dev.hfps.reveal.feature.settings.R
-import dev.hfps.reveal.feature.settings.SettingsBody
+import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.ClaimException
 import dev.hfps.reveal.sync.PairException
 import dev.hfps.reveal.sync.PairProblem
@@ -139,6 +140,7 @@ object SyncTags {
     const val WIFI_ONLY = "sync_wifi_only"
     const val SYNC_NOW = "sync_now"
     const val UNPAIR = "sync_unpair"
+    const val UNPAIR_SHEET = "sync_unpair_sheet"
     const val UNPAIR_CONFIRM = "sync_unpair_confirm"
 
     const val HANDOFF_BACKUP = "sync_handoff_backup"
@@ -147,6 +149,7 @@ object SyncTags {
     const val SAME_PHONE_YES = "sync_same_phone_yes"
     const val SAME_PHONE_NO = "sync_same_phone_no"
     const val PAIR_AGAIN = "sync_pair_again"
+    const val PAIR_AGAIN_SHEET = "sync_pair_again_sheet"
     const val KEY_REUSE = "sync_key_reuse"
     const val KEY_REUSE_YES = "sync_key_reuse_yes"
     const val KEY_REUSE_NO = "sync_key_reuse_no"
@@ -333,196 +336,189 @@ fun PhotoServerScreen(
     )
 }
 
-/** Stateless Photo server screen (screenshots, tests). [now] formats "last sync" (fixed in screenshots). */
+/**
+ * Stateless Photo server screen (screenshots, tests). [now] formats "last sync" (fixed in screenshots);
+ * [confirmUnpair] and [pairAgainOpen] open it with that sheet shown.
+ */
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun PhotoServerContent(
     state: SyncUiState,
     actions: SyncActions,
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
+    confirmUnpair: Boolean = false,
+    pairAgainOpen: Boolean = false,
 ) {
-    RevealScaffold(
-        modifier = modifier.testTag(SyncTags.SCREEN),
-        topBar = {
-            RevealTopBar(
-                title = stringResource(R.string.server_title),
-                onBack = actions.onBack,
-                backContentDescription = stringResource(R.string.settings_back),
-            )
-        },
+    val account = state.account
+    val pairing = state.pairing
+    var unpair by rememberSaveable { mutableStateOf(confirmUnpair) }
+    // The Unpair confirmation opened by "Switch server": confirming it also pairs with the other server's code.
+    var switchServer by rememberSaveable { mutableStateOf(false) }
+    // "Pair with a new code" (the same server at a new address, ADR 0018 "W5 (f)"): closes once the account changes.
+    var pairAgain by rememberSaveable(account?.url, account?.deviceId) { mutableStateOf(pairAgainOpen) }
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(pairing) {
+        // A pairing that went through closes the sheet; a failure keeps it open with its error.
+        if (busy && pairing == PairingState.Idle) pairAgain = false
+        busy = pairing == PairingState.Working
+    }
+    SettingsPage(
+        title = stringResource(R.string.server_title),
+        intro = stringResource(if (account == null) R.string.sync_intro else R.string.server_intro_paired),
+        onBack = actions.onBack,
+        tag = SyncTags.SCREEN,
+        modifier = modifier,
     ) {
-        SettingsBody {
-            val account = state.account
-            if (account == null) {
-                Unpaired(state.pairing, actions)
-            } else {
-                Paired(account, state, actions, now)
-            }
-        }
-        if (state.account != null) {
-            SamePhoneDialog(state.samePhone, onJoin = actions.onSamePhone, onDismiss = actions.onNotSamePhone)
-        }
-        val pairing = state.pairing
-        if (pairing is PairingState.ConfirmKeyReuse) {
-            KeyReuseDialog(pairing, onAnswer = actions.onKeyReuse, onDismiss = actions.onKeyReuseCancel)
-        }
-        if (pairing is PairingState.ConfirmSwitch && state.account != null) {
-            SwitchServerDialog(pairing, state.account, onAnswer = actions.onConfirmSwitch)
-        }
-    }
-}
-
-@Composable
-private fun Unpaired(pairing: PairingState, actions: SyncActions, modifier: Modifier = Modifier) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Eyebrow(stringResource(R.string.sync_section_pair))
-            Text(
-                stringResource(R.string.sync_intro),
-                style = RevealTheme.typography.body,
-                color = RevealTheme.colors.foreground,
-            )
-            Text(
-                stringResource(R.string.sync_intro_server),
-                style = RevealTheme.typography.ui,
-                color = RevealTheme.colors.mutedForeground,
+        if (account == null) {
+            PairControls(pairing, actions)
+        } else {
+            Paired(
+                account = account,
+                status = state.status,
+                actions = actions,
+                now = now,
+                onPairAgain = { pairAgain = true },
+                onUnpair = {
+                    switchServer = false
+                    unpair = true
+                },
             )
         }
-        PairControls(pairing, actions)
+    }
+    if (account != null) {
+        val asking = pairing is PairingState.ConfirmKeyReuse || pairing is PairingState.ConfirmSwitch
+        if (pairAgain && !unpair && !asking) {
+            PairAgainSheet(
+                pairing = pairing,
+                actions = actions,
+                onSwitchServer = {
+                    switchServer = true
+                    unpair = true
+                },
+                onDismiss = {
+                    pairAgain = false
+                    if (pairing == PairingState.Scanning) actions.onCancelScan()
+                },
+            )
+        }
+        if (unpair) {
+            UnpairSheet(
+                onConfirm = {
+                    unpair = false
+                    if (switchServer) {
+                        pairAgain = false
+                        actions.onSwitchServer()
+                    } else {
+                        actions.onUnpair()
+                    }
+                    switchServer = false
+                },
+                onDismiss = { unpair = false },
+            )
+        }
+        SamePhoneSheet(state.samePhone, onJoin = actions.onSamePhone, onDismiss = actions.onNotSamePhone)
+        if (pairing is PairingState.ConfirmSwitch) {
+            SwitchServerSheet(pairing, account, onAnswer = actions.onConfirmSwitch)
+        }
+    }
+    if (pairing is PairingState.ConfirmKeyReuse) {
+        KeyReuseSheet(pairing, onAnswer = actions.onKeyReuse, onDismiss = actions.onKeyReuseCancel)
     }
 }
 
-/** "Pair with a new code" while paired (the same server at a new address, ADR 0018 "W5 (f)"). */
-@Composable
-private fun PairAgain(
-    open: Boolean,
-    onOpen: () -> Unit,
-    pairing: PairingState,
-    actions: SyncActions,
-    onSwitchServer: () -> Unit,
-) {
-    if (open || pairing != PairingState.Idle) {
-        Text(
-            stringResource(R.string.sync_pair_again_hint),
-            style = RevealTheme.typography.ui,
-            color = RevealTheme.colors.mutedForeground,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        PairControls(pairing, actions, onSwitchServer)
-    } else {
-        GhostButton(
-            text = stringResource(R.string.sync_pair_again),
-            onClick = onOpen,
-            icon = PhosphorRegular.QrCode,
-            modifier = Modifier.padding(horizontal = 16.dp).testTag(SyncTags.PAIR_AGAIN),
-        )
-    }
-}
-
-/** Scan or paste a pairing link (unpaired, or pairing again with a new code). */
+/**
+ * Scan or paste a pairing link (unpaired, or pairing again with a new code): two groups, then the error.
+ * [onSwitchServer] offers "Switch server" when the code is for another server (only while paired).
+ */
+@Suppress("LongMethod")
 @Composable
 private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchServer: (() -> Unit)? = null) {
     var link by rememberSaveable { mutableStateOf("") }
     val busy = pairing == PairingState.Working || pairing is PairingState.ConfirmKeyReuse ||
         pairing is PairingState.ConfirmSwitch
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    HfpsGroup(
+        title = stringResource(R.string.sync_section_pair),
+        footnote = stringResource(R.string.sync_intro_server),
+    ) {
         if (pairing == PairingState.Scanning) {
             PairingScanner(onLink = actions.onScanned, onClose = actions.onCancelScan)
         } else {
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryButton(
-                    text = stringResource(R.string.sync_scan),
-                    onClick = actions.onScan,
-                    icon = PhosphorRegular.QrCode,
-                    enabled = !busy,
-                    modifier = Modifier.fillMaxWidth().testTag(SyncTags.SCAN),
+            HfpsListRow(
+                title = stringResource(R.string.sync_scan),
+                subtitle = stringResource(R.string.sync_scan_subtitle),
+                icon = PhosphorRegular.QrCode,
+                tone = RowTone.Action,
+                onClick = actions.onScan,
+                enabled = !busy,
+                modifier = Modifier.testTag(SyncTags.SCAN),
+            )
+        }
+    }
+    HfpsGroup(title = stringResource(R.string.sync_section_link)) {
+        Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GroupTextField(
+                label = stringResource(R.string.sync_link_label),
+                value = link,
+                onChange = { link = it.take(MAX_LINK) },
+                tag = SyncTags.LINK,
+                placeholder = stringResource(R.string.sync_link_hint),
+            )
+            SecondaryButton(
+                text = stringResource(if (busy) R.string.sync_pairing else R.string.sync_pair),
+                onClick = { actions.onPaste(link) },
+                icon = PhosphorRegular.LinkSimple,
+                enabled = link.isNotBlank() && !busy,
+                modifier = Modifier.padding(horizontal = 12.dp).fillMaxWidth().testTag(SyncTags.PAIR),
+            )
+        }
+    }
+    if (pairing is PairingState.Failed) {
+        Text(
+            stringResource(pairing.problem.text()),
+            style = RevealTheme.typography.small,
+            color = RevealTheme.colors.destructive,
+            modifier = Modifier.padding(start = RowPadding, end = RowPadding, top = 8.dp).testTag(SyncTags.PAIR_ERROR),
+        )
+        if (pairing.problem == PairProblem.PAIRED_ELSEWHERE && onSwitchServer != null) {
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.sync_switch_server),
+                    icon = PhosphorRegular.Swap,
+                    tone = RowTone.Action,
+                    onClick = onSwitchServer,
+                    modifier = Modifier.testTag(SyncTags.SWITCH_SERVER),
                 )
-                LinkField(link, { link = it.take(MAX_LINK) })
-                SecondaryButton(
-                    text = stringResource(if (busy) R.string.sync_pairing else R.string.sync_pair),
-                    onClick = { actions.onPaste(link) },
-                    icon = PhosphorRegular.LinkSimple,
-                    enabled = link.isNotBlank() && !busy,
-                    modifier = Modifier.fillMaxWidth().testTag(SyncTags.PAIR),
-                )
-                if (pairing is PairingState.Failed) {
-                    Text(
-                        stringResource(pairing.problem.text()),
-                        style = RevealTheme.typography.ui,
-                        color = RevealTheme.colors.destructive,
-                        modifier = Modifier.testTag(SyncTags.PAIR_ERROR),
-                    )
-                    if (pairing.problem == PairProblem.PAIRED_ELSEWHERE && onSwitchServer != null) {
-                        GhostButton(
-                            text = stringResource(R.string.sync_switch_server),
-                            onClick = onSwitchServer,
-                            icon = PhosphorRegular.Swap,
-                            modifier = Modifier.testTag(SyncTags.SWITCH_SERVER),
-                        )
-                    }
-                }
             }
         }
     }
 }
 
-@Composable
-private fun LinkField(value: String, onChange: (String) -> Unit) {
-    val c = RevealTheme.colors
-    TextField(
-        value = value,
-        onValueChange = onChange,
-        singleLine = true,
-        label = { Text(stringResource(R.string.sync_link_label), style = RevealTheme.typography.ui) },
-        placeholder = { Text(stringResource(R.string.sync_link_hint), style = RevealTheme.typography.ui) },
-        textStyle = RevealTheme.typography.body.copy(color = c.foreground),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = c.primary,
-            unfocusedIndicatorColor = c.input,
-            cursorColor = c.primary,
-            focusedLabelColor = c.mutedForeground,
-            unfocusedLabelColor = c.mutedForeground,
-            focusedPlaceholderColor = c.mutedForeground,
-            unfocusedPlaceholderColor = c.mutedForeground,
-        ),
-        modifier = Modifier.fillMaxWidth().testTag(SyncTags.LINK),
-    )
-}
-
-@Suppress("LongMethod")
+@Suppress("LongParameterList", "LongMethod")
 @Composable
 private fun Paired(
     account: SyncAccount,
-    state: SyncUiState,
+    status: SyncStatus,
     actions: SyncActions,
     now: Long,
-    modifier: Modifier = Modifier,
+    onPairAgain: () -> Unit,
+    onUnpair: () -> Unit,
 ) {
-    val status = state.status
-    var confirmUnpair by rememberSaveable { mutableStateOf(false) }
-    // The Unpair confirmation opened by "Switch server": confirming it also pairs with the other server's code.
-    var switchServer by rememberSaveable { mutableStateOf(false) }
-    // "Pair with a new code" (the same server at a new address, ADR 0018 "W5 (f)"): closes once the account changes.
-    var pairAgain by rememberSaveable(account.url, account.deviceId) { mutableStateOf(false) }
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Eyebrow(stringResource(R.string.sync_section_server), Modifier.padding(horizontal = 16.dp))
-        RevealListRow(
+    HfpsGroup(
+        title = stringResource(R.string.sync_section_server),
+        footnote = if (account.url.startsWith("http://", ignoreCase = true)) {
+            stringResource(R.string.sync_cleartext)
+        } else {
+            null
+        },
+        footnoteColor = RevealTheme.colors.warning,
+    ) {
+        HfpsListRow(
             title = account.serverName.ifBlank { stringResource(R.string.sync_server_unnamed) },
             subtitle = host(account.url),
-            icon = PhosphorRegular.HardDrives,
             modifier = Modifier.testTag(SyncTags.SERVER),
         )
-        if (account.url.startsWith("http://", ignoreCase = true)) {
-            Text(
-                stringResource(R.string.sync_cleartext),
-                style = RevealTheme.typography.ui,
-                color = RevealTheme.colors.warning,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-        }
-        RevealListRow(
+        HfpsListRow(
             title = statusTitle(status, now),
             subtitle = statusSubtitle(status),
             icon = when {
@@ -530,76 +526,86 @@ private fun Paired(
                 status.pending > 0 || status.running -> PhosphorRegular.CloudArrowUp
                 else -> PhosphorRegular.CloudCheck
             },
-            iconTint = if (status.problem != null) RevealTheme.colors.warning else RevealTheme.colors.mutedForeground,
+            iconTint = if (status.problem != null) RevealTheme.colors.warning else null,
             modifier = Modifier.testTag(SyncTags.STATUS),
         )
-        Row(Modifier.padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PrimaryButton(
-                text = stringResource(R.string.sync_now),
-                onClick = actions.onSyncNow,
-                icon = PhosphorRegular.ArrowsClockwise,
-                enabled = !status.running,
-                modifier = Modifier.testTag(SyncTags.SYNC_NOW),
-            )
-        }
-
-        RevealRowDivider()
-        RevealListRow(
+        HfpsListRow(
+            title = stringResource(R.string.sync_now),
+            subtitle = stringResource(R.string.sync_now_subtitle),
+            icon = PhosphorRegular.ArrowsClockwise,
+            tone = RowTone.Action,
+            onClick = actions.onSyncNow,
+            enabled = !status.running,
+            modifier = Modifier.testTag(SyncTags.SYNC_NOW),
+        )
+    }
+    HfpsGroup(title = stringResource(R.string.sync_section_device)) {
+        HfpsListRow(
             title = stringResource(R.string.device_title),
             subtitle = stringResource(R.string.device_row_subtitle),
             icon = PhosphorRegular.DeviceMobile,
+            mark = RowMark.Screen,
             onClick = actions.onThisDevice,
-            trailing = {
-                Icon(PhosphorRegular.CaretRight, null, tint = RevealTheme.colors.mutedForeground)
-            },
             modifier = Modifier.testTag(SyncTags.THIS_DEVICE),
         )
-        PairAgain(
-            open = pairAgain,
-            onOpen = { pairAgain = true },
-            pairing = state.pairing,
-            actions = actions,
-            onSwitchServer = {
-                switchServer = true
-                confirmUnpair = true
-            },
+        HfpsListRow(
+            title = stringResource(R.string.sync_pair_again),
+            subtitle = stringResource(R.string.sync_pair_again_subtitle),
+            icon = PhosphorRegular.QrCode,
+            onClick = onPairAgain,
+            modifier = Modifier.testTag(SyncTags.PAIR_AGAIN),
         )
+    }
+    HfpsGroup(
+        title = stringResource(R.string.sync_section_unpair),
+        footnote = stringResource(R.string.sync_unpair_body),
+    ) {
+        HfpsListRow(
+            title = stringResource(R.string.sync_unpair),
+            icon = PhosphorRegular.LinkBreak,
+            tone = RowTone.Danger,
+            onClick = onUnpair,
+            modifier = Modifier.testTag(SyncTags.UNPAIR),
+        )
+    }
+}
 
-        Column(Modifier.padding(16.dp)) {
-            GhostButton(
+/** "Pair with a new code": the same server at a new address keeps this device's history (ADR 0018 "W5 (f)"). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PairAgainSheet(
+    pairing: PairingState,
+    actions: SyncActions,
+    onSwitchServer: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.sync_pair_again),
+        subtitle = stringResource(R.string.sync_pair_again_hint),
+        modifier = Modifier.testTag(SyncTags.PAIR_AGAIN_SHEET),
+    ) {
+        PairControls(pairing, actions, onSwitchServer)
+    }
+}
+
+/** Unpair, confirmed: what Reveal forgets and what stays. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun UnpairSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.sync_unpair_title),
+        subtitle = stringResource(R.string.sync_unpair_body),
+        modifier = Modifier.testTag(SyncTags.UNPAIR_SHEET),
+    ) {
+        HfpsSheetActions {
+            SecondaryButton(stringResource(R.string.sync_cancel), onDismiss)
+            DestructiveButton(
                 text = stringResource(R.string.sync_unpair),
-                onClick = {
-                    switchServer = false
-                    confirmUnpair = true
-                },
-                modifier = Modifier.testTag(SyncTags.UNPAIR),
-            )
-        }
-        if (confirmUnpair) {
-            AlertDialog(
-                onDismissRequest = { confirmUnpair = false },
-                containerColor = RevealTheme.colors.card,
-                shape = RevealTheme.shapes.card,
-                title = { Text(stringResource(R.string.sync_unpair_title), style = RevealTheme.typography.title) },
-                text = {
-                    Text(
-                        stringResource(R.string.sync_unpair_body),
-                        style = RevealTheme.typography.body,
-                        color = RevealTheme.colors.mutedForeground,
-                    )
-                },
-                confirmButton = {
-                    PrimaryButton(
-                        text = stringResource(R.string.sync_unpair),
-                        onClick = {
-                            confirmUnpair = false
-                            if (switchServer) actions.onSwitchServer() else actions.onUnpair()
-                            switchServer = false
-                        },
-                        modifier = Modifier.testTag(SyncTags.UNPAIR_CONFIRM),
-                    )
-                },
-                dismissButton = { GhostButton(stringResource(R.string.sync_cancel), { confirmUnpair = false }) },
+                onClick = onConfirm,
+                icon = PhosphorRegular.LinkBreak,
+                modifier = Modifier.testTag(SyncTags.UNPAIR_CONFIRM),
             )
         }
     }
@@ -666,95 +672,71 @@ internal fun size(context: Context, bytes: Long): String = Formatter.formatShort
 private const val MAX_LINK = 2000
 
 /** "Same server at <host>?": reuse this device's key at another host (a warning when not https nor private). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun KeyReuseDialog(question: PairingState.ConfirmKeyReuse, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    val host = question.host
-    AlertDialog(
+private fun KeyReuseSheet(question: PairingState.ConfirmKeyReuse, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit) {
+    HfpsBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = RevealTheme.colors.card,
-        shape = RevealTheme.shapes.card,
+        title = stringResource(R.string.sync_key_reuse_title, question.host),
+        subtitle = stringResource(R.string.sync_key_reuse_body),
         modifier = Modifier.testTag(SyncTags.KEY_REUSE),
-        title = { Text(stringResource(R.string.sync_key_reuse_title, host), style = RevealTheme.typography.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.sync_key_reuse_body),
-                    style = RevealTheme.typography.body,
-                    color = RevealTheme.colors.mutedForeground,
-                )
-                if (!question.protected) {
-                    Text(
-                        stringResource(R.string.sync_key_reuse_cleartext),
-                        style = RevealTheme.typography.ui,
-                        color = RevealTheme.colors.warning,
-                    )
-                }
-            }
-        },
-        confirmButton = {
+    ) {
+        if (!question.protected) {
+            Text(
+                stringResource(R.string.sync_key_reuse_cleartext),
+                style = RevealTheme.typography.small,
+                color = RevealTheme.colors.warning,
+                modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
+            )
+        }
+        HfpsSheetActions {
+            SecondaryButton(
+                text = stringResource(R.string.sync_key_reuse_no),
+                onClick = { onAnswer(false) },
+                modifier = Modifier.testTag(SyncTags.KEY_REUSE_NO),
+            )
             PrimaryButton(
                 text = stringResource(R.string.sync_key_reuse_yes),
                 onClick = { onAnswer(true) },
                 modifier = Modifier.testTag(SyncTags.KEY_REUSE_YES),
             )
-        },
-        dismissButton = {
-            GhostButton(
-                text = stringResource(R.string.sync_key_reuse_no),
-                onClick = { onAnswer(false) },
-                modifier = Modifier.testTag(SyncTags.KEY_REUSE_NO),
-            )
-        },
-    )
+        }
+    }
 }
 
 /**
  * "This code is for another server": a code without `server=` paired with another server while paired (ADR 0018
  * "W5 (g)"). Switch = forget this server's sync state and keep the new pairing; Cancel = keep the paired server (the
- * device the other server registered stays there: the dialog says so).
+ * device the other server registered stays there: the sheet says so).
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SwitchServerDialog(
-    question: PairingState.ConfirmSwitch,
-    account: SyncAccount,
-    onAnswer: (Boolean) -> Unit,
-) {
+private fun SwitchServerSheet(question: PairingState.ConfirmSwitch, account: SyncAccount, onAnswer: (Boolean) -> Unit) {
     val unnamed = stringResource(R.string.sync_server_unnamed)
     val current = account.serverName.ifBlank { unnamed }
     val other = question.serverName.ifBlank { unnamed }
-    AlertDialog(
+    HfpsBottomSheet(
         onDismissRequest = { onAnswer(false) },
-        containerColor = RevealTheme.colors.card,
-        shape = RevealTheme.shapes.card,
+        title = stringResource(R.string.sync_switch_title),
+        subtitle = stringResource(R.string.sync_switch_body, other, current),
         modifier = Modifier.testTag(SyncTags.SWITCH),
-        title = { Text(stringResource(R.string.sync_switch_title), style = RevealTheme.typography.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(R.string.sync_switch_body, other, current),
-                    style = RevealTheme.typography.body,
-                    color = RevealTheme.colors.mutedForeground,
-                )
-                Text(
-                    stringResource(R.string.sync_switch_registered, question.deviceName, other),
-                    style = RevealTheme.typography.ui,
-                    color = RevealTheme.colors.mutedForeground,
-                )
-            }
-        },
-        confirmButton = {
-            PrimaryButton(
-                text = stringResource(R.string.sync_switch_yes),
-                onClick = { onAnswer(true) },
-                modifier = Modifier.testTag(SyncTags.SWITCH_YES),
-            )
-        },
-        dismissButton = {
-            GhostButton(
+    ) {
+        HfpsIntro(
+            stringResource(R.string.sync_switch_registered, question.deviceName, other),
+            Modifier.padding(top = 8.dp),
+        )
+        HfpsSheetActions {
+            SecondaryButton(
                 text = stringResource(R.string.sync_cancel),
                 onClick = { onAnswer(false) },
                 modifier = Modifier.testTag(SyncTags.SWITCH_NO),
             )
-        },
-    )
+            PrimaryButton(
+                text = stringResource(R.string.sync_switch_yes),
+                onClick = { onAnswer(true) },
+                icon = PhosphorRegular.Swap,
+                modifier = Modifier.testTag(SyncTags.SWITCH_YES),
+            )
+        }
+    }
 }

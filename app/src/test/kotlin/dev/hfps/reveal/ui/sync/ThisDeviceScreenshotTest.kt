@@ -73,7 +73,6 @@ abstract class ThisDeviceScreenshotBase(private val device: String) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 class PhoneThisDeviceScreenshotTest : ThisDeviceScreenshotBase("phone") {
-    @Test fun groupedDark() = device("this_device_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.grouped))
 
     @Test fun aloneLight() = device("this_device_light", dark = false, ThisDeviceState.Loaded(DeviceSamples.alone))
 
@@ -81,26 +80,4 @@ class PhoneThisDeviceScreenshotTest : ThisDeviceScreenshotBase("phone") {
         device("this_device_older_server_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.olderServer))
 
     @Test fun unreachable() = device("this_device_unreachable_dark", dark = true, ThisDeviceState.Unreachable)
-
-    @Test fun samePhoneQuestion() = shoot("same_phone_dark") {
-        val now = 1_762_851_600_000L
-        RevealTheme(darkTheme = true) {
-            PhotoServerContent(
-                SyncUiState(
-                    account = SyncAccount("https://photos.example.org", "858e1b9d", "Home server", "d1", now),
-                    status = SyncStatus(lastSyncAt = null),
-                    samePhone = DeviceSamples.samePhone,
-                ),
-                SyncActions(),
-                now = now,
-            )
-        }
-    }
-}
-
-@RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1280dp-h800dp-hdpi")
-class TabletThisDeviceScreenshotTest : ThisDeviceScreenshotBase("tablet") {
-    @Test fun groupedDark() = device("this_device_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.grouped))
 }

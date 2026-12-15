@@ -1,19 +1,13 @@
 package dev.hfps.reveal.feature.settings.editing
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -24,14 +18,12 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.hfps.reveal.data.export.Authorship
 import dev.hfps.reveal.data.export.ExportPreferences
 import dev.hfps.reveal.data.xmp.XmpPreferences
-import dev.hfps.reveal.designsystem.components.RevealScaffold
-import dev.hfps.reveal.designsystem.components.RevealTopBar
-import dev.hfps.reveal.designsystem.theme.RevealTheme
-import dev.hfps.reveal.feature.settings.Hint
+import dev.hfps.reveal.designsystem.components.HfpsFootnote
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsSwitchRow
+import dev.hfps.reveal.feature.settings.GroupTextField
 import dev.hfps.reveal.feature.settings.R
-import dev.hfps.reveal.feature.settings.SectionTitle
-import dev.hfps.reveal.feature.settings.SettingsBody
-import dev.hfps.reveal.feature.settings.SwitchRow
+import dev.hfps.reveal.feature.settings.SettingsPage
 import javax.inject.Inject
 import kotlinx.coroutines.flow.StateFlow
 
@@ -95,61 +87,44 @@ fun EditingContent(
     onAuthor: (String) -> Unit = {},
     onCopyright: (String) -> Unit = {},
 ) {
-    RevealScaffold(
-        modifier = modifier.testTag(EditingTags.SCREEN),
-        topBar = {
-            RevealTopBar(
-                title = stringResource(R.string.editing_title),
-                onBack = onBack,
-                backContentDescription = stringResource(R.string.settings_back),
-            )
-        },
+    SettingsPage(
+        title = stringResource(R.string.editing_title),
+        intro = stringResource(R.string.editing_intro),
+        onBack = onBack,
+        tag = EditingTags.SCREEN,
+        modifier = modifier,
     ) {
-        SettingsBody {
-            SectionTitle(stringResource(R.string.settings_section_xmp), first = true)
-            SwitchRow(
+        HfpsGroup(title = stringResource(R.string.settings_section_xmp)) {
+            HfpsSwitchRow(
                 title = stringResource(R.string.settings_xmp_read),
                 subtitle = stringResource(R.string.settings_xmp_read_note),
                 checked = readEdits,
-                onChange = onReadEdits,
-                tag = EditingTags.XMP_READ,
+                onCheckedChange = onReadEdits,
+                modifier = Modifier.testTag(EditingTags.XMP_READ),
             )
-            Hint(stringResource(R.string.settings_xmp_note), Modifier.testTag(EditingTags.XMP_NOTE))
+        }
+        HfpsFootnote(stringResource(R.string.settings_xmp_note), Modifier.testTag(EditingTags.XMP_NOTE))
 
-            SectionTitle(stringResource(R.string.settings_export))
-            Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Field(stringResource(R.string.settings_author), author, onAuthor, EditingTags.AUTHOR)
-                Field(stringResource(R.string.settings_copyright), copyright, onCopyright, EditingTags.COPYRIGHT)
-                Text(
-                    stringResource(R.string.settings_authorship_note),
-                    style = RevealTheme.typography.ui,
-                    color = RevealTheme.colors.mutedForeground,
+        HfpsGroup(
+            title = stringResource(R.string.settings_export),
+            footnote = stringResource(R.string.settings_authorship_note),
+        ) {
+            Column(Modifier.padding(bottom = 8.dp)) {
+                GroupTextField(
+                    label = stringResource(R.string.settings_author),
+                    value = author,
+                    onChange = { onAuthor(it.take(MAX_LENGTH)) },
+                    tag = EditingTags.AUTHOR,
+                )
+                GroupTextField(
+                    label = stringResource(R.string.settings_copyright),
+                    value = copyright,
+                    onChange = { onCopyright(it.take(MAX_LENGTH)) },
+                    tag = EditingTags.COPYRIGHT,
                 )
             }
         }
     }
-}
-
-@Composable
-private fun Field(label: String, value: String, onChange: (String) -> Unit, tag: String) {
-    val c = RevealTheme.colors
-    TextField(
-        value = value,
-        onValueChange = { onChange(it.take(MAX_LENGTH)) },
-        singleLine = true,
-        label = { Text(label, style = RevealTheme.typography.ui) },
-        textStyle = RevealTheme.typography.body.copy(color = c.foreground),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = c.primary,
-            unfocusedIndicatorColor = c.input,
-            cursorColor = c.primary,
-            focusedLabelColor = c.mutedForeground,
-            unfocusedLabelColor = c.mutedForeground,
-        ),
-        modifier = Modifier.fillMaxWidth().testTag(tag),
-    )
 }
 
 private const val MAX_LENGTH = 120

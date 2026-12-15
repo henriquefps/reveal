@@ -20,7 +20,9 @@ Start with `docs/plan/README.md` (the brief), then `docs/plan/` and `docs/adr/`.
   `adb install` adds a second icon there), and uninstall `dev.hfps.reveal.debug` after a test run.
 - Code, identifiers, comments and ADRs in English.
 - Design system (`:core:designsystem`, ADR 0005): wrap screens in `RevealTheme` (the editor in `EditorTheme`), build
-  them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`/`RevealListRow`.
+  them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`; lists, settings
+  pages and sheets with the grouped components (`HfpsGroupedScaffold`/`HfpsGroup`/`HfpsListRow`/`HfpsSwitchRow`/
+  `HfpsChoiceRow`/`HfpsBottomSheet`, ADR 0005 "Grouped structure"; `RevealListRow` only where parts 2-3 have not moved yet).
   Colours only via `RevealTheme.colors` (no raw `Color(0x..)`, no `Color.White` in screens), text only via
   `RevealTheme.typography` (nothing under 12sp, uppercase only through `Eyebrow`), icons only Phosphor
   (`PhosphorRegular`/`PhosphorFill`, never `androidx.compose.material.icons`). New icon: add it to
@@ -1029,30 +1031,43 @@ device: push the copies to `files/private` with `run-as`, run with `-e dir /data
 ## Settings (`:feature:settings`)
 
 A hub of short entries (the structure of Hoard's Configurações): `SettingsScreen` lists `SettingsEntry` (Photo server,
-Backup and sync, Folders and photo access, Cache and storage, Appearance and language, Editing and XMP, About), each a
-`NavigationRow` opening its own route (`SettingsRoute.kt`: `PhotoServerRoute` (+ `ThisDeviceRoute`), `BackupSyncRoute`,
+Backup and sync, Folders and photo access, Cache and storage, Appearance and language, Editing and XMP, About) in the
+groups of `HubGroups`, each a navigation row with its current value (`SettingsHubState`: server,
+space used from `AppStorage.lastUsage`, measured once per hub visit) opening its own route (`SettingsRoute.kt`: `PhotoServerRoute` (+ `ThisDeviceRoute`), `BackupSyncRoute`,
 `FoldersAccessRoute`, `StorageRoute`, `AppearanceRoute`, `EditingRoute`; About is the app's `AboutRoute`), all added by
 `settingsScreens(navController, onAbout)`. Screens: `sync/PhotoServerScreen` (pairing, status, Sync now, This device,
-Unpair; `SyncTags`), `sync/BackupSyncScreen` (the `SyncOptions` switches, hand-offs, the upload summary; not paired ->
-a row to Photo server), `folders/FoldersAccessScreen` (each folder's mode through `LibraryRepository.setBackup`, the
-same state as the library's Manage folders; gallery access), `storage/StorageScreen`, `appearance/` (`ThemeModeStore`:
+pair again and Unpair, both sheets, like the key-reuse, switch and same-phone questions; `SyncTags`),
+`sync/BackupSyncScreen` (the `SyncOptions` switches, hand-offs, the upload summary; not paired -> a row to Photo
+server), `folders/FoldersAccessScreen` (each folder's mode through `LibraryRepository.setBackup`, the same state as the
+library's Manage folders; gallery access), `storage/StorageScreen`, `appearance/` (`ThemeModeStore`:
 SharedPreferences read when made, so the first frame has it, and `UiModeManager.setApplicationNightMode` on 12+;
 `ThemeModeStore.applyNightMode` at every app start; below 12 `MainActivity.attachBaseContext` overrides its night mode
 from `ThemeModeStore.stored` (no flash) and a new choice recreates it; `AppLanguage`: `LocaleManager` per-app
 language on 13+ (covers the application context), below it own preference + `AppLanguage.wrap` in `MainActivity
 .attachBaseContext` + `recreate()`, and `AppLanguage.applyToApp` on the application's resources (`RevealApplication
 .onCreate`/`onConfigurationChanged` and every choice: mask/preset names and notifications use the app context); `res/xml/locales_config.xml` in the app; `AppearanceSection` is the list of
-dropdowns: a palette is one more entry), `editing/EditingScreen` (XMP, author, copyright). Shared pieces in
-`SettingsRows.kt` (`SettingsBody` = one column, max 720 dp; `SectionTitle`, `Hint`, `NavigationRow`, `SwitchRow`).
-A new setting goes into the screen of the entry it belongs to (never back onto the hub); a new door from elsewhere is
-a `SettingsLink` (its `route`) opened with `navController.navigateToSettings(link)`. Tests: `SettingsRouteTest`,
-`LanguageChoiceTest`, `AppearanceStoresTest` (app, Robolectric), goldens `app/src/test/screenshots/settings/`
-(`SettingsScreenshotTest`: every screen light + dark in pt-BR, the hub in English) and `sync/` (Photo server states);
-instrumented `SettingsHubFlowTest` with `settings/SettingsSteps` (`openSettings`, `openEntry`, `backTo`: never press
-Back a fixed number of times).
+groups of choice rows: a palette is one more entry), `editing/EditingScreen` (XMP, author, copyright).
+
+Every page is grouped (ADR 0005 "Grouped structure"): `SettingsPage(title, intro, onBack, tag)` (`SettingsRows.kt`,
+over `HfpsGroupedScaffold`) opens with one intro line saying what the page is for, then `HfpsGroup(title, footnote)`s
+of rows: `HfpsListRow` (navigation: icon, value, `RowMark.Screen`; info: no icon; action: `RowTone.Action`),
+`HfpsSwitchRow` (no icon), `HfpsChoiceRow` in a group with `cardModifier = Modifier.selectableGroup()` (a check mark,
+never a dropdown or radio button); text fields in a group with `GroupTextField`. One kind of row per group. A
+destructive action is alone in the last group (eyebrow + footnote saying what it does, `RowTone.Danger`) and is
+confirmed in an `HfpsBottomSheet(title, subtitle)` with `HfpsSheetActions { SecondaryButton; DestructiveButton }`
+(other questions: a `PrimaryButton`); sheets whose state the goldens need take an initial flag (`confirmClear`,
+`confirmUnpair`, `pairAgainOpen`). Tags go on the rows (a switch row's tag is the toggleable row) or on a footnote (`footnoteModifier`). A busy action
+or a setting that does not apply keeps its `onClick` with `enabled = false`, never `onClick = null`. A new setting goes
+into the group of the screen of the entry it belongs to (never back onto the hub), with a subtitle saying what
+changes; a new door from elsewhere is a `SettingsLink` (its `route`) opened with
+`navController.navigateToSettings(link)`. Tests: `SettingsRouteTest`, `LanguageChoiceTest`, `AppearanceStoresTest`,
+`GroupedSettingsTest` (app, Robolectric: hub values, choice rows, the sheets), goldens
+`app/src/test/screenshots/settings/` (`SettingsScreenshotTest`: every screen and sheet, phone and tablet, light and
+dark, in pt-BR; the hub in English) and `sync/` (Photo server states); instrumented `SettingsHubFlowTest` with
+`settings/SettingsSteps` (`openSettings`, `openEntry`, `backTo`: never press Back a fixed number of times).
 
 ```sh
-./gradlew :feature:settings:testDebugUnitTest && ./gradlew :app:testDebugUnitTest --tests '*AppearanceStoresTest*'
+./gradlew :feature:settings:testDebugUnitTest && ./gradlew :app:testDebugUnitTest --tests '*AppearanceStoresTest*' --tests '*GroupedSettingsTest*'
 ./gradlew :app:recordRoborazziDebug --tests 'dev.hfps.reveal.ui.settings.*' --tests 'dev.hfps.reveal.ui.sync.*'
 adb -s emulator-<port> shell am instrument -w -e class dev.hfps.reveal.settings.SettingsHubFlowTest dev.hfps.reveal.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```

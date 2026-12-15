@@ -74,6 +74,33 @@ fun SecondaryButton(
     )
 }
 
+/** Filled red button: the confirm of a destructive action ("Unpair", "Clear cache"). */
+@Composable
+fun DestructiveButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    enabled: Boolean = true,
+) {
+    val c = RevealTheme.colors
+    RevealButton(
+        text = text,
+        onClick = onClick,
+        modifier = modifier,
+        icon = icon,
+        enabled = enabled,
+        colors = ButtonDefaults.buttonColors(
+            containerColor = c.destructive,
+            // Material's onError: near-white on the light red, the near-black background on the dark one.
+            contentColor = c.primaryForeground,
+            disabledContainerColor = c.muted,
+            disabledContentColor = c.mutedForeground,
+        ),
+        border = null,
+    )
+}
+
 /** Text-only button for tertiary actions ("Cancel", "Reset"). */
 @Composable
 fun GhostButton(

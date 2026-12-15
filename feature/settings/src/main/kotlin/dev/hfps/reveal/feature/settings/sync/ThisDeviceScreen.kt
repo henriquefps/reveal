@@ -1,10 +1,6 @@
 package dev.hfps.reveal.feature.settings.sync
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Text
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -12,23 +8,21 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealListRow
-import dev.hfps.reveal.designsystem.components.RevealScaffold
-import dev.hfps.reveal.designsystem.components.RevealTopBar
+import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.settings.R
-import dev.hfps.reveal.feature.settings.SettingsBody
+import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.ClaimException
 import dev.hfps.reveal.sync.ClaimProblem
 import dev.hfps.reveal.sync.SyncRepository
@@ -72,6 +66,7 @@ object ThisDeviceTags {
     const val LEAVE = "this_device_leave"
     const val RETRY = "this_device_retry"
     const val UNSUPPORTED = "this_device_unsupported"
+    const val CLAIM_FAILED = "this_device_claim_failed"
 
     fun app(id: String) = "this_device_app_$id"
 
@@ -136,128 +131,117 @@ fun ThisDeviceScreen(
 }
 
 /** Stateless This device screen (screenshots, tests). */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ThisDeviceContent(state: ThisDeviceState, actions: ThisDeviceActions, modifier: Modifier = Modifier) {
-    RevealScaffold(
-        modifier = modifier.testTag(ThisDeviceTags.SCREEN),
-        topBar = {
-            RevealTopBar(
-                title = stringResource(R.string.device_title),
-                onBack = actions.onBack,
-                backContentDescription = stringResource(R.string.settings_back),
-            )
-        },
+    SettingsPage(
+        title = stringResource(R.string.device_title),
+        intro = stringResource(R.string.device_intro),
+        onBack = actions.onBack,
+        tag = ThisDeviceTags.SCREEN,
+        modifier = modifier,
     ) {
-        SettingsBody {
-            when (state) {
-                ThisDeviceState.Loading -> Hint(stringResource(R.string.device_loading))
+        when (state) {
+            ThisDeviceState.Loading -> HfpsGroup {
+                HfpsListRow(title = stringResource(R.string.device_loading))
+            }
 
-                ThisDeviceState.Unreachable -> {
-                    Hint(stringResource(R.string.device_unreachable))
-                    Column(Modifier.padding(horizontal = 16.dp)) {
-                        SecondaryButton(
-                            text = stringResource(R.string.device_retry),
-                            onClick = actions.onRetry,
-                            icon = PhosphorRegular.ArrowsClockwise,
-                            modifier = Modifier.testTag(ThisDeviceTags.RETRY),
-                        )
-                    }
-                }
+            ThisDeviceState.Unreachable -> HfpsGroup(footnote = stringResource(R.string.device_unreachable)) {
+                HfpsListRow(
+                    title = stringResource(R.string.device_retry),
+                    icon = PhosphorRegular.ArrowsClockwise,
+                    tone = RowTone.Action,
+                    onClick = actions.onRetry,
+                    modifier = Modifier.testTag(ThisDeviceTags.RETRY),
+                )
+            }
 
-                is ThisDeviceState.Loaded -> Loaded(state, actions)
+            is ThisDeviceState.Loaded -> Loaded(state, actions)
+        }
+        val problem = (state as? ThisDeviceState.Loaded)?.problem
+        if (problem != null) {
+            HfpsBottomSheet(
+                onDismissRequest = actions.onDismissProblem,
+                title = stringResource(R.string.device_claim_failed),
+                subtitle = stringResource(problem.text()),
+                modifier = Modifier.testTag(ThisDeviceTags.CLAIM_FAILED),
+            ) {
+                HfpsSheetActions { PrimaryButton(stringResource(R.string.device_close), actions.onDismissProblem) }
             }
         }
     }
 }
 
-@Suppress("LongMethod")
 @Composable
 private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val device = state.device
-        Eyebrow(stringResource(R.string.device_section_this), Modifier.padding(horizontal = 16.dp))
-        RevealListRow(
+    val device = state.device
+    val note = when {
+        !device.supported -> stringResource(R.string.device_unsupported) to ThisDeviceTags.UNSUPPORTED
+        "culling" in device.features -> stringResource(R.string.device_culling) to ThisDeviceTags.CULLING
+        else -> null
+    }
+    HfpsGroup(
+        title = stringResource(R.string.device_section_this),
+        footnote = note?.first,
+        footnoteModifier = note?.let { Modifier.testTag(it.second) } ?: Modifier,
+    ) {
+        HfpsListRow(
             title = device.name.ifBlank { stringResource(R.string.device_unnamed) },
             subtitle = listOfNotNull(device.app?.let { appName(it) }, device.model).joinToString(" · ")
                 .ifBlank { null },
-            icon = PhosphorRegular.DeviceMobile,
             modifier = Modifier.testTag(ThisDeviceTags.DEVICE),
         )
-        if (!device.supported) {
-            Hint(stringResource(R.string.device_unsupported), Modifier.testTag(ThisDeviceTags.UNSUPPORTED))
-            return
-        }
-        if ("culling" in device.features) {
-            Hint(stringResource(R.string.device_culling), Modifier.testTag(ThisDeviceTags.CULLING))
-        }
+    }
+    if (!device.supported) return
 
-        Eyebrow(
-            stringResource(R.string.device_section_phone),
-            Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
-        )
-        Hint(stringResource(R.string.device_phone_hint))
+    HfpsGroup(
+        title = stringResource(R.string.device_section_phone),
+        footnote = stringResource(R.string.device_phone_hint),
+    ) {
         val others = device.others
         if (others.isEmpty()) {
-            Hint(stringResource(R.string.device_alone))
+            HfpsListRow(title = stringResource(R.string.device_alone))
         } else {
             for (other in others) OtherApp(other)
-            Column(Modifier.padding(horizontal = 16.dp)) {
-                GhostButton(
-                    text = stringResource(R.string.device_leave),
-                    onClick = actions.onLeave,
-                    enabled = !state.working,
-                    modifier = Modifier.testTag(ThisDeviceTags.LEAVE),
-                )
-            }
-        }
-
-        if (device.candidates.isNotEmpty()) {
-            Eyebrow(
-                stringResource(R.string.device_section_candidates),
-                Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+            HfpsListRow(
+                title = stringResource(R.string.device_leave),
+                subtitle = stringResource(R.string.device_leave_subtitle),
+                icon = PhosphorRegular.LinkBreak,
+                tone = RowTone.Action,
+                onClick = actions.onLeave,
+                enabled = !state.working,
+                modifier = Modifier.testTag(ThisDeviceTags.LEAVE),
             )
-            Hint(stringResource(R.string.device_candidates_hint))
+        }
+    }
+
+    if (device.candidates.isNotEmpty()) {
+        HfpsGroup(
+            title = stringResource(R.string.device_section_candidates),
+            footnote = stringResource(R.string.device_candidates_hint),
+        ) {
             for (candidate in device.candidates) Candidate(candidate, enabled = !state.working, onJoin = actions.onJoin)
-        }
-
-        state.problem?.let { problem ->
-            AlertDialog(
-                onDismissRequest = actions.onDismissProblem,
-                containerColor = RevealTheme.colors.card,
-                shape = RevealTheme.shapes.card,
-                title = { Text(stringResource(R.string.device_claim_failed), style = RevealTheme.typography.title) },
-                text = {
-                    Text(
-                        stringResource(problem.text()),
-                        style = RevealTheme.typography.body,
-                        color = RevealTheme.colors.mutedForeground,
-                    )
-                },
-                confirmButton = { PrimaryButton(stringResource(R.string.device_ok), actions.onDismissProblem) },
-            )
         }
     }
 }
 
 @Composable
 private fun OtherApp(entry: DeviceEntry) {
-    RevealListRow(
+    HfpsListRow(
         title = entry.app?.let { appName(it) } ?: stringResource(R.string.device_app_unknown),
         subtitle = listOfNotNull(
             entry.name.takeIf { it.isNotBlank() },
             listOfNotNull(entry.manufacturer, entry.model).joinToString(" ").takeIf { it.isNotBlank() },
         ).joinToString(" · ").ifBlank { null },
-        icon = PhosphorRegular.LinkSimple,
         modifier = Modifier.testTag(ThisDeviceTags.app(entry.id)),
     )
 }
 
 @Composable
 private fun Candidate(candidate: DeviceCandidate, enabled: Boolean, onJoin: (String) -> Unit) {
-    RevealListRow(
+    HfpsListRow(
         title = candidate.name.ifBlank { stringResource(R.string.device_unnamed) },
         subtitle = candidateSubtitle(candidate),
-        icon = PhosphorRegular.DeviceMobile,
         modifier = Modifier.testTag(ThisDeviceTags.candidate(candidate.physicalDeviceId)),
         trailing = {
             SecondaryButton(
@@ -294,16 +278,6 @@ internal fun appName(app: String): String {
     return if (variant.isEmpty()) base else stringResource(R.string.device_app_variant, base, variant)
 }
 
-@Composable
-private fun Hint(text: String, modifier: Modifier = Modifier) {
-    Text(
-        text,
-        style = RevealTheme.typography.ui,
-        color = RevealTheme.colors.mutedForeground,
-        modifier = modifier.padding(horizontal = 16.dp),
-    )
-}
-
 private fun ClaimProblem.text(): Int = when (this) {
     ClaimProblem.SAME_APP -> R.string.device_claim_same_app
     ClaimProblem.NOT_FOUND -> R.string.device_claim_not_found
@@ -315,44 +289,50 @@ private fun ClaimProblem.text(): Int = when (this) {
  * The one question of Hoard ADR 0017 right after pairing: one phone of the same model has another app (Hoard) paired
  * -> "Is this the same phone as Hoard on Pixel 8?"; several -> which one, or none.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SamePhoneDialog(candidates: List<DeviceCandidate>, onJoin: (String) -> Unit, onDismiss: () -> Unit) {
+fun SamePhoneSheet(
+    candidates: List<DeviceCandidate>,
+    onJoin: (String) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     if (candidates.isEmpty()) return
     val single = candidates.singleOrNull()
-    AlertDialog(
+    val question = if (single != null) {
+        val apps = single.devices.mapNotNull { it.app }.distinct().map { appName(it) }
+            .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }
+        stringResource(R.string.device_same_phone_one, apps.joinToString(", "), single.name)
+    } else {
+        stringResource(R.string.device_same_phone_many)
+    }
+    HfpsBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = RevealTheme.colors.card,
-        shape = RevealTheme.shapes.card,
-        modifier = Modifier.testTag(SyncTags.SAME_PHONE),
-        title = { Text(stringResource(R.string.device_same_phone_title), style = RevealTheme.typography.title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (single != null) {
-                    val apps = single.devices.mapNotNull { it.app }.distinct().map { appName(it) }
-                        .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }
-                    Text(
-                        stringResource(R.string.device_same_phone_one, apps.joinToString(", "), single.name),
-                        style = RevealTheme.typography.body,
-                        color = RevealTheme.colors.mutedForeground,
+        title = stringResource(R.string.device_same_phone_title),
+        subtitle = question,
+        modifier = modifier.testTag(SyncTags.SAME_PHONE),
+    ) {
+        if (single == null) {
+            HfpsGroup {
+                for (candidate in candidates) {
+                    HfpsListRow(
+                        title = candidate.name,
+                        subtitle = candidateSubtitle(candidate),
+                        icon = PhosphorRegular.DeviceMobile,
+                        onClick = { onJoin(candidate.physicalDeviceId) },
+                        modifier = Modifier.testTag(ThisDeviceTags.candidate(candidate.physicalDeviceId)),
                     )
-                } else {
-                    Text(
-                        stringResource(R.string.device_same_phone_many),
-                        style = RevealTheme.typography.body,
-                        color = RevealTheme.colors.mutedForeground,
-                    )
-                    for (candidate in candidates) {
-                        RevealListRow(
-                            title = candidate.name,
-                            subtitle = candidateSubtitle(candidate),
-                            onClick = { onJoin(candidate.physicalDeviceId) },
-                            modifier = Modifier.testTag(ThisDeviceTags.candidate(candidate.physicalDeviceId)),
-                        )
-                    }
                 }
             }
-        },
-        confirmButton = {
+        }
+        HfpsSheetActions {
+            SecondaryButton(
+                text = stringResource(
+                    if (single != null) R.string.device_same_phone_no else R.string.device_same_phone_none,
+                ),
+                onClick = onDismiss,
+                modifier = Modifier.testTag(SyncTags.SAME_PHONE_NO),
+            )
             if (single != null) {
                 PrimaryButton(
                     text = stringResource(R.string.device_same_phone_yes),
@@ -360,15 +340,6 @@ fun SamePhoneDialog(candidates: List<DeviceCandidate>, onJoin: (String) -> Unit,
                     modifier = Modifier.testTag(SyncTags.SAME_PHONE_YES),
                 )
             }
-        },
-        dismissButton = {
-            GhostButton(
-                text = stringResource(
-                    if (single != null) R.string.device_same_phone_no else R.string.device_same_phone_none,
-                ),
-                onClick = onDismiss,
-                modifier = Modifier.testTag(SyncTags.SAME_PHONE_NO),
-            )
-        },
-    )
+        }
+    }
 }

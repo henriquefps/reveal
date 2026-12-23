@@ -191,8 +191,8 @@ the shell, top bars, `libraryNotice` (the line under the title), `SortChoices`; 
 moves it. Marks: `hasMarks`/`Marks`, `cloudState` (one mark, a problem first), `GridModel.kindMark` (the exception of a mixed grid).
 
 Viewer and sheets (ADR 0028 B): `viewer/ViewerBars.kt` = the stateless bars over the photo (`ViewerBarsState`/`ViewerBarsActions`;
-one row below 500 dp of height), `ViewerScreen` = pager, sheets, side panel; `ViewerViewModel.photo` lays the marks just tapped
-over the row until the database has them. Every sheet of the library is one public `*Sheet` composable (no `*Content` twin):
+one row below 500 dp of height and from 840 dp of width), `ViewerScreen` = pager, sheets, side panel; `PhotoMarks` lays the marks just tapped over the row until
+their write has ended (in the app's scope). Every sheet of the library is one public `*Sheet` composable (no `*Content` twin):
 `LibrarySheetScreenshotTest` captures each as its window, `LibrarySheetsTest` and `ViewerBarsTest` use them. Instrumented steps:
 `library/SheetSteps` (`waitForFocus(tag)`, `closeSheet(tag)`: Back goes to a sheet only once its window has the focus).
 

@@ -31,7 +31,7 @@ object HandoffServerTags {
 
 /**
  * What a hand-off of server references could not do: not paired (offer to pair), paired with another server (name
- * it), the server not answering, and/or [notFound] items the server does not have.
+ * it), the server not answering, and/or [notFound] items the paired one ([serverName]) does not have.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,6 +41,7 @@ fun HandoffServerSheet(
     onPair: () -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
+    serverName: String? = null,
 ) {
     val title = stringResource(
         when (issue) {
@@ -69,7 +70,10 @@ fun HandoffServerSheet(
 
                 null -> Unit
             }
-            if (notFound > 0) HfpsIntro(pluralStringResource(R.plurals.handoff_server_missing, notFound, notFound))
+            if (notFound > 0) {
+                val server = serverName?.ifBlank { null } ?: stringResource(R.string.handoff_server_name)
+                HfpsIntro(pluralStringResource(R.plurals.handoff_server_missing, notFound, notFound, server))
+            }
         }
         HfpsSheetActions {
             if (issue is ServerIssue.NotPaired) {

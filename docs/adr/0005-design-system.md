@@ -116,12 +116,13 @@ same names, on Reveal's theme objects:
 - `HfpsBottomSheet(title, subtitle)`: a 36 x 4 handle, 16 dp radius, its body on `background` with 16 dp sides. It opens
   fully expanded; from `DialogMinWidth` (840 dp) it is a centred dialog. **It does not scroll by itself**: content that
   can be taller than the window goes in a `Column(Modifier.weight(1f, fill = false).verticalScroll(...))` or a lazy
-  list, with `HfpsSheetActions` (cancel first, confirm last) under it. A sheet whose rows open their options inside it
+  list, with `HfpsSheetActions` (cancel first, confirm last; one under the other when they do not fit on one line each) under
+  it. Behind a phone's sheet there is a black scrim in both themes, and a hairline is its edge. A sheet whose rows open their options inside it
   (Export) passes `onBack` while one is open: an arrow before the title; the system's back is the caller's `BackHandler`.
 - `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
   `ConfirmDialog`), its button red when `destructive`.
 - `HfpsNameSheet(title, label, initial, confirm, …)`: asks for a name in the sheet's shape.
-- One sheet at a time (ADR 0028 B): `HfpsBottomSheet` counts itself, and a sheet nobody asked for goes in
+- One sheet at a time (ADR 0028 B): `HfpsBottomSheet` counts itself (per activity), and a sheet nobody asked for goes in
   `WaitForSheets { }`, which shows it once no other is open. A sheet with a slider gives its place to
   `NumericInputPage`.
 - `HfpsChecklist` (the kit's: an "all" row and one `HfpsCheckRow` per item, the check box at its end) is only the group:

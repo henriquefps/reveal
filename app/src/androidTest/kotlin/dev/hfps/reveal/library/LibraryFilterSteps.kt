@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -21,8 +22,12 @@ import dev.hfps.reveal.library.SheetSteps.closeSheet
  */
 @OptIn(ExperimentalTestApi::class)
 object LibraryFilterSteps {
-    /** Removes every active filter (their chips), then sets exactly [filters]' choices in the sheet. */
+    /** Goes to Photos, removes every active filter (their chips), then sets exactly [filters]' choices in the sheet. */
     fun ComposeTestRule.showOnly(filters: PhotoFilters, timeoutMs: Long = 20_000L) {
+        waitUntilAtLeastOneExists(hasTestTag(LibraryTags.PHOTOS), timeoutMs)
+        // Already there, the pill may be out of sight (scrolled down): only another destination needs the tap.
+        val elsewhere = hasTestTag(LibraryTags.PHOTOS) and isNotSelected()
+        if (onAllNodes(elsewhere).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag(LibraryTags.PHOTOS).performClick()
         waitUntilAtLeastOneExists(hasTestTag(LibraryTags.FILTERS), timeoutMs)
         clearFilters(timeoutMs)
         if (filters.isEmpty) return

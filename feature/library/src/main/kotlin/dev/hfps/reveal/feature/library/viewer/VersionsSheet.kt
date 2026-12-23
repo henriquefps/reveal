@@ -9,6 +9,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -96,7 +97,7 @@ class VersionsActions(
 /** The name a version shows: a copy's own name, "Main version" for the photo's first one. */
 @Composable
 fun VersionInfo.label(): String = when {
-    conflict -> stringResource(R.string.library_badge_conflict)
+    conflict -> stringResource(R.string.conflict_copy)
 
     else ->
         name
@@ -111,8 +112,8 @@ fun VersionInfo.label(): String = when {
 
 /**
  * The photo's versions (docs/adr/0025): the first one, then its virtual copies (rename and delete in their ⋯) and any
- * sync conflict copies; a tap shows that version. "Copy this edit" makes a virtual copy of the version on screen, "Copy
- * of the original" one without an edit. Renaming and deleting ask in the sheet's place.
+ * sync conflict copies; a tap shows that version. "New copy with this edit" makes a virtual copy of the version on
+ * screen, "New copy without edits" one of the original. Renaming and deleting ask in the sheet's place.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -122,20 +123,22 @@ fun VersionsSheet(ui: VersionsUi, actions: VersionsActions, modifier: Modifier =
     val asked = renaming
     val gone = deleting
     when {
-        asked != null -> HfpsNameSheet(
-            title = stringResource(R.string.versions_rename_title),
-            label = stringResource(R.string.versions_name),
-            initial = asked.name.orEmpty(),
-            confirm = stringResource(R.string.versions_rename),
-            cancel = stringResource(R.string.library_cancel),
-            tag = VersionsTags.NAME,
-            maxLength = VersionRepository.MAX_NAME,
-            onConfirm = {
-                renaming = null
-                actions.onRename(asked, it)
-            },
-            onDismiss = { renaming = null },
-        )
+        asked != null -> key(asked.id) {
+            HfpsNameSheet(
+                title = stringResource(R.string.versions_rename_title),
+                label = stringResource(R.string.versions_name),
+                initial = asked.name.orEmpty(),
+                confirm = stringResource(R.string.versions_rename),
+                cancel = stringResource(R.string.library_cancel),
+                tag = VersionsTags.NAME,
+                maxLength = VersionRepository.MAX_NAME,
+                onConfirm = {
+                    renaming = null
+                    actions.onRename(asked, it)
+                },
+                onDismiss = { renaming = null },
+            )
+        }
 
         gone != null -> DeleteCopiesSheet(
             count = 1,
@@ -191,13 +194,13 @@ private fun VersionRows(
         HfpsListRow(
             stringResource(R.string.versions_copy_current),
             Modifier.testTag(VersionsTags.COPY_CURRENT),
-            icon = PhosphorRegular.CopySimple,
+            icon = PhosphorRegular.Plus,
             onClick = { actions.onCreate(CopySource.CURRENT) },
         )
         HfpsListRow(
             stringResource(R.string.versions_copy_original),
             Modifier.testTag(VersionsTags.COPY_ORIGINAL),
-            icon = PhosphorRegular.Image,
+            icon = PhosphorRegular.Plus,
             onClick = { actions.onCreate(CopySource.ORIGINAL) },
         )
     }

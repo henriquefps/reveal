@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -77,7 +78,8 @@ fun ConflictSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var keepCopy by rememberSaveable { mutableStateOf<Boolean?>(null) }
+    // What is picked belongs to this conflict: another one starts with nothing picked.
+    var keepCopy by key(choice.pair.copy.versionId) { rememberSaveable { mutableStateOf<Boolean?>(null) } }
     HfpsBottomSheet(
         onDismiss,
         title = stringResource(R.string.conflict_title),
@@ -138,7 +140,8 @@ private fun ConflictCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(1f)
+                // The photo's own shape; until it is there, a common one.
+                .aspectRatio(image?.let { it.width.toFloat() / it.height } ?: COMMON_SHAPE)
                 .clip(RevealTheme.shapes.control)
                 .background(colors.placeholder),
         ) {
@@ -176,6 +179,8 @@ private fun ConflictCard(
         }
     }
 }
+
+private const val COMMON_SHAPE = 1.5f
 
 @Composable
 private fun deviceText(device: String?): String = when {

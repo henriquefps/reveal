@@ -4,6 +4,7 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -648,6 +649,7 @@ private fun MonthCell(
             .heightIn(min = 52.dp)
             .clip(RevealTheme.shapes.control)
             .background(if (current) colors.accent else Color.Transparent)
+            .border(1.dp, if (current) colors.primary else Color.Transparent, RevealTheme.shapes.control)
             .clickable(enabled = enabled) { onPick(month) }
             .alpha(if (enabled) 1f else EMPTY_ALPHA)
             .clearAndSetSemantics {

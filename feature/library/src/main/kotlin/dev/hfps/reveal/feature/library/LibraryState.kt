@@ -247,14 +247,14 @@ data class LibraryUiState(
     val addFolderPrompt: String? = null,
     /** Asking before a folder is removed (and, while paired, about its photos on the server); null = not asking. */
     val removePrompt: RemovePrompt? = null,
-    /** Asking before "Delete from server" deletes this many selected Server photos; null = not asking. */
-    val deleteServerPrompt: Int? = null,
+    /** Asking before "Delete from server" deletes these Server photos; null = not asking. */
+    val deleteServerPrompt: List<Long>? = null,
     /** The conflict chooser of a tapped conflict copy (ADR 0018 FIX/W); null = closed. */
     val conflictChoice: ConflictChoice? = null,
     /** Asking before deleting the selected virtual copies (their edits go too); null = not asking. */
     val deleteCopiesPrompt: List<Long>? = null,
-    /** Asking before "Remove from library" stops showing this many photos; null = not asking. */
-    val removePhotosPrompt: Int? = null,
+    /** Asking before "Remove from library" stops showing these photos; null = not asking. */
+    val removePhotosPrompt: List<Long>? = null,
     /** Asking before deleting these sync conflict copies; null = not asking. */
     val deleteConflictsPrompt: List<Long>? = null,
     /** The Export XMP destination sheet (ADR 0026), null when closed. */

@@ -49,6 +49,7 @@ import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.ConflictTags
 import dev.hfps.reveal.feature.library.R
+import dev.hfps.reveal.feature.library.TwoPaneMinWidth
 
 /** What the viewer's bars say of the page on screen. */
 @Immutable
@@ -83,7 +84,7 @@ data class ViewerBarsActions(
 /**
  * The viewer's bars over its [photo] (ADR 0028 B), which fills the screen whether they are [visible] or not: at the top
  * back, the file name with "2 of 17" under it, Info and ⋯; at the bottom reject, stars and pick, and Edit under them. A
- * short window (a phone in landscape) has it all in one row.
+ * short window (a phone in landscape) and a wide one (a tablet) have it all in one row.
  */
 @Composable
 fun ViewerBars(
@@ -100,13 +101,13 @@ fun ViewerBars(
             // Under the top bar, or under the status bar while the bars are hidden.
             MessagePill(if (visible) Modifier else Modifier.windowInsetsPadding(topInsets()))
         }
-        val short = maxHeight < SHORT_HEIGHT
+        val oneRow = maxHeight < SHORT_HEIGHT || maxWidth >= TwoPaneMinWidth
         AnimatedVisibility(
             visible && state.rating != null,
             Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(),
             exit = fadeOut(),
-        ) { BottomBar(state, actions, short) }
+        ) { BottomBar(state, actions, oneRow) }
     }
 }
 
@@ -175,16 +176,16 @@ private fun More(state: ViewerBarsState, actions: ViewerBarsActions) {
 }
 
 @Composable
-private fun BottomBar(state: ViewerBarsState, actions: ViewerBarsActions, short: Boolean) {
+private fun BottomBar(state: ViewerBarsState, actions: ViewerBarsActions, oneRow: Boolean) {
     Box(
         Modifier
             .fillMaxWidth()
             .background(RevealTheme.colors.background.copy(alpha = BAR_ALPHA))
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal))
-            .padding(horizontal = 8.dp, vertical = if (short) 4.dp else 8.dp),
+            .padding(horizontal = 8.dp, vertical = if (oneRow) 4.dp else 8.dp),
         contentAlignment = Alignment.Center,
     ) {
-        if (short) {
+        if (oneRow) {
             // One row where it fits (a conflict beside the open information does not).
             FlowRow(
                 Modifier.fillMaxWidth(),
@@ -196,7 +197,7 @@ private fun BottomBar(state: ViewerBarsState, actions: ViewerBarsActions, short:
             }
         } else {
             Column(Modifier.widthIn(max = BAR_WIDTH), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Culling(state, actions, Modifier.fillMaxWidth())
+                Culling(state, actions, Modifier.fillMaxWidth(), Arrangement.SpaceBetween)
                 Buttons(state, actions, Modifier.fillMaxWidth().padding(horizontal = 8.dp), fill = true)
             }
         }
@@ -205,7 +206,13 @@ private fun BottomBar(state: ViewerBarsState, actions: ViewerBarsActions, short:
 
 /** Reject, the stars and pick, with the icons and words of the grid's Rate sheet; what is set is filled. */
 @Composable
-private fun Culling(state: ViewerBarsState, actions: ViewerBarsActions, modifier: Modifier = Modifier) {
+private fun Culling(
+    state: ViewerBarsState,
+    actions: ViewerBarsActions,
+    modifier: Modifier = Modifier,
+    // Room between a flag and the stars: a slip must not reject a photo.
+    arrangement: Arrangement.Horizontal = Arrangement.spacedBy(20.dp),
+) {
     val colors = RevealTheme.colors
     val rating = state.rating ?: 0
 
@@ -225,7 +232,7 @@ private fun Culling(state: ViewerBarsState, actions: ViewerBarsActions, modifier
             modifier = Modifier.testTag(tag),
         )
     }
-    Row(modifier, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier, horizontalArrangement = arrangement, verticalAlignment = Alignment.CenterVertically) {
         Flag(
             PickFlag.REJECT,
             if (state.flag == PickFlag.REJECT) PhosphorFill.XCircle else PhosphorRegular.XCircle,
@@ -288,11 +295,12 @@ private fun Buttons(
     }
 }
 
-private const val BAR_ALPHA = 0.72f
+/** "2 of 17" reads over a white sky (4.5:1). */
+private const val BAR_ALPHA = 0.88f
 private const val MAX_STARS = 5
 
 /** Up to this height the bottom bar is one row (the navigation is a rail up to it too). */
 internal val SHORT_HEIGHT = 500.dp
 
-/** On a tablet the marks and Edit stay together, in the middle. */
+/** Between a phone and a tablet (an unfolded foldable) the marks and Edit stay together, in the middle. */
 private val BAR_WIDTH = 480.dp

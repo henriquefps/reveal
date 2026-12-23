@@ -73,6 +73,9 @@ sealed interface LibraryMessage {
 
     data object Copied : LibraryMessage
 
+    /** The conflict on show was already resolved on another device: nothing changed. */
+    data object ConflictResolved : LibraryMessage
+
     /** Edits pasted onto [count] photos (the others already had them). */
     data class Pasted(val count: Int) : LibraryMessage
 
@@ -617,16 +620,15 @@ class LibraryViewModel @Inject constructor(
 
     /** "Delete from server" for the selected Server photos: asks first. */
     fun deleteFromServer() {
-        val count = _state.value.selectedRemote.size
-        if (count > 0) _state.update { it.copy(deleteServerPrompt = count) }
+        val ids = _state.value.selectedRemote
+        if (ids.isNotEmpty()) _state.update { it.copy(deleteServerPrompt = ids) }
     }
 
     fun dismissDeleteFromServer() = _state.update { it.copy(deleteServerPrompt = null) }
 
     fun confirmDeleteFromServer() {
-        val ids = _state.value.selectedRemote
-        _state.update { it.copy(deleteServerPrompt = null) }
-        if (ids.isEmpty()) return
+        val ids = _state.value.deleteServerPrompt ?: return
+        dismissDeleteFromServer()
         viewModelScope.launch {
             writer.flush()
             val count = sync.deleteFromServer(ids)
@@ -669,7 +671,7 @@ class LibraryViewModel @Inject constructor(
         _state.update { it.copy(conflictChoice = null) }
         viewModelScope.launch {
             writer.flush()
-            sync.keep(choice.pair, keepCopy)
+            if (!sync.keep(choice.pair, keepCopy)) messages.send(LibraryMessage.ConflictResolved)
         }
     }
 
@@ -696,8 +698,8 @@ class LibraryViewModel @Inject constructor(
     fun forget(ids: List<Long>) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val edited = library.editedCount(ids)
-            _state.update { it.copy(forgetPrompt = ForgetPrompt(ids, edited), unavailableInfo = null) }
+            val prompt = unavailable.forgetPrompt(ids)
+            _state.update { it.copy(forgetPrompt = prompt, unavailableInfo = null) }
         }
     }
 
@@ -719,19 +721,18 @@ class LibraryViewModel @Inject constructor(
 
     /** "Remove from library" on the selection: asks first. */
     fun removeSelected() {
-        val count = _state.value.selectedPhotoIds.size
-        if (count > 0) _state.update { it.copy(removePhotosPrompt = count) }
+        val ids = _state.value.selectedPhotoIds
+        if (ids.isNotEmpty()) _state.update { it.copy(removePhotosPrompt = ids) }
     }
 
     fun dismissRemovePhotos() = _state.update { it.copy(removePhotosPrompt = null) }
 
     fun confirmRemovePhotos() {
-        val ids = _state.value.selectedPhotoIds
+        val ids = _state.value.removePhotosPrompt ?: return
         dismissRemovePhotos()
-        if (ids.isEmpty()) return
         viewModelScope.launch {
             library.removeFromLibrary(ids)
-            _state.update { it.copy(selected = emptySet()) }
+            _state.update { s -> s.copy(selected = s.selected - s.versionsOfPhotos(ids)) }
             messages.send(LibraryMessage.Removed(ids.size))
         }
     }

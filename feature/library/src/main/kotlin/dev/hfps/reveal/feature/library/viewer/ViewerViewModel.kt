@@ -10,6 +10,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.hfps.image.format.PhotoMetadata
 import dev.hfps.reveal.data.db.PhotoEntity
+import dev.hfps.reveal.data.di.DataScope
 import dev.hfps.reveal.data.edit.CopySource
 import dev.hfps.reveal.data.edit.HistoryWriter
 import dev.hfps.reveal.data.edit.VersionInfo
@@ -31,16 +32,15 @@ import dev.hfps.reveal.feature.library.ViewerRoute
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.engine.ConflictSide
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 
 /** What the viewer's pages and info sheet read (the ViewModel, or a fake in tests). */
 interface ViewerPages {
@@ -89,16 +89,10 @@ data class ViewerUiState(
     val jumpTo: Int? = null,
 ) {
     val ids: List<Long> get() = pages.map { it.photoId }
-}
 
-/** A rating and a flag asked for; null: not asked. */
-private data class Marks(val rating: Int? = null, val flag: PickFlag? = null)
-
-/** What is still ahead of [row], the photo as the database has it now. */
-private fun Map<Long, Marks>.without(row: PhotoEntity): Map<Long, Marks> {
-    val asked = this[row.id] ?: return this
-    val left = Marks(asked.rating.takeIf { it != row.rating }, asked.flag.takeIf { it != row.flag })
-    return if (left == Marks()) this - row.id else this + (row.id to left)
+    /** One of the state's sheets is open: the information waits for its turn. */
+    val sheetOpen: Boolean
+        get() = unavailable != null || forgetPrompt != null || conflict != null || versions != null
 }
 
 /**
@@ -115,15 +109,23 @@ class ViewerViewModel @Inject constructor(
     private val sync: SyncRepository,
     private val writer: HistoryWriter,
     private val versions: VersionRepository,
+    @DataScope appScope: CoroutineScope,
 ) : ViewModel(),
     ViewerPages {
     private val route = savedState.toRoute<ViewerRoute>()
     private val _state = MutableStateFlow(ViewerUiState())
     val state: StateFlow<ViewerUiState> = _state.asStateFlow()
 
-    /** What was tapped and the database does not have yet, by photo. */
-    private val marks = MutableStateFlow<Map<Long, Marks>>(emptyMap())
-    private val writes = Mutex()
+    private val marks = PhotoMarks(
+        appScope,
+        setRating = { id, rating -> library.setRating(listOf(id), rating) },
+        setFlag = { id, flag -> library.setFlag(listOf(id), flag) },
+    )
+
+    private val notices = Channel<Unit>(Channel.BUFFERED)
+
+    /** The conflict on show was already resolved on another device: nothing changed. */
+    val alreadyResolved: Flow<Unit> = notices.receiveAsFlow()
 
     /** The grid's query (`PhotoListCodec`: view and filters), for the editor's filmstrip; `null` without one. */
     val strip: String? = PhotoListCodec.decode(route.query)?.let(PhotoListCodec::encode)
@@ -208,12 +210,8 @@ class ViewerViewModel @Inject constructor(
         return copy(pages = pages.toMutableList().apply { add(at, page) }, jumpTo = at)
     }
 
-    /** The photo's row, with what was just asked for before the database has it: the marks answer at once. */
-    fun photo(id: Long): Flow<PhotoEntity?> = library.observePhoto(id)
-        .onEach { row -> if (row != null) marks.update { it.without(row) } }
-        .combine(marks) { row, asked ->
-            asked[id]?.let { row?.copy(rating = it.rating ?: row.rating, flag = it.flag ?: row.flag) } ?: row
-        }
+    /** The photo's row, with the marks just tapped. */
+    fun photo(id: Long): Flow<PhotoEntity?> = marks.over(id) { library.observePhoto(id) }
 
     override suspend fun display(id: Long, versionId: Long, longEdge: Int): DisplayImage? = runCatching {
         images.display(id, longEdge, versionId)
@@ -263,34 +261,26 @@ class ViewerViewModel @Inject constructor(
     /** "Remove from Reveal": asks, and says whether edits go too. */
     fun forget(id: Long) {
         viewModelScope.launch {
-            val edited = library.editedCount(listOf(id))
-            _state.update { it.copy(unavailable = null, forgetPrompt = ForgetPrompt(listOf(id), edited)) }
+            val prompt = unavailableHelper.forgetPrompt(listOf(id))
+            _state.update { it.copy(unavailable = null, forgetPrompt = prompt) }
         }
     }
 
     fun confirmForget(onDone: () -> Unit) {
         val prompt = _state.value.forgetPrompt ?: return
+        // Gone before the work starts: a second tap finds nothing to confirm.
+        dismissForget()
         viewModelScope.launch {
             library.forget(prompt.ids)
-            _state.update { it.copy(forgetPrompt = null) }
             onDone()
         }
     }
 
     fun dismissForget() = _state.update { it.copy(forgetPrompt = null) }
 
-    fun rate(id: Long, rating: Int) = mark(id, Marks(rating = rating)) { library.setRating(listOf(id), rating) }
+    fun rate(id: Long, rating: Int) = marks.rate(id, rating)
 
-    fun flag(id: Long, flag: PickFlag) = mark(id, Marks(flag = flag)) { library.setFlag(listOf(id), flag) }
-
-    private fun mark(id: Long, asked: Marks, write: suspend () -> Unit) {
-        marks.update { all ->
-            val before = all[id] ?: Marks()
-            all + (id to Marks(asked.rating ?: before.rating, asked.flag ?: before.flag))
-        }
-        // In the order of the taps: the last one stays.
-        viewModelScope.launch { writes.withLock { write() } }
-    }
+    fun flag(id: Long, flag: PickFlag) = marks.flag(id, flag)
 
     /** True when [id] has a sync conflict copy (the "Resolve conflict" button). */
     suspend fun hasConflict(id: Long): Boolean = sync.conflictOfPhoto(id) != null
@@ -307,7 +297,7 @@ class ViewerViewModel @Inject constructor(
         _state.update { it.copy(conflict = null) }
         viewModelScope.launch {
             writer.flush()
-            sync.keep(choice.pair, keepCopy)
+            if (!sync.keep(choice.pair, keepCopy)) notices.send(Unit)
             _state.update { it.copy(conflictsResolved = it.conflictsResolved + 1, reloads = it.reloads + 1) }
         }
     }

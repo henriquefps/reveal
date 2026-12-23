@@ -14,6 +14,8 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -207,6 +209,25 @@ class LibrarySheetsTest {
         compose.onNodeWithTag(LibraryTags.preset(preset)).assertIsSelected()
         click(LibraryTags.PRESET_APPLY_CONFIRM)
         assertThat(applied).containsExactly(preset to 1.5f)
+    }
+
+    /** The name typed for one copy must not wait for the next one, also when the device is turned in between. */
+    @Test
+    fun aNameTypedForOneCopyIsNotOfferedForAnother() {
+        val (first, second) = LibrarySamples.versions.versions.filter { it.isCopy }
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent {
+            RevealTheme(darkTheme = true) { VersionsSheet(LibrarySamples.versions, VersionsActions()) }
+        }
+        fun rename(copy: VersionInfo) {
+            click(VersionsTags.menu(copy.id))
+            click(VersionsTags.rename(copy.id))
+        }
+        rename(first)
+        compose.onNodeWithTag(VersionsTags.NAME).performTextReplacement("Typed for the first")
+        restoration.emulateSavedInstanceStateRestore()
+        rename(second)
+        compose.onNodeWithTag(VersionsTags.NAME).assertTextContains(checkNotNull(second.name))
     }
 
     /** A hand-off from Hoard may bring a notice and an offer while a sheet is open: one after the other. */

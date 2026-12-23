@@ -165,7 +165,8 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 - **Viewer** (ADR 0028 B, always dark): at the top back, the file name with "2 of 17" (and the copy's name) under it,
   Info, ⋯ (Versions, Resolve conflict); the name is shortened in its middle before a control moves. At the bottom
   reject, the stars and pick in one row, what is set filled, and Edit across under them; with a conflict its button is
-  beside Edit. A phone in landscape has it in one row. A tap on the photo hides the bars, which lie on it: it does not
+  beside Edit. A phone in
+  landscape and a tablet have it in one row. A tap on the photo hides the bars, which lie on it: it does not
   move. Photo information (a sheet; a panel beside the photo from 840 dp) lists only what the files say.
 - **Sheets** of the library and the viewer: title, groups of rows, actions at the end (cancel, then confirm). A tap
   that needs no confirmation closes the sheet. What deletes or forgets asks in a sheet with a red button that names

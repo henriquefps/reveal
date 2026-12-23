@@ -4,7 +4,6 @@ package dev.hfps.reveal.feature.editor.sheets
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -125,7 +124,7 @@ internal fun EditorSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
-    actions: (@Composable RowScope.() -> Unit)? = null,
+    actions: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     HfpsBottomSheet(onDismissRequest = onDismissRequest, modifier = modifier, title = title, subtitle = subtitle) {

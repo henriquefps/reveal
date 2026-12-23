@@ -103,6 +103,19 @@ class UnavailableHelper @Inject constructor(
         )
     }
 
+    /**
+     * What "Remove from Reveal" of [ids] asks: a photo another app sent is forgotten with its edits and marks, any
+     * other is only hidden (`LibraryRepository.forget`).
+     */
+    suspend fun forgetPrompt(ids: List<Long>): ForgetPrompt {
+        val kinds = library.sourceKinds(ids)
+        return ForgetPrompt(
+            ids = ids,
+            edited = library.editedCount(ids),
+            sent = kinds.count { it == SourceKind.HANDOFF },
+        )
+    }
+
     /** Opens the app that shared the photo, so the owner can share it to Reveal again. */
     fun openApp(info: UnavailableInfo) {
         val launch = info.appLaunch ?: return
@@ -187,17 +200,25 @@ private fun reasonText(info: UnavailableInfo): String = when (info.reason) {
     UnavailableReason.SERVER -> stringResource(R.string.library_unavailable_reason_server)
 }
 
-/** The photos "Remove from Reveal" asks about; [edited] of them have edits, which go too. */
+/**
+ * The photos "Remove from Reveal" asks about: [sent] of them came from another app and are forgotten, the others are
+ * only hidden; [edited] have edits.
+ */
 @Immutable
-data class ForgetPrompt(val ids: List<Long>, val edited: Int)
+data class ForgetPrompt(val ids: List<Long>, val edited: Int, val sent: Int = ids.size)
 
-/** Asked before forgetting photos: what goes with them, and that their files stay. */
+/** Asked before forgetting photos: what goes with them, or that they are only hidden. */
 @Composable
 fun ForgetSheet(prompt: ForgetPrompt, onConfirm: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) =
     HfpsConfirmSheet(
         title = pluralStringResource(R.plurals.library_forget_question, prompt.ids.size, prompt.ids.size),
         body = stringResource(
-            if (prompt.edited > 0) R.string.library_forget_body_edited else R.string.library_forget_body,
+            when {
+                prompt.sent == 0 -> R.string.library_forget_body_hidden
+                prompt.sent < prompt.ids.size -> R.string.library_forget_body_mixed
+                prompt.edited > 0 -> R.string.library_forget_body_edited
+                else -> R.string.library_forget_body
+            },
         ),
         confirmLabel = stringResource(R.string.library_unavailable_remove),
         cancelLabel = stringResource(R.string.library_cancel),
@@ -209,18 +230,20 @@ fun ForgetSheet(prompt: ForgetPrompt, onConfirm: () -> Unit, onDismiss: () -> Un
         modifier = modifier,
     )
 
-/** Asked before "Remove from library" stops showing [count] photos: their files stay. */
+/** Asked before "Remove from library" hides [count] photos: what stays, and how they come back. */
 @Composable
-internal fun RemovePhotosSheet(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) = HfpsConfirmSheet(
-    title = pluralStringResource(R.plurals.library_remove_photos_question, count, count),
-    body = stringResource(R.string.library_remove_photos_body),
-    confirmLabel = stringResource(R.string.library_action_remove),
-    cancelLabel = stringResource(R.string.library_cancel),
-    onConfirm = onConfirm,
-    onDismiss = onDismiss,
-    confirmModifier = Modifier.testTag(LibraryTags.REMOVE_CONFIRM),
-    destructive = true,
-)
+fun RemovePhotosSheet(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) =
+    HfpsConfirmSheet(
+        title = pluralStringResource(R.plurals.library_remove_photos_question, count, count),
+        body = stringResource(R.string.library_remove_photos_body),
+        confirmLabel = stringResource(R.string.library_action_remove),
+        cancelLabel = stringResource(R.string.library_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        modifier = modifier,
+        confirmModifier = Modifier.testTag(LibraryTags.REMOVE_CONFIRM),
+        destructive = true,
+    )
 
 /** Asked before deleting [count] sync conflict copies: the photos and their main versions stay. */
 @Composable

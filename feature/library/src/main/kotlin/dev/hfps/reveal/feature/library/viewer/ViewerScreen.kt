@@ -58,6 +58,7 @@ import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.TopBarHeight
 import dev.hfps.reveal.designsystem.components.UnavailablePlaceholder
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.ConflictSheet
@@ -91,6 +92,9 @@ fun ViewerScreen(
     val pages: ViewerPages = viewModel
     var chrome by remember { mutableStateOf(true) }
     var info by rememberSaveable { mutableStateOf(false) }
+    val toaster = LocalToaster.current
+    val resolved = stringResource(R.string.conflict_already_resolved)
+    LaunchedEffect(viewModel, resolved) { viewModel.alreadyResolved.collect { toaster?.show(resolved) } }
     BackHandler(onBack = onBack)
     // The photo whose sheet asked for the permission: the sheet is closed by the time Android answers.
     var askedFor by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -223,7 +227,8 @@ fun ViewerScreen(
                     onDismiss = viewModel::dismissForget,
                 )
             }
-            if (!wide && info && currentId != null) InfoSheet(currentId, pages, onDismiss = { info = false })
+            val infoSheet = info && !wide && !state.sheetOpen
+            if (infoSheet && currentId != null) InfoSheet(currentId, pages, onDismiss = { info = false })
         }
     }
 }

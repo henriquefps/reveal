@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -245,8 +246,8 @@ fun LibraryScreen(
             onDismiss = actions.onDeleteCopiesDismiss,
         )
     }
-    state.removePhotosPrompt?.let { count ->
-        RemovePhotosSheet(count, actions.onRemovePhotosConfirm, actions.onRemovePhotosDismiss)
+    state.removePhotosPrompt?.let { ids ->
+        RemovePhotosSheet(ids.size, actions.onRemovePhotosConfirm, actions.onRemovePhotosDismiss)
     }
     state.deleteConflictsPrompt?.let { copies ->
         DeleteConflictsSheet(copies.size, actions.onDeleteConflictsConfirm, actions.onDeleteConflictsDismiss)
@@ -268,15 +269,17 @@ fun LibraryScreen(
         onDismiss = viewModel::dismissXmpExport,
     )
     if (choosingPreset) {
-        ApplyPresetSheet(
-            library = presetLibrary,
-            count = state.selected.size,
-            onApply = { uuid, strength ->
-                choosingPreset = false
-                viewModel.applyPreset(context, uuid, strength)
-            },
-            onDismiss = { choosingPreset = false },
-        )
+        key(state.selected) {
+            ApplyPresetSheet(
+                library = presetLibrary,
+                count = state.selected.size,
+                onApply = { uuid, strength ->
+                    choosingPreset = false
+                    viewModel.applyPreset(context, uuid, strength)
+                },
+                onDismiss = { choosingPreset = false },
+            )
+        }
     }
     BackHandler(enabled = state.selecting) { viewModel.setSelected(emptySet()) }
     val photos = state.tab == LibraryTab.Photos
@@ -347,6 +350,8 @@ private fun LibraryMessages(events: Flow<LibraryMessage>, onKeptTell: () -> Unit
                 LibraryMessage.AddFailed -> resources.getString(R.string.library_add_folder_failed)
 
                 LibraryMessage.AlreadyAdded -> resources.getString(R.string.library_add_folder_exists)
+
+                LibraryMessage.ConflictResolved -> resources.getString(R.string.conflict_already_resolved)
 
                 LibraryMessage.Copied -> resources.getString(R.string.library_edits_copied)
 

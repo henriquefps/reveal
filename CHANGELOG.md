@@ -65,6 +65,7 @@ All notable changes to Reveal are documented here. The format follows
   open as sheets.
 
 ### Fixed
+- A conflict that another device resolved while its sheet was open no longer resets the photo's edit everywhere.
 - Settings › This phone shows the app and the model with an older photo server too.
 - When photos of a selection fail to export, the result says which ones by name, why, and what to do.
 - The export sheet no longer closes when the device is turned, nor shows the result of an earlier export again.

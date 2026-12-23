@@ -21,6 +21,8 @@ import dev.hfps.reveal.data.model.PickFlag
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.viewer.InfoPanel
+import dev.hfps.reveal.feature.library.viewer.VersionsActions
+import dev.hfps.reveal.feature.library.viewer.VersionsSheet
 import dev.hfps.reveal.feature.library.viewer.ViewerBars
 import dev.hfps.reveal.feature.library.viewer.ViewerBarsActions
 import dev.hfps.reveal.feature.library.viewer.ViewerBarsState
@@ -77,9 +79,15 @@ abstract class ViewerScreenshotBase(private val device: String) {
     )
 
     @OptIn(ExperimentalRoborazziApi::class)
-    protected fun shoot(name: String, state: ViewerBarsState, tap: String? = null, fontScale: Float = 1f) {
+    protected fun shoot(
+        name: String,
+        state: ViewerBarsState,
+        tap: String? = null,
+        fontScale: Float = 1f,
+        sheet: @Composable () -> Unit = {},
+    ) {
         RuntimeEnvironment.setFontScale(fontScale)
-        composeRule.setContent { EditorTheme { ViewerSample(state) } }
+        composeRule.setContent { EditorTheme { ViewerSample(state, content = sheet) } }
         if (tap != null) composeRule.onNodeWithTag(tap).performClick()
         composeRule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/library/${device}_viewer_$name.png")
@@ -101,6 +109,11 @@ class PhoneViewerScreenshotTest : ViewerScreenshotBase("phone") {
 
 @Config(sdk = [35], qualifiers = "pt-rBR-w832dp-h384dp-xhdpi")
 class LandscapeViewerScreenshotTest : ViewerScreenshotBase("landscape") {
+    /** A sheet in a short window. */
+    @Test fun versions() = shoot("versions", ViewerSampleState) {
+        VersionsSheet(LibrarySamples.versions, VersionsActions())
+    }
+
     @Test fun font200() = shoot("font200", conflict, fontScale = 2f)
 }
 

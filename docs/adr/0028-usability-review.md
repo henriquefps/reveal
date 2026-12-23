@@ -130,18 +130,24 @@ Where editing differs:
 
 What building it settled:
 
-- In a short window (a phone in landscape) the bottom bar is one row: the marks, then the buttons. On a tablet the
-  marks and Edit stay together in the middle. A conflict's button is beside Edit, and above it with large fonts.
-- The marks answer before the database does, and writes go in the order of the taps.
+- In a short window (a phone in landscape) and from 840 dp wide (a tablet) the bottom bar is one row: the marks, with
+  room between a flag and the stars, then the buttons. In between the marks and Edit stay together in the middle. A
+  conflict's button is beside Edit, and above it with large fonts. The bars' veil is dense enough for "2 of 17" to
+  read over a white sky.
+- The marks answer before the database does, and writes go in the order of the taps, also after the viewer is left.
+  Once its write has ended a mark gives way to the database, so a sync is never hidden by it.
 - The information is a panel beside the photo from 840 dp; Info at the top opens and closes it. With large fonts a
   value goes under its label.
 - **No sheet opens over another.** One that leads to a second gives it its place and comes back after it: the date
   range of the filters, renaming or deleting a version, typing a preset's strength. What nobody asked for (the gallery
-  access offer, the notice of a hand-off, a preset link) waits until no sheet is open.
+  access offer, the notice of a hand-off, a preset link) waits until no sheet is open
+  in its window.
 - Whatever deletes or forgets asks, also what used to act at once: Remove from library, Delete conflict copies, and
-  Remove from Reveal for a photo without edits. The text says what stays.
+  Remove from Reveal for a photo without edits. The text says what is lost and what stays, as the code does it: Remove
+  from Reveal forgets a photo another app sent, and only hides a folder's or the server's; Delete from server may
+  delete the last copy; Remove from library cannot be undone in Reveal.
 - The conflict sheet is a choice and its own confirmation: a tap picks the version to keep, the red button deletes the
-  other. Nothing is picked beforehand.
+  other. Nothing is picked beforehand. When another device resolved it meanwhile, nothing changes and a message says so.
 - In Versions, a copy's Rename and Delete are in its ⋯.
 - The filters are chips with their counts, as in Hoard, not rows: there are too many short choices for rows. "Custom
   range…" has no count and is always there. A camera, lens or date appears once its count is known.

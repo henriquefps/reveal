@@ -48,6 +48,7 @@ import dev.hfps.reveal.feature.library.LibraryContent
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.PasteEditsSheet
 import dev.hfps.reveal.feature.library.RemoveFolderSheet
+import dev.hfps.reveal.feature.library.RemovePhotosSheet
 import dev.hfps.reveal.feature.library.RemovePrompt
 import dev.hfps.reveal.feature.library.UnavailableReason
 import dev.hfps.reveal.feature.library.UnavailableSheet
@@ -278,6 +279,12 @@ abstract class LibrarySheetScreenshotBase(
 
     @Test fun forget() = sheet("forget") { ForgetSheet(ForgetPrompt(listOf(1, 2, 3), edited = 1), {}, {}) }
 
+    /** Folder and Server photos are only hidden. */
+    @Test fun forgetHidden() =
+        sheet("forget_hidden") { ForgetSheet(ForgetPrompt(listOf(1, 2), edited = 1, sent = 0), {}, {}) }
+
+    @Test fun removePhotos() = sheet("remove_photos") { RemovePhotosSheet(4, {}, {}) }
+
     @Test fun conflict() = sheet("conflict", tap = ConflictTags.KEEP_COPY) {
         ConflictSheet(
             SheetSamples.conflict,
@@ -293,8 +300,13 @@ abstract class LibrarySheetScreenshotBase(
 
     @Test fun handoffOther() = handoff("handoff_other", ServerIssue.OtherServer("Home NAS", 3), 2)
 
-    private fun handoff(name: String, issue: ServerIssue?, notFound: Int = 0) =
-        sheet(name) { HandoffServerSheet(issue, notFound, onPair = {}, onDismiss = {}) }
+    @Test fun handoffUnreachable() = handoff("handoff_unreachable", ServerIssue.Unreachable(4))
+
+    @Test fun handoffMissing() = handoff("handoff_missing", null, 3)
+
+    private fun handoff(name: String, issue: ServerIssue?, notFound: Int = 0) = sheet(name) {
+        HandoffServerSheet(issue, notFound, onPair = {}, onDismiss = {}, serverName = "Home NAS")
+    }
 
     @Test fun versions() = viewerSheet("versions") { VersionsSheet(LibrarySamples.versions, VersionsActions()) }
 

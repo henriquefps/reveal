@@ -270,6 +270,7 @@ class MainActivity : ComponentActivity() {
         notice?.let { shown ->
             WaitForSheets {
                 HandoffServerSheet(
+                    serverName = sync.account.value?.serverName,
                     issue = shown.issue,
                     notFound = shown.notFound,
                     onPair = {

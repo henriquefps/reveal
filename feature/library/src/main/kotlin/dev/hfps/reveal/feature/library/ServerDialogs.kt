@@ -9,6 +9,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -101,11 +102,14 @@ fun RemoveFolderSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var alsoServer by rememberSaveable(prompt.sourceId) { mutableStateOf(prompt.edited == 0) }
+    var alsoServer by rememberSaveable { mutableStateOf(prompt.edited == 0) }
     val server = prompt.server && alsoServer
     HfpsConfirmSheet(
         title = stringResource(R.string.library_remove_folder_title, prompt.name),
-        body = stringResource(R.string.library_remove_folder_body),
+        body = stringResource(
+            // Paired, the row under it says what happens to the edits and the marks.
+            if (prompt.server) R.string.library_remove_folder_body_paired else R.string.library_remove_folder_body,
+        ),
         confirmLabel = stringResource(
             if (server) R.string.library_remove_folder_confirm_server else R.string.library_source_remove,
         ),
@@ -154,15 +158,15 @@ fun DeleteFromServerSheet(count: Int, onConfirm: () -> Unit, onDismiss: () -> Un
 /** The server's view prompts of the library screen (FIX/V): backup choice, folder removal, delete from server. */
 @Composable
 internal fun ServerViewSheets(state: LibraryUiState, actions: LibraryActions) {
-    if (state.addFolderPrompt != null) {
-        AddFolderBackupSheet(onChoose = actions.onAddFolderBackup, onDismiss = actions.onAddFolderDismiss)
+    state.addFolderPrompt?.let { uri ->
+        key(uri) { AddFolderBackupSheet(actions.onAddFolderBackup, actions.onAddFolderDismiss) }
     }
     state.removePrompt?.let { prompt ->
-        RemoveFolderSheet(prompt, onConfirm = actions.onRemoveConfirm, onDismiss = actions.onRemoveDismiss)
+        key(prompt.sourceId) { RemoveFolderSheet(prompt, actions.onRemoveConfirm, actions.onRemoveDismiss) }
     }
-    state.deleteServerPrompt?.let { count ->
+    state.deleteServerPrompt?.let { ids ->
         DeleteFromServerSheet(
-            count,
+            ids.size,
             onConfirm = actions.onDeleteFromServerConfirm,
             onDismiss = actions.onDeleteFromServerDismiss,
         )

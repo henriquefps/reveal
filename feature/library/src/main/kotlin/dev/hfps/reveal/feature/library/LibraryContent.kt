@@ -190,6 +190,7 @@ private fun LibrarySheets(state: LibraryUiState, actions: LibraryActions) {
     val copied = state.clipboard
     if (pasteGroups != null && copied != null) PasteEditsSheet(copied, pasteGroups, state.selected.size, actions)
     val filterScroll = rememberScrollState()
+    LaunchedEffect(state.filtersOpen) { if (!state.filtersOpen) filterScroll.scrollTo(0) }
     // The range has the filter sheet's place while it is picked.
     if (state.filtersOpen && !state.dateRangeOpen) FilterSheet(state, actions, scroll = filterScroll)
     if (state.dateRangeOpen) {

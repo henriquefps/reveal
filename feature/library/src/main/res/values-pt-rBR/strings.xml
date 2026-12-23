@@ -21,7 +21,7 @@
     </plurals>
     <string name="library_source_subtitle">%1$s · %2$s</string>
     <string name="library_remove_folder_title">Remover “%1$s”?</string>
-    <string name="library_remove_folder_body">O Reveal esquece esta pasta, as miniaturas e as edições feitas aqui. Os arquivos no aparelho não são tocados.</string>
+    <string name="library_remove_folder_body">O Reveal esquece esta pasta, as miniaturas e as edições, estrelas e marcações feitas aqui. Os arquivos no aparelho não são tocados.</string>
     <string name="library_cancel">Cancelar</string>
     <string name="library_add_folder_failed">Não foi possível ler essa pasta.</string>
     <string name="library_add_folder_exists">Essa pasta já está na biblioteca.</string>
@@ -66,7 +66,7 @@
     <string name="library_action_rate">Avaliar</string>
     <string name="library_action_pick">Escolher</string>
     <string name="library_action_reject">Rejeitar</string>
-    <string name="library_action_unflag">Limpar marcas</string>
+    <string name="library_action_unflag">Limpar marcação</string>
     <string name="library_action_remove">Remover da biblioteca</string>
     <string name="library_action_copy_edits">Copiar edições</string>
     <string name="library_action_preset">Predefinição</string>
@@ -78,7 +78,7 @@
     </plurals>
 
     <string name="library_empty_title">Adicione suas fotos</string>
-    <string name="library_empty_body">Adicione uma pasta deste aparelho, de um cartão SD ou de um pendrive. O Reveal lê as fotos onde elas estão e nunca as copia nem altera.</string>
+    <string name="library_empty_body">Adicione uma pasta deste aparelho, de um cartão SD ou de um pendrive. O Reveal lê as fotos onde elas estão e nunca as altera.</string>
     <string name="library_empty_open">Abrir uma única foto</string>
     <string name="library_folder_empty_title">Nenhuma foto aqui</string>
     <string name="library_folder_empty_body">Esta pasta não tem fotos JPEG, HEIF ou RAW.</string>
@@ -107,18 +107,18 @@
     <string name="info_date">Capturada em</string>
     <string name="info_dimensions">Dimensões</string>
     <string name="info_files">Arquivos</string>
-    <string name="info_rating">Classificação</string>
+    <string name="info_rating">Estrelas</string>
     <string name="info_focal_value">%1$s mm</string>
     <string name="info_focal_value_35">%1$s mm (%2$d mm em 35 mm)</string>
     <string name="info_shutter_value">%1$s s</string>
     <string name="info_dimensions_value">%1$d × %2$d · %3$s MP</string>
     <string name="info_original">Original</string>
     <string name="info_original_device">Neste aparelho</string>
-    <string name="info_original_backed_up">Neste aparelho, com backup no seu servidor de sincronização</string>
-    <string name="info_original_server">Só no seu servidor de sincronização: abre de lá, na qualidade completa</string>
+    <string name="info_original_backed_up">Neste aparelho, com backup no servidor de fotos</string>
+    <string name="info_original_server">Só no servidor de fotos: abre de lá, na qualidade completa</string>
     <string name="info_original_elsewhere">Em outro aparelho: este tem uma prévia inteligente para ver e editar; as exportações esperam o backup chegar ao servidor</string>
-    <string name="info_original_handoff_server">O Reveal não consegue mais ler o arquivo que o app compartilhou, então abre a cópia do seu servidor de sincronização, na qualidade completa</string>
-    <string name="info_original_handoff_preview">Só a prévia: o Reveal não consegue mais ler o arquivo que o app compartilhou e o seu servidor de sincronização não tem cópia. A edição funciona; as exportações saem no tamanho da prévia (2560 px). Compartilhe a foto com o Reveal de novo para a foto completa</string>
+    <string name="info_original_handoff_server">O Reveal não consegue mais ler o arquivo que o app compartilhou, então abre a cópia do servidor de fotos, na qualidade completa</string>
+    <string name="info_original_handoff_preview">Só a prévia: o Reveal não consegue mais ler o arquivo que o app compartilhou e o servidor de fotos não tem cópia. A edição funciona; as exportações saem no tamanho da prévia (2560 px). Compartilhe a foto com o Reveal de novo para a foto completa</string>
     <string name="info_original_handoff_unreadable">O Reveal não consegue mais ler o arquivo que o app compartilhou, e não há cópia nem prévia para abrir no lugar. Compartilhe a foto com o Reveal de novo</string>
     <string name="library_edits_copied">Edições copiadas</string>
     <plurals name="library_edits_pasted">
@@ -140,6 +140,7 @@
         <item quantity="other">Edições redefinidas em %1$d fotos</item>
     </plurals>
     <string name="library_menu_settings">Configurações</string>
+    <!-- A cell has no room for the whole name (conflict_copy); its description says it. -->
     <string name="library_badge_conflict">Conflito</string>
     <string name="library_badge_copy">Cópia</string>
     <string name="library_conflict_copy_from">Cópia de conflito de %1$s</string>
@@ -149,10 +150,10 @@
     <string name="library_cloud_elsewhere">Só em outro aparelho: o servidor não tem prévia dela. Edite-a lá para enviar uma</string>
     <string name="library_local_preview">Só a prévia: o Reveal não consegue mais ler o original. Compartilhe a foto com o Reveal de novo para a foto completa</string>
     <string name="library_gallery_access_title">Continuar lendo as fotos da galeria?</string>
-    <string name="library_gallery_access_body">Fotos compartilhadas pela galeria só podem ser lidas enquanto o Reveal está aberto, por isso algumas agora mostram só a prévia. Permita o acesso às fotos e o Reveal volta a lê-las quando quiser: miniaturas completas, exportações no tamanho completo e backups. Só as fotos selecionadas também serve. O Reveal só lê as fotos, nunca as altera. Dá para mudar isso depois em Configurações.</string>
+    <string name="library_gallery_access_body">Fotos que a galeria compartilhou só abrem por um tempo. Com o acesso, o Reveal volta a abri-las por inteiro; só as selecionadas também serve. O Reveal só lê, nunca altera.</string>
     <string name="library_gallery_access_hoard_title">Permitir acesso a todas as suas fotos?</string>
-    <string name="library_gallery_access_hoard_body">Para abrir fotos do Hoard, o Reveal precisa de acesso a todas as suas fotos. As fotos que você acabou de receber abrem agora; com o acesso, elas continuam abrindo depois, com miniaturas completas, exportações no tamanho completo e backups. O Reveal só lê as fotos, nunca as altera. Dá para mudar isso depois em Configurações.</string>
-    <string name="library_gallery_access_hoard_body_partial">O Reveal só consegue ler as fotos que você selecionou, então as fotos do Hoard que você não selecionou podem mostrar só a prévia. Para abrir todas as fotos do Hoard, permita o acesso a todas as suas fotos. O Reveal só lê as fotos, nunca as altera. Dá para mudar isso depois em Configurações.</string>
+    <string name="library_gallery_access_hoard_body">As fotos do Hoard abrem agora; com o acesso, continuam abrindo por inteiro depois. O Reveal só lê, nunca altera.</string>
+    <string name="library_gallery_access_hoard_body_partial">Só as fotos que você selecionou abrem por inteiro; as outras do Hoard podem mostrar só a prévia. O Reveal só lê, nunca altera.</string>
     <string name="library_gallery_access_allow">Permitir acesso às fotos</string>
     <string name="library_gallery_access_decline">Agora não</string>
     <string name="library_action_delete_conflicts">Excluir cópias de conflito</string>
@@ -199,7 +200,7 @@
     <string name="library_unavailable_reason_sender">O app que compartilhou esta foto com o Reveal não dá mais acesso a ela. Fotos de outros apps só podem ser lidas por um tempo.</string>
     <string name="library_unavailable_reason_file">O arquivo foi apagado ou movido, então o Reveal não consegue lê-lo.</string>
     <string name="library_unavailable_reason_folder">A pasta desta foto não está montada agora. Conecte o disco de novo e tente outra vez.</string>
-    <string name="library_unavailable_keeps">O Reveal nunca copia suas fotos, então não tem o que mostrar. A nota, a marca e as edições continuam guardadas.</string>
+    <string name="library_unavailable_keeps">As edições, estrelas e marcações continuam guardadas.</string>
     <string name="library_unavailable_open_app">Abrir %1$s para compartilhar de novo</string>
     <string name="library_unavailable_gallery">Permitir acesso às fotos</string>
     <string name="library_unavailable_try_again">Tentar de novo</string>
@@ -228,15 +229,15 @@
     <string name="library_backup_everything">Tudo</string>
     <string name="library_backup_everything_detail">Todas as fotos desta pasta que o servidor ainda não tem.</string>
     <string name="library_remove_folder_server">Excluir também do servidor</string>
-    <string name="library_remove_folder_server_on">As fotos, as edições e os originais com backup saem do servidor e dos seus outros aparelhos.</string>
-    <string name="library_remove_folder_server_off">As fotos com backup lá ficam em Servidor, com as edições, e abrem pela cópia do servidor.</string>
+    <string name="library_remove_folder_server_on">As fotos saem do servidor e dos seus outros aparelhos, com as edições, estrelas, marcações e os originais com backup.</string>
+    <string name="library_remove_folder_server_off">As fotos com backup continuam no Reveal, abertas pelo servidor, com edições, estrelas e marcações. As editadas sem backup ficam guardadas e voltam com a pasta. As outras podem perder estrelas e marcações.</string>
     <string name="library_action_delete_server">Excluir do servidor</string>
     <plurals name="library_delete_server_title">
         <item quantity="one">Excluir %1$d foto do servidor?</item>
         <item quantity="many">Excluir %1$d fotos do servidor?</item>
         <item quantity="other">Excluir %1$d fotos do servidor?</item>
     </plurals>
-    <string name="library_delete_server_body">As edições, estrelas e originais com backup são excluídos do servidor e dos seus outros aparelhos. Os arquivos nas pastas dos seus aparelhos e nas pastas do NAS do servidor não são tocados.</string>
+    <string name="library_delete_server_body">Edições, estrelas, marcações e originais com backup são excluídos do servidor e dos seus outros aparelhos. Arquivos nas pastas dos seus aparelhos e nas do NAS não são tocados. Se a foto não está em nenhuma pasta sua, esta é a última cópia. Isso não pode ser desfeito.</string>
     <plurals name="library_kept_by_phone_backup">
         <item quantity="one">%1$d arquivo continua no servidor: está no backup deste celular feito pelo Hoard</item>
         <item quantity="many">%1$d arquivos continuam no servidor: estão no backup deste celular feito pelo Hoard</item>
@@ -255,7 +256,7 @@
         <item quantity="other">%1$d fotos excluídas do servidor</item>
     </plurals>
     <string name="conflict_title">Duas versões desta foto</string>
-    <string name="conflict_body">Ela foi editada em dois aparelhos ao mesmo tempo. Escolha a que fica: a outra é excluída em todos os aparelhos. A foto não muda.</string>
+    <string name="conflict_body">Ela foi editada em dois aparelhos ao mesmo tempo. Escolha a que fica: a outra é excluída em todos os aparelhos. O arquivo original não muda.</string>
     <string name="conflict_main">Versão principal</string>
     <string name="conflict_copy">Cópia de conflito</string>
     <string name="conflict_this_device">Este aparelho</string>
@@ -306,8 +307,8 @@
     <string name="versions_hint">Cada cópia virtual tem a própria edição, histórico e exportações. Estrelas e marcações são da foto.</string>
     <string name="versions_main">Versão principal</string>
     <string name="versions_on_screen">Na tela</string>
-    <string name="versions_copy_current">Copiar esta edição</string>
-    <string name="versions_copy_original">Cópia do original</string>
+    <string name="versions_copy_current">Nova cópia com esta edição</string>
+    <string name="versions_copy_original">Nova cópia sem edição</string>
     <string name="versions_rename">Renomear</string>
     <string name="versions_rename_title">Renomear cópia</string>
     <string name="versions_name">Nome</string>
@@ -341,20 +342,20 @@
     <string name="library_date_range_title">Escolher datas</string>
     <string name="library_date_range_hint">Toque no primeiro e no último dia</string>
     <string name="library_date_range_apply">Aplicar</string>
-    <string name="handoff_server_title_not_paired">Abrir estas fotos pelo seu servidor</string>
-    <string name="handoff_server_not_paired">Estas fotos estão no seu servidor Hoard. Pareie o Reveal com ele para abri-las.</string>
-    <string name="handoff_server_title_other">Outro servidor</string>
-    <string name="handoff_server_other">O Reveal está pareado com outro servidor, %1$s, e estas fotos estão em um diferente. O Reveal não troca de servidor sozinho.</string>
+    <string name="handoff_server_title_not_paired">Abrir estas fotos pelo servidor de fotos</string>
+    <string name="handoff_server_not_paired">Estas fotos estão em um servidor de fotos. Pareie o Reveal com ele para abri-las.</string>
+    <string name="handoff_server_title_other">Estas fotos estão em outro servidor</string>
+    <string name="handoff_server_other">O Reveal está pareado com %1$s. Para abri-las, troque em Configurações › Servidor de fotos.</string>
     <string name="handoff_server_title_unreachable">Servidor sem resposta</string>
-    <string name="handoff_server_unreachable">O Reveal não conseguiu falar com o seu servidor. As fotos abrem com o que o Reveal já tem e se completam quando o servidor responder.</string>
+    <string name="handoff_server_unreachable">O Reveal não conseguiu falar com o servidor de fotos. As fotos abrem com o que o Reveal já tem e se completam quando ele responder.</string>
     <string name="handoff_server_title_missing">Fotos não encontradas</string>
     <string name="handoff_server_pair">Parear com o servidor</string>
     <string name="handoff_server_cancel">Cancelar</string>
     <string name="handoff_server_ok">OK</string>
     <plurals name="handoff_server_missing">
-        <item quantity="one">%1$d foto não foi encontrada no servidor.</item>
-        <item quantity="many">%1$d fotos não foram encontradas no servidor.</item>
-        <item quantity="other">%1$d fotos não foram encontradas no servidor.</item>
+        <item quantity="one">%1$d foto não está em %2$s.</item>
+        <item quantity="many">%1$d fotos não estão em %2$s.</item>
+        <item quantity="other">%1$d fotos não estão em %2$s.</item>
     </plurals>
     <!-- Export XMP (W4, ADR 0026): the only way sidecars are written -->
     <string name="library_action_export_xmp">Exportar XMP…</string>
@@ -377,7 +378,7 @@
     <string name="xmp_export_choose">Escolher uma pasta…</string>
     <string name="xmp_export_choose_note">Arquivos .xmp soltos, com o nome de cada foto, numa pasta que você escolher.</string>
     <string name="xmp_export_choose_only_note">Arquivos .xmp soltos, com o nome de cada foto, numa pasta que você escolher. As fotos que só o servidor tem, ou que outros apps enviaram, vão por aqui.</string>
-    <string name="xmp_export_what">Notas, rótulos, marcações e a edição. Um arquivo que não é um XMP válido nunca é sobrescrito.</string>
+    <string name="xmp_export_what">Estrelas, rótulos, marcações e a edição. Um arquivo que não é um XMP válido nunca é sobrescrito.</string>
     <string name="xmp_export_wrong_folder">Essa pasta não contém estas fotos. Nada foi gravado: escolha a pasta das fotos (ou uma acima dela).</string>
     <string name="xmp_export_cancel">Cancelar</string>
     <string name="xmp_export_channel">Exportação de XMP</string>
@@ -415,9 +416,9 @@
         <item quantity="other">Enviando %1$s fotos</item>
     </plurals>
     <plurals name="library_unavailable_delete">
-        <item quantity="one">Apagar %1$d indisponível e suas edições</item>
-        <item quantity="many">Apagar %1$d indisponíveis e suas edições</item>
-        <item quantity="other">Apagar %1$d indisponíveis e suas edições</item>
+        <item quantity="one">Remover %1$d indisponível do Reveal</item>
+        <item quantity="many">Remover %1$d indisponíveis do Reveal</item>
+        <item quantity="other">Remover %1$d indisponíveis do Reveal</item>
     </plurals>
 
     <!-- ADR 0028 B: viewer and sheets -->
@@ -429,7 +430,7 @@
         <item quantity="many">Remover %1$d fotos da biblioteca?</item>
         <item quantity="other">Remover %1$d fotos da biblioteca?</item>
     </plurals>
-    <string name="library_remove_photos_body">O Reveal deixa de mostrar o que você selecionou. Os arquivos continuam onde estão.</string>
+    <string name="library_remove_photos_body">Isto só tira da biblioteca, aqui e nos seus outros aparelhos sincronizados: os arquivos continuam onde estão. A biblioteca não tem como desfazer. Para ver uma foto de novo, compartilhe-a com o Reveal, ou remova a pasta dela e adicione outra vez: ela pode voltar sem edições, estrelas e marcações.</string>
     <plurals name="library_delete_conflicts_question">
         <item quantity="one">Excluir %1$d cópia de conflito?</item>
         <item quantity="many">Excluir %1$d cópias de conflito?</item>
@@ -442,6 +443,15 @@
         <item quantity="many">%d sem alterações</item>
         <item quantity="other">%d sem alterações</item>
     </plurals>
-    <string name="library_paste_resets">Também volta ao padrão: %1$s</string>
     <string name="library_paste_resets_none">Nenhum marcado: ficam como estão na foto</string>
+    <string name="conflict_already_resolved">Este conflito já foi resolvido</string>
+    <string name="library_remove_folder_body_paired">O Reveal esquece esta pasta e as miniaturas. Os arquivos no aparelho não são tocados.</string>
+    <string name="library_forget_body_hidden">O Reveal só deixa de mostrar, aqui e nos seus outros aparelhos sincronizados: edições, estrelas e marcações ficam guardadas.</string>
+    <string name="library_forget_body_mixed">As fotos que outro app enviou perdem edições, estrelas e marcações, e isso não pode ser desfeito. As outras só deixam de aparecer: o que você fez nelas fica guardado.</string>
+    <plurals name="library_paste_loses">
+        <item quantity="one">%1$d foto perde o que tem em: %2$s</item>
+        <item quantity="many">As %1$d fotos perdem o que têm em: %2$s</item>
+        <item quantity="other">As %1$d fotos perdem o que têm em: %2$s</item>
+    </plurals>
+    <string name="handoff_server_name">o servidor de fotos</string>
 </resources>

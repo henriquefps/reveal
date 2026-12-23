@@ -29,7 +29,7 @@ Screens are in `docs/screenshots/usability-review/` (`r/` below) and the goldens
 | 10 | Photo information | A field the file does not have is shown as "Unknown", up to six times | `r/photo-info.jpg` |
 | 11 | Editor, top bar | Six controls leave the file name "DS…20.JPG". Export is an icon only. Compare is an icon with three gestures (tap, hold, long press) that nothing tells | `r/editor.jpg` |
 | 12 | Editor, tool strip | In English exactly six of the ten tools fit, so nothing shows that Detail, Optics, Masks and Heal exist | `g/editor/phone_light.png` |
-| 13 | Editor, crop | Nine icons without a name in a row that scrolls; Done and Cancel are ✓ and ✕ | `g/editor/phone_crop.png` |
+| 13 | Editor, crop | Nine icons without a name in a row that scrolls; the two that turn the photo are the arrows of Undo and Redo, which are on the same screen; Done and Cancel are ✓ and ✕ | `g/editor/phone_crop.png` |
 | 14 | Editor, heal and masks | "New source", "Hide spots", "Overlay" and "Invert" are icons without a name; the hint stays after the first spot | `g/editor/phone_heal.png`, `g/editor/phone_masks.png` |
 | 15 | Editor, numbers | The sliders write `0.00` in pt-BR, where the numeric sheet writes `0,00` | `r/editor.jpg` |
 | 16 | Copying and saving edits | Paste says "No change (pasting resets it)" under seven of nine rows, and four of those are ticked | `g/editor/phone_paste_chooser.png` |
@@ -125,8 +125,8 @@ Where editing differs:
 - **Tool strip**: on a phone the items are sized so that the last visible one is cut in half, in every language, whenever
   more follow; the active tool is scrolled into view.
 - **Crop and Heal end with words**: "Cancel" and "Done" at the bottom. Crop's actions have labels under their icons in the
-  row that scrolls; the most used come first (rotate, flip, straighten line). Heal's "Hide spots", "New source" and
-  "Delete" and a mask's "Show mask" and "Invert" are labelled. Heal's hint shows until there is a spot.
+  row that scrolls; the most used come first (rotate, flip, straighten line), and the turn icons do not look like Undo and Redo. Heal's "Hide spots", "New source" and
+  "Delete" and a mask's "Show mask" and "Invert" are labelled. Heal's hint shows until there is a spot, the number of spots only after that.
 - **Numbers** follow the app's language everywhere, with a real minus sign.
 - **Editor sheets** (presets, mask chooser, paste, snapshot, create preset) take the shape of B in the editor's colours.
 

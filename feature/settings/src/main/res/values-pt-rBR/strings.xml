@@ -200,7 +200,7 @@
     <string name="storage_keep_library_thumbs">Baixar miniaturas do servidor</string>
     <string name="storage_nothing_yet">Nada ainda</string>
     <string name="storage_up_to">Até %1$s</string>
-    <string name="backup_state_waiting">%1$d na fila</string>
+    <string name="backup_state_waiting">%1$s na fila</string>
     <string name="backup_state_no_originals">Sem originais</string>
     <string name="backup_state_done">Em dia</string>
     <plurals name="sync_unpair_pending">

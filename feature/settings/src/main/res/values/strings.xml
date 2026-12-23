@@ -200,7 +200,7 @@
     <string name="storage_keep_library_thumbs">Download thumbnails from the server</string>
     <string name="storage_nothing_yet">Nothing yet</string>
     <string name="storage_up_to">Up to %1$s</string>
-    <string name="backup_state_waiting">%1$d queued</string>
+    <string name="backup_state_waiting">%1$s queued</string>
     <string name="backup_state_no_originals">No originals</string>
     <string name="backup_state_done">Up to date</string>
     <plurals name="sync_unpair_pending">

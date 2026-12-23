@@ -24,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -61,6 +62,7 @@ import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.files.ServerFiles
 import dev.hfps.reveal.sync.thumbs.LibraryThumbs
+import java.text.NumberFormat
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -336,9 +338,16 @@ private fun backupValue(state: SettingsHubState): String? {
     val waiting = status.pending + status.uploadsPending
     return when {
         state.server == null -> null
-        waiting > 0 -> stringResource(R.string.backup_state_waiting, waiting)
+
+        waiting > 0 -> {
+            val numbers = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+            stringResource(R.string.backup_state_waiting, numbers.format(waiting))
+        }
+
         !state.originals -> stringResource(R.string.backup_state_no_originals)
+
         status.problem != null || status.lastSyncAt == null -> null
+
         else -> stringResource(R.string.backup_state_done)
     }
 }

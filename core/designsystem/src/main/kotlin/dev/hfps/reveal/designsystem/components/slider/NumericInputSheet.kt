@@ -1,19 +1,21 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package dev.hfps.reveal.designsystem.components.slider
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,21 +37,20 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.R
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
 import dev.hfps.reveal.designsystem.components.RevealIconButton
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import java.util.Locale
 
 /**
- * The numeric input of a [RevealSlider], as a bottom sheet: the value in a decimal field (the locale's separator),
- * − / + stepping by [SliderSpec.step], the range, Cancel and Done. The typed value is clamped and snapped to
- * [SliderSpec.fineStep] before [onConfirm].
+ * The numeric input of a [RevealSlider], as a bottom sheet titled [label]: the value in a decimal field (the locale's
+ * separator), − / + stepping by [SliderSpec.step], the range, Cancel and Done. The typed value is clamped and snapped
+ * to [SliderSpec.fineStep] before [onConfirm]. [requestFocus] false keeps the keyboard closed (screenshot tests).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun NumericInputSheet(
     label: String,
@@ -59,28 +60,22 @@ fun NumericInputSheet(
     onDismiss: () -> Unit,
     onConfirm: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    requestFocus: Boolean = true,
 ) {
-    RevealBottomSheet(
-        onDismissRequest = onDismiss,
-        modifier = modifier,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-    ) {
-        NumericInputContent(label, value, spec, format, onDismiss, onConfirm, Modifier.navigationBarsPadding())
+    HfpsBottomSheet(onDismissRequest = onDismiss, modifier = modifier, title = label) {
+        NumericInputContent(value, spec, format, onDismiss, onConfirm, requestFocus)
     }
 }
 
-/** The sheet's content (public for screenshot tests, which cannot capture a sheet window). */
-@Suppress("LongMethod")
+@Suppress("LongMethod", "LongParameterList")
 @Composable
-fun NumericInputContent(
-    label: String,
+private fun ColumnScope.NumericInputContent(
     value: Float,
     spec: SliderSpec,
     format: (Float) -> String,
     onDismiss: () -> Unit,
     onConfirm: (Float) -> Unit,
-    modifier: Modifier = Modifier,
-    requestFocus: Boolean = true,
+    requestFocus: Boolean,
 ) {
     val colors = RevealTheme.colors
     val locale: Locale = LocalConfiguration.current.locales[0]
@@ -102,13 +97,13 @@ fun NumericInputContent(
     }
 
     Column(
-        modifier = modifier
+        Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 16.dp),
+            .padding(top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Eyebrow(label)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             RevealIconButton(
                 icon = PhosphorRegular.Minus,
@@ -154,14 +149,14 @@ fun NumericInputContent(
             style = RevealTheme.typography.ui,
             color = if (parsed == null) colors.destructive else colors.mutedForeground,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End), modifier = Modifier.fillMaxWidth()) {
-            GhostButton(text = stringResource(R.string.slider_input_cancel), onClick = onDismiss)
-            PrimaryButton(
-                text = stringResource(R.string.slider_input_done),
-                onClick = { confirm() },
-                enabled = parsed != null,
-                modifier = Modifier.testTag(NumericInputTags.DONE),
-            )
-        }
+    }
+    HfpsSheetActions {
+        SecondaryButton(text = stringResource(R.string.slider_input_cancel), onClick = onDismiss)
+        PrimaryButton(
+            text = stringResource(R.string.slider_input_done),
+            onClick = { confirm() },
+            enabled = parsed != null,
+            modifier = Modifier.testTag(NumericInputTags.DONE),
+        )
     }
 }

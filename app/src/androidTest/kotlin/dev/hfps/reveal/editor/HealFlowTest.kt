@@ -329,6 +329,7 @@ class HealFlowTest {
         val minSize =
             MIN_BUTTON_DP * InstrumentationRegistry.getInstrumentation().targetContext.resources.displayMetrics.density
         for (tag in listOf(HealTags.NEW_SOURCE, HealTags.DELETE)) {
+            compose.scrollIntoView(tag)
             val bounds = compose.onNodeWithTag(tag, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
             assertThat(bounds.width).isAtLeast(minSize)
             assertThat(bounds.height).isAtLeast(minSize)

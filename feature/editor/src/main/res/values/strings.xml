@@ -41,12 +41,14 @@
     <string name="editor_undo">Undo</string>
     <string name="editor_redo">Redo</string>
     <string name="editor_compare">Before and after</string>
-    <string name="editor_compare_hint">Hold to see the original; hold longer for compare views</string>
+    <string name="editor_compare_short">Compare</string>
+    <string name="editor_compare_hold">Hold to see the original</string>
     <string name="editor_more">More</string>
     <string name="editor_export">Export</string>
     <string name="editor_menu_histogram">Histogram</string>
     <string name="editor_menu_shadow_clipping">Shadow clipping</string>
     <string name="editor_menu_highlight_clipping">Highlight clipping</string>
+    <string name="editor_menu_filmstrip">Filmstrip</string>
     <string name="editor_compare_split_lr">Split, left and right</string>
     <string name="editor_compare_split_tb">Split, top and bottom</string>
     <string name="editor_compare_side">Side by side</string>
@@ -119,6 +121,9 @@
     <string name="editor_eyedropper_cancel">Cancel</string>
     <string name="editor_eyedropper_raw_only">The eyedropper works on RAW photos</string>
     <string name="editor_menu_history">History</string>
+    <string name="editor_menu_versions">Versions</string>
+    <string name="editor_menu_edits">Edits</string>
+    <string name="editor_menu_view">View</string>
     <string name="editor_menu_copy">Copy edits</string>
     <string name="editor_menu_paste">Paste edits…</string>
     <string name="editor_menu_previous">Previous (last photo\'s edits)</string>
@@ -131,8 +136,14 @@
     <string name="editor_paste_title">Paste which edits</string>
     <string name="editor_paste_all">All</string>
     <string name="editor_paste_confirm">Paste</string>
-    <string name="editor_paste_no_change">No change (pasting resets it)</string>
+    <plurals name="editor_paste_unchanged">
+        <item quantity="one">%d without changes</item>
+        <item quantity="other">%d without changes</item>
+    </plurals>
+    <string name="editor_paste_resets">Also back to default: %1$s</string>
+    <string name="editor_paste_resets_none">None ticked: they stay as they are in the photo</string>
     <string name="editor_cancel">Cancel</string>
+    <string name="editor_name">Name</string>
     <string name="editor_copied">Edits copied</string>
     <string name="editor_mode_cancel">Cancel</string>
     <string name="editor_crop_frame">Crop frame: drag the handles to crop, drag the photo to move it, pinch to zoom</string>
@@ -149,15 +160,23 @@
     <string name="editor_crop_aspect_9_16" translatable="false">9:16</string>
     <string name="editor_crop_aspect_custom">Custom</string>
     <string name="editor_crop_rotate_left">Rotate left</string>
+    <string name="editor_crop_rotate_left_short">Rotate left</string>
     <string name="editor_crop_rotate_right">Rotate right</string>
+    <string name="editor_crop_rotate_right_short">Rotate right</string>
     <string name="editor_crop_flip_h">Flip horizontally</string>
+    <string name="editor_crop_flip_h_short">Flip horizontal</string>
     <string name="editor_crop_flip_v">Flip vertically</string>
+    <string name="editor_crop_flip_v_short">Flip vertical</string>
     <string name="editor_crop_horizon">Draw a line along the horizon</string>
+    <string name="editor_crop_horizon_short">Horizon</string>
     <string name="editor_crop_lock">Lock the aspect ratio</string>
-    <string name="editor_crop_unlock">Unlock the aspect ratio</string>
+    <string name="editor_crop_lock_short">Lock ratio</string>
     <string name="editor_crop_swap">Swap portrait and landscape</string>
+    <string name="editor_crop_swap_short">Swap orientation</string>
     <string name="editor_crop_constrain">Constrain to the image</string>
+    <string name="editor_crop_constrain_short">Inside photo</string>
     <string name="editor_crop_reset">Reset crop and rotation</string>
+    <string name="editor_crop_reset_short">Reset</string>
     <string name="editor_crop_custom_title">Custom aspect ratio</string>
     <string name="editor_crop_custom_width">Width</string>
     <string name="editor_crop_custom_height">Height</string>
@@ -268,8 +287,6 @@
     <string name="editor_filmstrip_picked">Picked</string>
     <string name="editor_filmstrip_rejected">Rejected</string>
     <string name="editor_filmstrip_edited">Edited</string>
-    <string name="editor_filmstrip_show">Show filmstrip</string>
-    <string name="editor_filmstrip_hide">Hide filmstrip</string>
     <string name="editor_panel_resize">Panel width</string>
     <string name="editor_panel_wider">Wider panel</string>
     <string name="editor_panel_narrower">Narrower panel</string>
@@ -334,12 +351,17 @@
     <string name="presets_export_licence_default">Personal use</string>
     <string name="presets_delete">Delete</string>
     <string name="presets_delete_confirm">Delete “%1$s”?</string>
+    <string name="presets_delete_detail">Photos already edited keep their edits.</string>
     <string name="presets_rename_group">Rename group</string>
     <string name="presets_delete_group">Delete group</string>
     <string name="presets_pack_trial">Trying %1$s</string>
     <string name="presets_pack_by">by %1$s</string>
     <string name="presets_pack_keep">Keep pack</string>
     <string name="presets_pack_remove">Remove pack</string>
+    <plurals name="presets_pack_remove_confirm">
+        <item quantity="one">Remove the pack “%1$s” and its %2$d preset?</item>
+        <item quantity="other">Remove the pack “%1$s” and its %2$d presets?</item>
+    </plurals>
     <string name="presets_pack_licence">Licence: %1$s</string>
     <string name="presets_pack_info">About this pack</string>
     <string name="presets_pack_link">Open the pack’s page</string>
@@ -408,6 +430,7 @@
 
     <!-- Masks (docs/adr/0022 "M4/B (editor)") -->
     <string name="masks_add">Add a mask</string>
+    <string name="masks_add_short">New</string>
     <string name="masks_adjust_colour_hue">Colour hue</string>
     <string name="masks_adjust_colour_strength">Colour strength</string>
     <string name="masks_adjust_hue">Hue</string>
@@ -425,18 +448,19 @@
     <string name="masks_brush_hint">Paint on the photo</string>
     <string name="masks_brush_paint">Paint</string>
     <string name="masks_brush_size">Size</string>
-    <string name="masks_cancel">Cancel</string>
     <string name="masks_clear_colours">Clear the colours</string>
     <string name="masks_combine_add">Add</string>
     <string name="masks_combine_intersect">Intersect</string>
     <string name="masks_combine_subtract">Subtract</string>
     <string name="masks_component_delete">Remove this part</string>
     <string name="masks_component_invert">Invert this part</string>
+    <string name="masks_component_inverted">Inverted</string>
     <string name="masks_components">Parts</string>
     <string name="masks_copy_name">%1$s copy</string>
     <string name="masks_default_name">Mask %1$d</string>
     <string name="masks_delete">Delete</string>
-    <string name="masks_delete_confirm">Delete “%1$s”? Undo brings it back.</string>
+    <string name="masks_delete_confirm">Delete “%1$s”?</string>
+    <string name="masks_delete_undo">Undo brings it back.</string>
     <string name="masks_duplicate">Duplicate</string>
     <string name="masks_empty">Masks change part of the photo. Choose what to select:</string>
     <string name="masks_feather">Feather</string>
@@ -450,7 +474,9 @@
     <string name="masks_handle_size">Size</string>
     <string name="masks_handle_start">Start</string>
     <string name="masks_hide">Hide the mask\'s effect</string>
+    <string name="masks_hide_short">Hide effect</string>
     <string name="masks_invert">Invert</string>
+    <string name="masks_invert_mask">Invert the mask</string>
     <string name="masks_kind_background">Background</string>
     <string name="masks_kind_body_skin">Body skin</string>
     <string name="masks_kind_clothes">Clothes</string>
@@ -471,13 +497,15 @@
     <string name="masks_luminance_map">Luminance map</string>
     <string name="masks_move_earlier">Move left</string>
     <string name="masks_move_later">Move right</string>
-    <string name="masks_name">Name</string>
     <string name="masks_new">New mask</string>
     <string name="masks_op_add">Add</string>
     <string name="masks_op_intersect">Intersect</string>
     <string name="masks_op_subtract">Subtract</string>
     <string name="masks_options">Options for %1$s</string>
     <string name="masks_overlay">Show the mask</string>
+    <string name="masks_overlay_short">Show mask</string>
+    <string name="masks_overlay_hide">Hide the mask</string>
+    <string name="masks_overlay_hide_short">Hide mask</string>
     <string name="masks_overlay_colour">Overlay colour</string>
     <string name="masks_overlay_grey">Black and white</string>
     <string name="masks_overlay_opacity">Overlay opacity</string>
@@ -494,6 +522,7 @@
     <string name="masks_save">Save</string>
     <string name="masks_select">Choose a mask above.</string>
     <string name="masks_show">Show the mask\'s effect</string>
+    <string name="masks_show_short">Show effect</string>
     <string name="masks_smoothness">Smoothness</string>
     <string name="masks_subject_add">Add to the subject</string>
     <string name="masks_subject_hint">Tap the photo</string>
@@ -515,12 +544,12 @@
     <string name="editor_snapshot_save">Save</string>
     <string name="editor_snapshot_save_title">Save snapshot</string>
     <string name="editor_snapshot_save_confirm">Save</string>
-    <string name="editor_snapshot_name">Name</string>
     <string name="editor_snapshot_default_name">Snapshot %1$d</string>
     <string name="editor_snapshot_rename">Rename</string>
     <string name="editor_snapshot_rename_title">Rename snapshot</string>
     <string name="editor_snapshot_delete">Delete</string>
-    <string name="editor_snapshot_cancel">Cancel</string>
+    <string name="editor_snapshot_delete_confirm">Delete “%1$s”?</string>
+    <string name="editor_snapshot_delete_detail">The photo\'s current edit does not change.</string>
     <string name="editor_snapshot_menu">Options for %1$s</string>
     <string name="editor_history_steps">Steps</string>
     <!-- Heal mode (docs/adr/0023) -->
@@ -535,9 +564,10 @@
     <string name="heal_visualise">Visualise spots</string>
     <string name="heal_visualise_strength">Visualise contrast</string>
     <string name="heal_delete">Delete spot</string>
+    <string name="heal_delete_short">Delete</string>
     <string name="heal_new_source">New source</string>
-    <string name="heal_hide_spots">Hide spots</string>
-    <string name="heal_show_spots">Show spots</string>
+    <string name="heal_hide_spots">Hide outlines</string>
+    <string name="heal_show_spots">Show outlines</string>
     <string name="heal_removing">Removing…</string>
     <string name="heal_remove_failed">This removal could not be computed</string>
     <string name="heal_remove_ai">AI</string>

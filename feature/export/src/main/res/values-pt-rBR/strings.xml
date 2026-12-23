@@ -164,6 +164,10 @@
     <string name="export_metadata_none_time_note">Só o perfil de cor e a data da captura</string>
     <string name="export_name_example">Ex.: %1$s</string>
     <string name="export_original_no_edit">O arquivo original sai sem a edição.</string>
-    <string name="export_result_partial">%1$d de %2$d fotos exportadas</string>
+    <plurals name="export_result_partial">
+        <item quantity="one">%1$d de %2$d foto exportada</item>
+        <item quantity="many">%1$d de %2$d fotos exportadas</item>
+        <item quantity="other">%1$d de %2$d fotos exportadas</item>
+    </plurals>
     <string name="export_preset_save_new">Salvar como nova</string>
 </resources>

@@ -9,6 +9,7 @@ import dev.hfps.reveal.pipeline.recipe.HistoryField
 import dev.hfps.reveal.pipeline.recipe.HistoryStep
 import dev.hfps.reveal.pipeline.recipe.RecipeGroup
 import dev.hfps.reveal.pipeline.recipe.StepLabel
+import java.text.DecimalFormatSymbols
 
 /** Resolves [HistoryStep]s to localised history-list labels ("Exposure +0.70"). */
 object HistoryLabels {
@@ -93,8 +94,9 @@ object HistoryLabels {
 
     /** The label of [step] in the app's current language. */
     fun format(context: Context, step: HistoryStep): String {
-        val value = step.value
         val field = step.field
+        // Steps are stored with a decimal point; a mask's value is its name, shown as it was typed.
+        val value = if (field.name.startsWith("MASK_")) step.value else step.value?.let { decimal(context, it) }
         return when {
             // Fields whose "back to default" is its own sentence.
             value == null && field in AS_SHOT_LABELS -> context.getString(AS_SHOT_LABELS.getValue(field))
@@ -114,6 +116,11 @@ object HistoryLabels {
             else -> context.getString(VALUE_LABELS.getValue(field), value)
         }
     }
+
+    private fun decimal(context: Context, value: String): String = value.replace(
+        '.',
+        DecimalFormatSymbols.getInstance(context.resources.configuration.locales[0]).decimalSeparator,
+    )
 
     /** The localised name of an enum key (`history_value_<prefix>_<key>`); the key itself if there is no resource. */
     private fun named(context: Context, prefix: String, key: String?): String? =

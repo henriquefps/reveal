@@ -17,7 +17,6 @@ import dagger.hilt.android.EntryPointAccessors
 import dev.hfps.reveal.data.model.LibraryScope
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.debug.DebugAccess
-import dev.hfps.reveal.designsystem.components.RevealTextDialogTags
 import dev.hfps.reveal.designsystem.components.slider.NumericInputTags
 import dev.hfps.reveal.designsystem.components.slider.RevealSliderTags
 import dev.hfps.reveal.feature.editor.EditorTags
@@ -46,8 +45,9 @@ class SnapshotsFlowTest {
         get() = compose.onNodeWithTag(EditorTags.EXPOSURE).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.StateDescription)
             .orEmpty()
-            .substringBefore(", ")
+            .substringBefore(", ").replace(',', '.')
 
+    @Suppress("LongMethod")
     @Test
     fun saveApplyRenameDeleteASnapshotAndCreateAVirtualCopy() {
         val uri = TestPhotos.insert(
@@ -62,9 +62,9 @@ class SnapshotsFlowTest {
                 // More ⋯ → Save snapshot…
                 click(EditorTags.MORE)
                 click(EditorTags.MENU_SAVE_SNAPSHOT)
-                compose.waitUntilAtLeastOneExists(hasTestTag(RevealTextDialogTags.FIELD), TIMEOUT_MS)
-                compose.onNodeWithTag(RevealTextDialogTags.FIELD).performTextReplacement("Bright")
-                click(RevealTextDialogTags.CONFIRM)
+                compose.waitUntilAtLeastOneExists(hasTestTag(EditorTags.SNAPSHOT_NAME), TIMEOUT_MS)
+                compose.onNodeWithTag(EditorTags.SNAPSHOT_NAME).performTextReplacement("Bright")
+                click("${EditorTags.SNAPSHOT_NAME}-confirm")
                 val versionId = waitForVersion()
                 compose.waitUntil(TIMEOUT_MS) { snapshots(versionId).map { it.name } == listOf("Bright") }
                 val snapshot = snapshots(versionId).single()
@@ -88,12 +88,13 @@ class SnapshotsFlowTest {
                 click(EditorTags.MENU_HISTORY)
                 click(EditorTags.snapshotMenu(snapshot.id))
                 click(EditorTags.SNAPSHOT_RENAME)
-                compose.waitUntilAtLeastOneExists(hasTestTag(RevealTextDialogTags.FIELD), TIMEOUT_MS)
-                compose.onNodeWithTag(RevealTextDialogTags.FIELD).performTextReplacement("Bright sky")
-                click(RevealTextDialogTags.CONFIRM)
+                compose.waitUntilAtLeastOneExists(hasTestTag(EditorTags.SNAPSHOT_NAME), TIMEOUT_MS)
+                compose.onNodeWithTag(EditorTags.SNAPSHOT_NAME).performTextReplacement("Bright sky")
+                click("${EditorTags.SNAPSHOT_NAME}-confirm")
                 compose.waitUntil(TIMEOUT_MS) { snapshots(versionId).map { it.name } == listOf("Bright sky") }
                 click(EditorTags.snapshotMenu(snapshot.id))
                 click(EditorTags.SNAPSHOT_DELETE)
+                click(EditorTags.SNAPSHOT_DELETE_CONFIRM)
                 compose.waitUntil(TIMEOUT_MS) { snapshots(versionId).isEmpty() }
 
                 // More ⋯ → Create virtual copy: the editor moves to the copy, which has the edit.

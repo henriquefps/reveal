@@ -396,7 +396,7 @@ private fun StartButton(state: ExportUiState, actions: ExportSheetActions) {
 private fun ExportRun.title(): String = when {
     !finished -> stringResource(R.string.export_progress, minOf(done + 1, total), total)
     cancelled -> pluralStringResource(R.plurals.export_result_cancelled, exported, exported)
-    exported in 1..<total -> stringResource(R.string.export_result_partial, exported, total)
+    exported in 1..<total -> pluralStringResource(R.plurals.export_result_partial, total, exported, total)
     exported > 0 -> pluralStringResource(R.plurals.export_result_done, exported, exported)
     waiting > 0 -> pluralStringResource(R.plurals.export_notification_waiting, waiting, waiting)
     else -> stringResource(R.string.export_result_none)

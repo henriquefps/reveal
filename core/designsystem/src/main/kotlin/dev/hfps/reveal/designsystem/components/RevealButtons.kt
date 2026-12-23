@@ -25,7 +25,7 @@ private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
 /**
  * Filled accent button: the one primary action of a screen or sheet ("Export"). A full-width one whose text can wrap at
- * large font sizes passes [textAlign] centre.
+ * large font sizes passes [textAlign] centre. [contentPadding] is narrower only in a phone's top bar.
  */
 @Composable
 fun PrimaryButton(
@@ -35,6 +35,7 @@ fun PrimaryButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     textAlign: TextAlign? = null,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     val c = RevealTheme.colors
     RevealButton(
@@ -51,6 +52,7 @@ fun PrimaryButton(
         ),
         border = null,
         textAlign = textAlign,
+        contentPadding = contentPadding,
     )
 }
 
@@ -62,6 +64,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     val c = RevealTheme.colors
     RevealButton(
@@ -77,6 +80,7 @@ fun SecondaryButton(
             disabledContentColor = c.mutedForeground,
         ),
         border = BorderStroke(1.dp, c.hairline),
+        contentPadding = contentPadding,
     )
 }
 
@@ -143,6 +147,7 @@ private fun RevealButton(
     enabled: Boolean,
     modifier: Modifier = Modifier,
     textAlign: TextAlign? = null,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     Button(
         onClick = onClick,
@@ -152,7 +157,7 @@ private fun RevealButton(
         colors = colors,
         border = border,
         elevation = null,
-        contentPadding = ButtonPadding,
+        contentPadding = contentPadding,
     ) {
         ButtonContent(text = text, icon = icon, textAlign = textAlign)
     }

@@ -14,6 +14,14 @@ All notable changes to Reveal are documented here. The format follows
 - Export › Metadata shows the author and copyright and leads to where they are set; the sheet is still open on the way back.
 - Deleting an export preset asks first, and a changed one can also be saved as a new one.
 - Export › File name shows the name the photo will really have.
+- Editor, top bar: the file name can be read, Export is a labelled button, and Compare moved to the photo's top corner
+  (hold for the original, tap for the last view; the views are in ⋯ › Compare). ⋯ is a sheet in groups, and has the
+  tablet's filmstrip switch.
+- The tool strip always shows when more tools follow, and scrolls to the open one.
+- Crop, Heal and Masks say what each action does, and end with "Cancel" and "Done". Heal's hint goes once there is a spot.
+- The editor's numbers follow the app's language (0,70 in Portuguese): sliders, number entry and history.
+- Pasting edits lists first what the copied edit changes; the rest is under one row that says what pasting resets.
+- Deleting a snapshot, and removing a preset pack from the presets' ⋯, ask first.
 - Settings say what is set and nothing else: each row is a name and its value, and a choice opens in a sheet, applied on
   tap, with its explanation next to it. A sentence stays on a page only where something could be lost, travels
   unencrypted or is broken. Every page fits a phone without scrolling.

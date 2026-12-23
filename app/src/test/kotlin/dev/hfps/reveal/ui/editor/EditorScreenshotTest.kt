@@ -1,21 +1,16 @@
 package dev.hfps.reveal.ui.editor
 
 import android.graphics.Bitmap
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -42,9 +37,8 @@ import dev.hfps.reveal.data.preset.LibraryPreset
 import dev.hfps.reveal.data.preset.PackInfo
 import dev.hfps.reveal.data.preset.PresetLibrary
 import dev.hfps.reveal.data.preset.PresetOrigin
-import dev.hfps.reveal.designsystem.components.slider.NumericInputContent
+import dev.hfps.reveal.designsystem.components.slider.NumericInputSheet
 import dev.hfps.reveal.designsystem.theme.EditorTheme
-import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditState
 import dev.hfps.reveal.feature.editor.EditorActions
 import dev.hfps.reveal.feature.editor.EditorContent
@@ -66,10 +60,10 @@ import dev.hfps.reveal.feature.editor.layout.FilmstripUi
 import dev.hfps.reveal.feature.editor.layout.PanelSnap
 import dev.hfps.reveal.feature.editor.masks.CreateTarget
 import dev.hfps.reveal.feature.editor.masks.MaskOverlayOptions
+import dev.hfps.reveal.feature.editor.masks.MaskTags
 import dev.hfps.reveal.feature.editor.masks.MasksUiState
 import dev.hfps.reveal.feature.editor.masks.PhotoTool
 import dev.hfps.reveal.feature.editor.open.OpenError
-import dev.hfps.reveal.feature.editor.panels.PasteChooserContent
 import dev.hfps.reveal.feature.editor.panels.toSliderSpec
 import dev.hfps.reveal.feature.editor.presets.CreatePresetDraft
 import dev.hfps.reveal.feature.editor.presets.PresetSession
@@ -141,6 +135,7 @@ import dev.hfps.reveal.pipeline.synthetic.SyntheticImages
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -150,7 +145,7 @@ import org.robolectric.annotation.GraphicsMode
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w384dp-h832dp-xhdpi")
 class EditorPhoneScreenshotTest : EditorScreenshotBase("phone") {
     @Test fun light() = shoot("light") { Editor() }
 
@@ -180,6 +175,10 @@ class EditorPhoneScreenshotTest : EditorScreenshotBase("phone") {
 
     @Test fun splitBeforeAfter() = shoot("split") {
         Editor(view = ViewOptions(compare = CompareMode.Split(leftRight = true, position = 0.5f)))
+    }
+
+    @Test fun splitTopBottom() = shoot("split_top_bottom") {
+        Editor(view = ViewOptions(compare = CompareMode.Split(leftRight = false, position = 0.5f)))
     }
 
     @Test fun sideBySide() = shoot("side_by_side") { Editor(view = ViewOptions(compare = CompareMode.SideBySide)) }
@@ -410,58 +409,131 @@ class EditorPhoneScreenshotTest : EditorScreenshotBase("phone") {
         Editor(tool = ToolId.HISTORY, snap = PanelSnap.EXPANDED, versions = VersionsState(library = true))
     }
 
-    @Test fun pasteChooser() = shoot("paste_chooser") {
+    /** The groups with a change first; the others under one row that says pasting resets them. */
+    @Test fun pasteChooser() = shootScreen("paste_chooser") { PasteEditor() }
+
+    /** The system's font scale, not [Scaled]: a sheet is a window of its own. */
+    @Test fun pasteChooserFontScale200() {
+        RuntimeEnvironment.setFontScale(2f)
+        shootScreen("paste_chooser_font200") { PasteEditor() }
+    }
+
+    @Test fun numericInput() = shootScreen("numeric_input") {
+        Editor()
         EditorTheme {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(RevealTheme.colors.background),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Surface(color = RevealTheme.colors.card, shape = RevealTheme.shapes.sheet) {
-                    PasteChooserContent(
-                        copied = Photos.recipe,
-                        groups = RecipePaste.DEFAULT_GROUPS - RecipeGroup.PROFILE,
-                        onGroupsChange = {},
-                        onPaste = {},
-                        onCancel = {},
-                        modifier = Modifier.padding(top = 24.dp),
-                    )
-                }
-            }
+            val range = RecipeRanges.highlights
+            NumericInputSheet(
+                label = "Realces",
+                value = -64f,
+                spec = range.toSliderSpec(),
+                format = range::format,
+                onDismiss = {},
+                onConfirm = {},
+                requestFocus = false,
+            )
         }
     }
 
-    @Test fun numericInput() = shoot("numeric_input") {
-        EditorTheme {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .background(RevealTheme.colors.background),
-                contentAlignment = Alignment.BottomCenter,
-            ) {
-                Surface(color = RevealTheme.colors.card, shape = RevealTheme.shapes.sheet) {
-                    Column(Modifier.padding(top = 24.dp)) {
-                        val range = RecipeRanges.exposure
-                        NumericInputContent(
-                            label = "Exposure",
-                            value = 0.7f,
-                            spec = range.toSliderSpec(),
-                            format = range::format,
-                            onDismiss = {},
-                            onConfirm = {},
-                            requestFocus = false,
-                        )
-                    }
-                }
-            }
+    /** The strip in English: other widths, the same half tool at its end. */
+    @Config(qualifiers = "en-w384dp-h832dp-xhdpi")
+    @Test
+    fun english() = shoot("light_en") { Editor() }
+
+    /** A tool past the end of the strip is scrolled into view with part of the next one. */
+    @Test fun longName() = shoot("long_name") {
+        Editor(fileName = "IMG_20261123_182334.jpg", versions = Photos.versions, tool = ToolId.OPTICS)
+    }
+
+    @Test fun cropFontScale200() = shoot("crop_font200") { Scaled(2f) { CropEditor() } }
+
+    @Test fun healFontScale200() = shoot("heal_font200") { Scaled(2f) { HealEditor() } }
+
+    /** Without a spot yet: the hint, and only what can be done. */
+    @Test fun healEmpty() = shoot("heal_empty") {
+        Editor(mode = ToolId.HEAL, heal = HealUiState(open = true))
+    }
+
+    @Test fun masksFontScale200() = shoot("masks_font200") {
+        Scaled(2f) { MasksEditor(snap = PanelSnap.EXPANDED) }
+    }
+
+    @Test fun moreSheet() = more("more") { MoreEditor() }
+
+    @Test fun moreSheetFontScale200() {
+        RuntimeEnvironment.setFontScale(2f)
+        more("more_font200") { MoreEditor() }
+    }
+
+    @Test fun moreCompare() = more("more_views", EditorTags.MENU_COMPARE) {
+        MoreEditor(ViewOptions(compare = CompareMode.SideBySide))
+    }
+
+    @Test fun moreSaveSnapshot() = more("more_save_snapshot", EditorTags.MENU_SAVE_SNAPSHOT) { MoreEditor() }
+
+    @Test fun snapshotOptions() = snapshotSheet("snapshot_options")
+
+    @Test fun snapshotDelete() = snapshotSheet("snapshot_delete", EditorTags.SNAPSHOT_DELETE)
+
+    /** A part's own ⋯, in a mask with several. */
+    @Test fun maskPart() {
+        composeRule.setContent { MasksEditor(selected = "spot", component = 1, snap = PanelSnap.EXPANDED) }
+        openSheet("mask_part", MaskTags.componentMenu(0))
+    }
+
+    @Test fun maskOptions() = maskSheet("mask_options")
+
+    @Test fun maskDelete() = maskSheet("mask_delete", MaskTags.option("delete"))
+
+    @Test fun presetOptions() = presetSheet("preset_options")
+
+    @Test fun presetDelete() = presetSheet("preset_delete", "delete")
+
+    @Test fun presetSmart() = presetSheet("preset_smart", "smart")
+
+    @Test fun presetsMenu() {
+        composeRule.setContent { PresetsEditor() }
+        composeRule.onNodeWithTag(EditorTags.presetChip(TestPresets.USER_GROUP)).performScrollTo().performClick()
+        composeRule.onNodeWithTag(EditorTags.PRESET_MENU).performClick()
+        composeRule.waitForIdle()
+        captureScreen("presets_menu")
+    }
+
+    @Test fun cropCustomAspect() {
+        composeRule.setContent { CropEditor() }
+        composeRule.onNodeWithTag(EditorTags.aspect(AspectPreset.CUSTOM)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        captureScreen("crop_custom_aspect")
+    }
+
+    private fun snapshotSheet(name: String, option: String? = null) {
+        composeRule.setContent {
+            Editor(tool = ToolId.HISTORY, history = Photos.history, versions = Photos.versions)
         }
+        val snapshot = Photos.versions.snapshots.first().id
+        openSheet(name, EditorTags.snapshotMenu(snapshot), option)
+    }
+
+    private fun maskSheet(name: String, option: String? = null) {
+        composeRule.setContent { MasksEditor(selected = "subject") }
+        openSheet(name, MaskTags.MENU, option)
+    }
+
+    private fun presetSheet(name: String, option: String? = null) {
+        composeRule.setContent { PresetsEditor() }
+        composeRule.onNodeWithTag(EditorTags.presetChip(TestPresets.USER_GROUP)).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        composeRule.onAllNodes(hasAnyAncestor(hasTestTag(EditorTags.PRESET_GRID)))[0]
+            .performTouchInput { longClick() }
+        composeRule.waitForIdle()
+        option?.let { composeRule.onNodeWithTag(EditorTags.presetOption(it)).performScrollTo().performClick() }
+        composeRule.waitForIdle()
+        captureScreen(name)
     }
 }
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w844dp-h390dp-xhdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w832dp-h384dp-xhdpi")
 class EditorLandscapeScreenshotTest : EditorScreenshotBase("landscape") {
     @Test fun light() = shoot("light") { Editor() }
 
@@ -502,7 +574,7 @@ class EditorLandscapeScreenshotTest : EditorScreenshotBase("landscape") {
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1495dp-h934dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w1495dp-h934dp-mdpi")
 class EditorTabletScreenshotTest : EditorScreenshotBase("tablet") {
     override val strip: FilmstripUi? get() = Strip.ui
 
@@ -546,6 +618,11 @@ class EditorTabletScreenshotTest : EditorScreenshotBase("tablet") {
         Editor(tool = ToolId.HISTORY, history = Photos.history, versions = Photos.versions)
     }
 
+    /** ⋯ is a centred dialog here, with the filmstrip's switch. */
+    @Test fun moreSheet() = more("more") { MoreEditor() }
+
+    @Test fun pasteChooser() = shootScreen("paste_chooser") { PasteEditor() }
+
     /** The panel dragged to its widest and the filmstrip hidden (both remembered). */
     @Test fun widePanelNoFilmstrip() = shoot("wide_panel_no_filmstrip") {
         Editor(layout = EditorLayout(panelWidthDp = 560f, filmstripVisible = false))
@@ -582,7 +659,7 @@ class EditorTabletScreenshotTest : EditorScreenshotBase("tablet") {
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w934dp-h1495dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w934dp-h1495dp-mdpi")
 class EditorTabletPortraitScreenshotTest : EditorScreenshotBase("tablet_portrait") {
     @Test fun presets() = shoot("presets") { PresetsEditor(applied = true) }
 
@@ -613,7 +690,7 @@ class EditorTabletPortraitScreenshotTest : EditorScreenshotBase("tablet_portrait
 /** A foldable's inner screen turned (883x852 dp): still docked, a 3:2 photo is larger there than beside a column. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w883dp-h852dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w883dp-h852dp-mdpi")
 class EditorFoldableLandscapeScreenshotTest : EditorScreenshotBase("foldable_landscape") {
     override val strip: FilmstripUi? get() = Strip.ui
 
@@ -623,7 +700,7 @@ class EditorFoldableLandscapeScreenshotTest : EditorScreenshotBase("foldable_lan
 /** A foldable's inner screen (Pixel 9 Pro Fold class, 852x883 dp): the docked tablet layout. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w852dp-h883dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w852dp-h883dp-mdpi")
 class EditorFoldableScreenshotTest : EditorScreenshotBase("foldable") {
     override val strip: FilmstripUi? get() = Strip.ui
 
@@ -671,12 +748,41 @@ abstract class EditorScreenshotBase(private val size: String) {
         )
     }
 
+    protected fun shootScreen(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent(content)
+        composeRule.waitForIdle()
+        captureScreen(name)
+    }
+
+    /** Clicks [button], then [option] in the sheet it opens, and captures every window. */
+    protected fun openSheet(name: String, button: String, option: String? = null) {
+        composeRule.onNodeWithTag(button).performClick()
+        composeRule.waitForIdle()
+        if (option != null) {
+            composeRule.onNodeWithTag(option).performScrollTo().performClick()
+            composeRule.waitForIdle()
+        }
+        captureScreen(name)
+    }
+
+    /** The ⋯ sheet of [content], or what its row [option] opens. */
+    protected fun more(name: String, option: String? = null, content: @Composable () -> Unit) {
+        composeRule.setContent(content)
+        openSheet(name, EditorTags.MORE, option)
+    }
+
     protected fun shoot(name: String, content: @Composable () -> Unit) {
         composeRule.setContent(content)
         capture(name)
     }
 
     protected fun capture(name: String) {
+        runCatching {
+            // MEASURE
+            val b = composeRule.onNodeWithTag(EditorTags.CANVAS).fetchSemanticsNode().boundsInRoot
+            val d = composeRule.density.density
+            java.io.File("/tmp/slots-after.txt").appendText("${size}_$name ${b.width / d}x${b.height / d}\n")
+        } // END
         composeRule.onRoot().captureRoboImage(
             "src/test/screenshots/editor/${size}_$name.png",
             roborazziOptions = RoborazziOptions(
@@ -706,12 +812,15 @@ abstract class EditorScreenshotBase(private val size: String) {
         masks: MasksUiState = MasksUiState(),
         versions: VersionsState = VersionsState(),
         heal: HealUiState = HealUiState(),
+        fileName: String = "DSC01234.ARW",
+        clipboard: Recipe? = null,
+        pasteChooser: Set<RecipeGroup>? = null,
     ) {
         val recipe = base.copy(geometry = geometry, detail = detail, effects = effects, optics = optics)
         EditorTheme {
             EditorContent(
                 state = EditorUiState(
-                    fileName = "DSC01234.ARW",
+                    fileName = fileName,
                     preview = preview,
                     stillOriginal = Photos.original,
                     phase = phase,
@@ -725,6 +834,8 @@ abstract class EditorScreenshotBase(private val size: String) {
                         autoWb = WhiteBalance(5450f, 2f, WbMode.AUTO),
                         autoReady = true,
                         lens = lens,
+                        clipboard = clipboard,
+                        pasteChooser = pasteChooser,
                     ),
                     view = view,
                     histogram = Photos.histogram,
@@ -742,6 +853,16 @@ abstract class EditorScreenshotBase(private val size: String) {
             )
         }
     }
+
+    /** An edited virtual copy with something to paste: every row of ⋯. */
+    @Composable
+    protected fun MoreEditor(view: ViewOptions = ViewOptions()) =
+        Editor(view = view, versions = Photos.versions, clipboard = Photos.recipe)
+
+    /** The paste chooser open on the synthetic edit, with today's default ticks. */
+    @Composable
+    protected fun PasteEditor() =
+        Editor(clipboard = Photos.recipe, pasteChooser = RecipePaste.DEFAULT_GROUPS - RecipeGroup.PROFILE)
 
     /** The Presets panel on the placeholder library; [applied] shows the strength of an applied preset. */
     @Composable
@@ -1097,6 +1218,7 @@ private object Photos {
  * default group and a pack on trial, with thumbnails developed on the CPU from the synthetic scene.
  */
 private object TestPresets {
+    const val USER_GROUP = "bb0e8400-e29b-41d4-a716-446655440000"
     const val PACK_GROUP = "5c3e1b2a-0d3f-4a7b-9c8d-2e1f0a9b8c70"
 
     private fun id(i: Int) = "0f8fad5b-d9cb-469f-a165-7086772895%02d".format(i)
@@ -1208,12 +1330,12 @@ private object TestPresets {
                 },
             ),
             LibraryGroup(
-                "bb0e8400-e29b-41d4-a716-446655440000",
+                USER_GROUP,
                 1L,
                 "",
                 GroupKind.USER,
                 mine.mapIndexed { i, p ->
-                    LibraryPreset(p, 10L + i, "bb0e8400-e29b-41d4-a716-446655440000", PresetOrigin.USER)
+                    LibraryPreset(p, 10L + i, USER_GROUP, PresetOrigin.USER)
                 },
             ),
             LibraryGroup(

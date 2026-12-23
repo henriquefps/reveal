@@ -143,6 +143,21 @@ Where editing differs:
   chosen). What Display P3 or a metadata choice means is next to its options.
 - The remembered options, the presets and what an export writes do not change.
 
+What building it settled:
+
+- The button stays under the option pages too, so the estimate moves while the quality or the size does. A page is at
+  least as tall as the first one: the button keeps its place. It gives way while the keyboard is open.
+- "Save as preset" is a row under the card, not there while a built-in preset is exactly what is set; with a user's
+  preset picked, the row is that preset ("Prints A3, changed") and opens Update, Save as a new preset, Rename and Delete. Deleting is asked in the sheet.
+- The slider's numeric input is a page of the sheet as well (`RevealSlider(onTypeValue)`): no sheet opens over another.
+- For a selection, the size row gives the choice's own number ("3000 px on the long edge"), since the photos differ,
+  and the file name row the pattern's name; its page shows the first photo's as an example. Sizes are named by their
+  numbers; "Instagram 4:5" and "Web 2048" are presets.
+- The note of each metadata choice follows the switches: it lists what goes into the file.
+- A preset whose format this device cannot write, or whose folder is not here, falls back as before (ADR 0025) and the
+  first page says so. "No folder chosen" cannot happen: Folder becomes the destination once one is picked.
+- The sheet, with its page, is still there after going to Settings for the author, and after turning the device.
+
 ### E. Settings
 
 Hoard's rules (its ADR 0026 E): a row is a title and its value; a choice is one row that opens a sheet; no intros and no

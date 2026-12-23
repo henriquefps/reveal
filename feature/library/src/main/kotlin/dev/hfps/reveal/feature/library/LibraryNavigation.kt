@@ -81,6 +81,7 @@ fun NavGraphBuilder.libraryScreens(
     onAbout: () -> Unit,
     onSettings: () -> Unit = {},
     onSync: () -> Unit = {},
+    onAuthorSettings: () -> Unit = {},
 ) {
     composable<LibraryRoute> {
         LibraryScreen(
@@ -97,6 +98,7 @@ fun NavGraphBuilder.libraryScreens(
             onAbout = onAbout,
             onSettings = onSettings,
             onSync = onSync,
+            onAuthorSettings = onAuthorSettings,
         )
     }
     composable<ViewerRoute> {
@@ -114,6 +116,7 @@ fun LibraryScreen(
     modifier: Modifier = Modifier,
     onSettings: () -> Unit = {},
     onSync: () -> Unit = {},
+    onAuthorSettings: () -> Unit = {},
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -194,7 +197,7 @@ fun LibraryScreen(
             onAbout = onAbout,
         )
     }
-    ExportSheetHost(request = exportRequest, onDismiss = { exportRequest = null })
+    ExportSheetHost(exportRequest, onDismiss = { exportRequest = null }, onAuthorSettings = onAuthorSettings)
     val galleryOffer by viewModel.galleryOffer.collectAsStateWithLifecycle()
     // The offer that launched the system dialog (null: the unavailable photo's sheet): only its own answer is kept.
     var galleryAskedBy by rememberSaveable { mutableStateOf<GalleryOffer?>(null) }

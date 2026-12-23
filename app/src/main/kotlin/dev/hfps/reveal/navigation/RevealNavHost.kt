@@ -26,10 +26,15 @@ fun RevealNavHost(navController: NavHostController, onEditorBack: () -> Unit, mo
             onAbout = { navController.navigateToSettings(SettingsLink.ABOUT) },
             onSettings = { navController.navigate(SettingsRoute()) },
             onSync = { navController.navigateToSettings(SettingsLink.SYNC_STATUS) },
+            onAuthorSettings = { navController.navigateToSettings(SettingsLink.AUTHOR) },
         )
         settingsScreens(navController, version = BuildConfig.VERSION_NAME) { page, back, open ->
             AboutPages(page, back, open)
         }
-        editorScreen(navController = navController, onBack = onEditorBack)
+        editorScreen(
+            navController = navController,
+            onBack = onEditorBack,
+            onAuthorSettings = { navController.navigateToSettings(SettingsLink.AUTHOR) },
+        )
     }
 }

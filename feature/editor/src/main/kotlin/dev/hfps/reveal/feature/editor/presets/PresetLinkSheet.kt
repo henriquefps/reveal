@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +44,7 @@ import dev.hfps.reveal.pipeline.preset.PresetLimits
 fun PresetLinkHost(viewModel: PresetLinkViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val toaster = LocalToaster.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
@@ -51,7 +53,7 @@ fun PresetLinkHost(viewModel: PresetLinkViewModel = hiltViewModel()) {
     }
     LaunchedEffect(viewModel) {
         viewModel.problems.collect { problem ->
-            toaster?.show(context.getString(problemText(problem)), long = true)
+            toaster?.show(resources.getString(problemText(problem)), long = true)
         }
     }
     PresetLinkSheet(

@@ -94,13 +94,15 @@ fun TabbedLayout(
                 val bar = slot.content
                 val pill = !rail && bar == null
                 val start = if (rail) Modifier.consumeWindowInsets(sides(WindowInsetsSides.Start)) else Modifier
-                val bottom =
-                    if (bar != null || pill) Modifier.consumeWindowInsets(sides(WindowInsetsSides.Bottom)) else Modifier
+                // The system's inset is the cover's: consumed here, so that the two change in the same frame as the bar
+                // (a list at its end would jump by the inset otherwise).
+                val bottom = Modifier.consumeWindowInsets(sides(WindowInsetsSides.Bottom))
                 // With the screen's bar in the pill's place a list ends where it did, so at its end nothing jumps.
                 val cover = when {
                     pill -> maxOf(pillHeight, barHeight)
-                    bar != null && !rail -> (pillHeight - barHeight).coerceAtLeast(0)
-                    else -> 0
+                    bar == null -> WindowInsets.safeDrawing.getBottom(density)
+                    rail -> 0
+                    else -> (pillHeight - barHeight).coerceAtLeast(0)
                 }
                 Box(Modifier.weight(1f)) {
                     CompositionLocalProvider(

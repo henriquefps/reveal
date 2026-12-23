@@ -6,8 +6,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.DeviceConfigurationOverride
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
+import androidx.compose.ui.test.WindowInsets
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -17,6 +19,8 @@ import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.Insets
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.reveal.data.model.CullingFilter
@@ -51,18 +55,23 @@ class LibraryGesturesTest {
     private val order = state.versionIds
 
     private fun start() {
+        // A real device's gesture bar: what is under it moves with the bars at the bottom.
+        val insets = WindowInsetsCompat.Builder()
+            .setInsets(WindowInsetsCompat.Type.systemBars(), Insets.of(0, 0, 0, GESTURE_BAR_PX)).build()
         compose.setContent {
-            RevealTheme(darkTheme = false) {
-                LibraryContent(
-                    state,
-                    LibraryActions(
-                        onSelectionChange = { state = state.copy(selected = it) },
-                        onOpen = { opened = it.versionId },
-                        onSync = { syncOpened++ },
-                        onTab = { state = state.copy(tab = it) },
-                    ),
-                    LibrarySamples.thumbnails,
-                )
+            DeviceConfigurationOverride(DeviceConfigurationOverride.WindowInsets(insets)) {
+                RevealTheme(darkTheme = false) {
+                    LibraryContent(
+                        state,
+                        LibraryActions(
+                            onSelectionChange = { state = state.copy(selected = it) },
+                            onOpen = { opened = it.versionId },
+                            onSync = { syncOpened++ },
+                            onTab = { state = state.copy(tab = it) },
+                        ),
+                        LibrarySamples.thumbnails,
+                    )
+                }
             }
         }
         compose.waitForIdle()
@@ -183,6 +192,22 @@ class LibraryGesturesTest {
         assertThat(firstPhotoShown()).isEqualTo(stopped)
     }
 
+    /** Next to a rail the bar takes height from the grid instead of the pill's place. */
+    @Test
+    @Config(qualifiers = "w1280dp-h800dp-land-hdpi")
+    fun aSelectionMovesNothingAtTheEndOfTheGridNextToARail() {
+        start()
+        compose.onNodeWithTag(LibraryTags.GRID).performScrollToIndex(state.entries.lastIndex)
+        val first = firstPhotoShown()
+        val before = bounds(first)
+        state = state.copy(selected = setOf(order[first]))
+        compose.waitForIdle()
+        assertThat(bounds(first)).isEqualTo(before)
+        state = state.copy(selected = emptySet())
+        compose.waitForIdle()
+        assertThat(bounds(first)).isEqualTo(before)
+    }
+
     @Test
     fun aSelectionMovesNothingInTheGridAlsoAtItsEnd() {
         start()
@@ -256,5 +281,9 @@ class LibraryGesturesTest {
             compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
         }
         assertThat(syncOpened).isEqualTo(3)
+    }
+
+    private companion object {
+        const val GESTURE_BAR_PX = 48
     }
 }

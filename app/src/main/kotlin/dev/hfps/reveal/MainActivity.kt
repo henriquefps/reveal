@@ -267,10 +267,11 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun ServerNoticeHost(navController: NavController) {
         val notice by serverNotice.collectAsStateWithLifecycle()
+        val account by sync.account.collectAsStateWithLifecycle()
         notice?.let { shown ->
             WaitForSheets {
                 HandoffServerSheet(
-                    serverName = sync.account.value?.serverName,
+                    serverName = account?.serverName,
                     issue = shown.issue,
                     notFound = shown.notFound,
                     onPair = {

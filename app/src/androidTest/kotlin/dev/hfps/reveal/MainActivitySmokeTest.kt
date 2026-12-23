@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.settings.SettingsEntry
+import dev.hfps.reveal.settings.SettingsSteps.openEntry
 import dev.hfps.reveal.settings.SettingsSteps.openSettings
 import org.junit.Rule
 import org.junit.Test
@@ -35,6 +36,7 @@ class MainActivitySmokeTest {
     @Test
     fun settingsReachesAbout() {
         composeRule.openSettings(SettingsEntry.ABOUT)
+        composeRule.openEntry(SettingsEntry.LICENCES)
         composeRule.onNodeWithText("LibRaw 0.22.3").assertIsDisplayed()
     }
 }

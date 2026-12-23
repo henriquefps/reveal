@@ -28,8 +28,8 @@ import org.junit.runner.RunWith
 
 /**
  * The library home with combinable filters (FIX/L) on a device: two folders, every photo in one grid; Folders narrows
- * to a folder; filters combine OR within a group and AND across; a chip's × removes one; the last combination comes back
- * after a restart. Synthetic photos only; nodes by test tag (any locale).
+ * to a folder; filters combine OR within a group and AND across; a chip's × removes one; the last combination comes
+ * back after a restart. Synthetic photos only; nodes by test tag (any locale).
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)

@@ -66,8 +66,7 @@ columns
 square
 check-square
 arrow-bend-up-left
-arrow-arc-left
-arrow-arc-right
+device-rotate
 flip-horizontal
 flip-vertical
 line-segment

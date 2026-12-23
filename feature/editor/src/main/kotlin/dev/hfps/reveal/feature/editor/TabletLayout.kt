@@ -75,8 +75,6 @@ import dev.hfps.reveal.feature.editor.layout.FilmstripUi
 import dev.hfps.reveal.feature.editor.layout.PanelSnap
 import dev.hfps.reveal.feature.editor.layout.ToolStrip
 import dev.hfps.reveal.feature.editor.panels.PanelCardContent
-import dev.hfps.reveal.feature.editor.panels.PanelHost
-import dev.hfps.reveal.feature.editor.tools.EditorTool
 import dev.hfps.reveal.feature.editor.tools.EditorTools
 import dev.hfps.reveal.feature.editor.tools.ToolBehaviour
 import dev.hfps.reveal.feature.editor.tools.ToolId
@@ -124,7 +122,7 @@ internal fun TabletLayout(t: TabletChrome, filmstrip: FilmstripUi?, layout: Edit
                 EditorTopBar(
                     state,
                     t.actions,
-                    compact = false,
+                    inMode = mode != null,
                     onHistory = { t.select(EditorTools.history) },
                     filmstrip = if (filmstrip != null) layout.filmstripVisible else null,
                     onTool = { t.select(it) },
@@ -284,7 +282,7 @@ internal fun DockedTabletLayout(t: TabletChrome, filmstrip: FilmstripUi?, layout
                 EditorTopBar(
                     state,
                     t.actions,
-                    compact = false,
+                    inMode = mode != null,
                     onHistory = { t.select(EditorTools.history) },
                     filmstrip = if (filmstrip != null) layout.filmstripVisible else null,
                     onTool = { t.select(it) },

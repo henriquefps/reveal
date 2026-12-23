@@ -35,7 +35,8 @@ enum class ToolId { PRESETS, AUTO, CROP, LIGHT, COLOUR, EFFECTS, DETAIL, OPTICS,
 
 /**
  * What a mode (Crop, Masks, Heal) gets from the editor while it is active: the state and actions, whether its
- * controls are laid out [vertical]ly (the landscape/tablet column), the editor's photo [photo] controller (the view
+ * controls are laid out [vertical]ly (the landscape/tablet column) and have the height to [wrap] their rows into lines
+ * (the tablet column), the editor's photo [photo] controller (the view
  * the overlay draws in), the crop mode's UI [crop] session, and the Done / Cancel exits.
  */
 @Stable
@@ -45,6 +46,7 @@ class ModeHost(
     val photo: PhotoController,
     val crop: CropSession,
     val vertical: Boolean,
+    val wrap: Boolean,
     val onDone: () -> Unit,
     val onCancel: () -> Unit,
 )
@@ -81,8 +83,8 @@ sealed interface ToolBehaviour {
     ) : ToolBehaviour
 
     /**
-     * A mode (docs/plan/ux.md: Crop, Masks, Heal): entering it swaps the tool strip for [controls] plus Cancel and a
-     * Done check under its [title], and draws [overlay] over the photo (in the photo frame's coordinates).
+     * A mode (docs/plan/ux.md: Crop, Masks, Heal): entering it swaps the tool strip for [controls] above Cancel and
+     * Done (TalkBack announces its [title]), and draws [overlay] over the photo (in the photo frame's coordinates).
      * [onActive] is told when the mode opens and closes; [done] and [cancel] run on its exits (Cancel, back).
      */
     class Mode(

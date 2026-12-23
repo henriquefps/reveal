@@ -28,7 +28,7 @@ import org.junit.runner.RunWith
 /**
  * Undo/redo, the history list and their persistence on the real open flow: a synthetic JPEG opened through
  * `ACTION_VIEW` is filed in the library (ADR 0011), so its history is saved per version and comes back when the
- * photo is opened again. Locale-independent: test tags and `ValueFormat` labels only.
+ * photo is opened again. Locale-independent: test tags and values with a decimal point only.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -40,7 +40,7 @@ class EditorHistoryTest {
         get() = compose.onNodeWithTag(EditorTags.EXPOSURE).fetchSemanticsNode().config
             .getOrNull(SemanticsProperties.StateDescription)
             .orEmpty()
-            .substringBefore(", ")
+            .substringBefore(", ").replace(',', '.')
 
     @Test
     fun undoRedoHistoryJumpAndBranchPersistAcrossReopening() {

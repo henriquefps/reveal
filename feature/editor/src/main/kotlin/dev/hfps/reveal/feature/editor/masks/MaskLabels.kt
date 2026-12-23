@@ -21,7 +21,6 @@ object MaskTags {
     const val ADD = "masks-add"
     const val EMPTY = "masks-empty"
     const val HEADER = "masks-header"
-    const val NAME = "masks-name"
     const val EYE = "masks-eye"
     const val OVERLAY = "masks-overlay"
     const val MENU = "masks-menu"
@@ -29,7 +28,8 @@ object MaskTags {
     const val RESET = "masks-reset"
     const val CHOOSER = "masks-chooser"
     const val RENAME_FIELD = "masks-rename-field"
-    const val RENAME_SAVE = "masks-rename-save"
+    const val RENAME_SAVE = "$RENAME_FIELD-confirm"
+    const val INVERT = "masks-invert"
     const val AI_STATUS = "masks-ai-status"
     const val AI_RETRY = "masks-ai-retry"
     const val FULL = "masks-full"
@@ -62,6 +62,8 @@ object MaskTags {
 
     /** A component row of the selected mask, by position. */
     fun component(index: Int): String = "masks-component-$index"
+
+    fun componentMenu(index: Int): String = "masks-component-$index-menu"
 
     fun componentInvert(index: Int): String = "masks-component-$index-invert"
 

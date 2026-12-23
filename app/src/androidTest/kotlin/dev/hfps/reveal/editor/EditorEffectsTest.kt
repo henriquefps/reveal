@@ -31,7 +31,7 @@ import org.junit.runner.RunWith
  * The Effects panel in the real editor (docs/adr/0014; a synthetic JPEG through `ACTION_VIEW`, any emulator): the tool
  * opens, the shaping sliders are disabled until their amount is on, numeric entry sets clarity, the vignette and the
  * grain, and the photo on screen follows (local contrast, darker frame edges, grain), undo restores it. Locale-
- * independent: test tags and `ValueFormat` labels only.
+ * independent: test tags and values with a decimal point only.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -104,7 +104,7 @@ class EditorEffectsTest {
     }
 
     private fun value(id: ControlId): String = compose.onNodeWithTag(EditorTags.control(id)).fetchSemanticsNode().config
-        .getOrNull(SemanticsProperties.StateDescription).orEmpty().substringBefore(", ")
+        .getOrNull(SemanticsProperties.StateDescription).orEmpty().substringBefore(", ").replace(',', '.')
 
     private fun enabled(id: ControlId): Boolean = !compose.onNodeWithTag(EditorTags.control(id))
         .fetchSemanticsNode().config.contains(SemanticsProperties.Disabled)

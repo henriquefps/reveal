@@ -17,6 +17,7 @@ import androidx.compose.foundation.gestures.DraggableAnchors
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -32,6 +33,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -42,7 +46,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
@@ -52,15 +55,15 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.reveal.data.editor.EditorLayout
 import dev.hfps.reveal.data.handoff.GalleryAccess
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.RevealIconButton
-import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.designsystem.components.PrimaryButton
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealMotion
@@ -254,9 +257,9 @@ fun EditorScreen(
 
 /**
  * Stateless editor content (inside `EditorTheme`), laid out for the window (docs/plan/ux.md): phone portrait (photo
- * above a 3-snap panel card and the tool strip), landscape phone (panel column and tool rail on the right, icon top
- * bar) or tablet. The photo surface fills the screen behind the chrome; the chrome leaves a photo slot whose bounds
- * become the photo frame. Public for screenshot tests, which also pick the [initialTool] and [initialSnap].
+ * above a 3-snap panel card and the tool strip), landscape phone (panel column and tool rail on the right) or tablet.
+ * The photo surface fills the screen behind the chrome; the chrome leaves a photo slot whose bounds become the photo
+ * frame. Public for screenshot tests, which also pick the [initialTool] and [initialSnap].
  */
 @Suppress("LongMethod")
 @Composable
@@ -356,12 +359,14 @@ internal fun EditorChrome.modeHost(
     actions: EditorActions,
     photo: PhotoController,
     vertical: Boolean,
+    wrap: Boolean = vertical,
 ) = ModeHost(
     state = state,
     actions = actions,
     photo = photo,
     crop = crop,
     vertical = vertical,
+    wrap = wrap,
     onDone = {
         mode.done(actions)
         activeMode = null
@@ -476,8 +481,7 @@ private fun PortraitLayout(
                 EditorTopBar(
                     state,
                     actions,
-                    compact = false,
-                    narrow = true,
+                    inMode = mode != null,
                     onHistory = { select(EditorTools.history) },
                     onTool = { select(it) },
                 )
@@ -596,7 +600,7 @@ private fun SideLayout(
                     EditorTopBar(
                         state,
                         actions,
-                        compact = kind == EditorLayoutKind.LANDSCAPE,
+                        inMode = mode != null,
                         onHistory = { select(EditorTools.history) },
                         onTool = { select(it) },
                     )
@@ -661,7 +665,7 @@ private fun SideLayout(
                             .width(kind.panelWidth)
                             .padding(8.dp),
                     ) {
-                        ModeControls(mode, chrome.modeHost(mode, state, actions, photo, vertical = true))
+                        ModeControls(mode, chrome.modeHost(mode, state, actions, photo, vertical = true, wrap = false))
                     }
                 } else {
                     ToolStrip(tools = EditorTools.all, active = chrome.activeTool, onSelect = select, vertical = true)
@@ -684,28 +688,34 @@ internal fun PanelSurface(modifier: Modifier = Modifier, content: @Composable ()
     )
 }
 
-/** A mode's own controls in place of the tool strip, above a row with Cancel, the mode's title and the Done check. */
+/** A mode's own controls in place of the tool strip, above Cancel and Done. TalkBack announces the mode's title. */
 @Composable
 internal fun ModeControls(mode: ToolBehaviour.Mode, host: ModeHost, modifier: Modifier = Modifier) {
-    Column(modifier.testTag(EditorTags.MODE_CONTROLS)) {
+    val title = stringResource(mode.title)
+    val scroll = rememberScrollState()
+    Column(modifier.testTag(EditorTags.MODE_CONTROLS).semantics { paneTitle = title }) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .then(if (host.vertical) Modifier.weight(1f, fill = false) else Modifier),
+                .then(
+                    // The side column of a landscape phone is lower than a mode's controls.
+                    if (host.vertical) Modifier.weight(1f, fill = false).verticalScroll(scroll) else Modifier,
+                ),
         ) { mode.controls(host) }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RevealIconButton(
-                icon = PhosphorRegular.X,
-                contentDescription = stringResource(R.string.editor_mode_cancel),
+        // The controls go on under the bar.
+        if (host.vertical && scroll.canScrollForward) HorizontalDivider(color = RevealTheme.colors.hairline)
+        Row(
+            Modifier.fillMaxWidth().padding(8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            SecondaryButton(
+                text = stringResource(R.string.editor_mode_cancel),
                 onClick = host.onCancel,
                 modifier = Modifier.testTag(EditorTags.MODE_CANCEL),
             )
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { Eyebrow(stringResource(mode.title)) }
-            RevealIconButton(
-                icon = PhosphorRegular.Check,
-                contentDescription = stringResource(R.string.editor_mode_done),
+            PrimaryButton(
+                text = stringResource(R.string.editor_mode_done),
                 onClick = host.onDone,
-                active = true,
                 modifier = Modifier.testTag(EditorTags.MODE_DONE),
             )
         }

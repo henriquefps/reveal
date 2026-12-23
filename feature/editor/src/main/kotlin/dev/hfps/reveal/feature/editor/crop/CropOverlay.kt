@@ -281,7 +281,7 @@ fun BoxScope.CropOverlay(host: ModeHost, modifier: Modifier = Modifier) {
             val (a, b) = hoveredGuide
             stringResource(
                 R.string.editor_hover_guide,
-                "%.1f".format(LocalConfiguration.current.locales[0], axisAngle(a, b)),
+                "%.1f".format(LocalConfiguration.current.locales[0], axisAngle(a, b)).replace('-', '−'),
             )
         }
 

@@ -1,35 +1,32 @@
 package dev.hfps.reveal.feature.editor.crop
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.RevealChip
-import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.slider.RevealSlider
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorPhase
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.layout.ChipStrip
+import dev.hfps.reveal.feature.editor.layout.scrolledIntoView
 import dev.hfps.reveal.feature.editor.panels.toSliderSpec
 import dev.hfps.reveal.feature.editor.tools.ModeHost
 import dev.hfps.reveal.pipeline.geometry.CropEditing
@@ -46,7 +43,6 @@ import dev.hfps.reveal.pipeline.recipe.UprightMode
  * constrained crop refits as the sliders move); the mode's Done commits it as one step. Guided arms drawing 2-4 guides
  * on the photo.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongMethod")
 @Composable
 fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
@@ -54,16 +50,8 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
     val g = host.state.edit.recipe.geometry
     val t = g.transform
     val session = host.crop
-    // The side column (landscape, tablet) scrolls the whole tab; portrait bounds the sliders below.
-    val scroll = if (host.vertical) Modifier.verticalScroll(rememberScrollState()) else Modifier
-    Column(modifier.fillMaxWidth().then(scroll)) {
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .then(if (host.vertical) Modifier else Modifier.horizontalScrollRow())
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+    Column(modifier.fillMaxWidth()) {
+        ChipStrip(host.wrap) {
             for (mode in UprightMode.entries) {
                 RevealChip(
                     label = stringResource(mode.label()),
@@ -83,7 +71,9 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
                         }
                     },
                     icon = if (mode == UprightMode.GUIDED) PhosphorRegular.LineSegments else null,
-                    modifier = Modifier.testTag(EditorTags.upright(mode)),
+                    modifier = Modifier
+                        .scrolledIntoView(t.upright == mode)
+                        .testTag(EditorTags.upright(mode)),
                 )
             }
         }
@@ -91,29 +81,25 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
             Hint(stringResource(R.string.editor_transform_no_lines), EditorTags.UPRIGHT_FAILED)
         }
         if (session.guideTool) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Hint(
-                    stringResource(R.string.editor_transform_guides_hint, t.guides.size),
-                    EditorTags.GUIDES_HINT,
-                    Modifier.weight(1f),
-                )
-                RevealIconButton(
-                    icon = PhosphorRegular.ArrowCounterClockwise,
-                    contentDescription = stringResource(R.string.editor_transform_guides_clear),
+            Hint(stringResource(R.string.editor_transform_guides_hint, t.guides.size), EditorTags.GUIDES_HINT)
+            if (t.guides.isNotEmpty()) {
+                GhostButton(
+                    text = stringResource(R.string.editor_transform_guides_clear),
                     onClick = host.actions.onClearGuides,
-                    enabled = t.guides.isNotEmpty(),
                     modifier = Modifier.testTag(EditorTags.GUIDES_CLEAR),
                 )
             }
         }
         var start by remember { mutableStateOf<Geometry?>(null) }
-        // Portrait: the sliders scroll in a bounded area so the photo keeps its room (the side column scrolls the tab).
+        // Portrait: the sliders scroll in a bounded area so the photo keeps its room (the side column scrolls).
+        val scroll = rememberScrollState()
         val sliders = if (host.vertical) {
             Modifier
         } else {
-            Modifier.heightIn(max = SLIDERS_MAX_HEIGHT).verticalScroll(rememberScrollState())
+            Modifier.heightIn(max = SLIDERS_MAX_HEIGHT).verticalScroll(scroll)
         }
         Column(sliders) { Sliders(host, ready, g, start) { start = it } }
+        if (!host.vertical && scroll.canScrollForward) HorizontalDivider(color = RevealTheme.colors.hairline)
     }
 }
 
@@ -166,9 +152,6 @@ private fun Hint(text: String, tag: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(tag),
     )
 }
-
-@Composable
-private fun Modifier.horizontalScrollRow(): Modifier = horizontalScroll(rememberScrollState())
 
 private fun UprightMode.label(): Int = when (this) {
     UprightMode.OFF -> R.string.editor_upright_off

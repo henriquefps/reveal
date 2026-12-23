@@ -539,18 +539,10 @@ object PhosphorFill {
             )
         }.build()
     }
-    val ArrowArcLeft: ImageVector by lazy {
-        ImageVector.Builder("FillArrowArcLeft", 24.dp, 24.dp, 256f, 256f).apply {
+    val DeviceRotate: ImageVector by lazy {
+        ImageVector.Builder("FillDeviceRotate", 24.dp, 24.dp, 256f, 256f).apply {
             addPath(
-                PathParser().parsePathString("M232,184a8,8,0,0,1-16,0A88,88,0,0,0,67.47,120.16l26.19,26.18A8,8,0,0,1,88,160H24a8,8,0,0,1-8-8V88a8,8,0,0,1,13.66-5.66l26.48,26.48A104,104,0,0,1,232,184Z").toNodes(),
-                fill = SolidColor(Color.Black),
-            )
-        }.build()
-    }
-    val ArrowArcRight: ImageVector by lazy {
-        ImageVector.Builder("FillArrowArcRight", 24.dp, 24.dp, 256f, 256f).apply {
-            addPath(
-                PathParser().parsePathString("M240,88v64a8,8,0,0,1-8,8H168a8,8,0,0,1-5.66-13.66l26.19-26.18A88,88,0,0,0,40,184a8,8,0,0,1-16,0,104,104,0,0,1,175.86-75.18l26.48-26.48A8,8,0,0,1,240,88Z").toNodes(),
+                PathParser().parsePathString("M205.66,221.66l-24,24A8,8,0,0,1,168,240V224H80a24,24,0,0,1-24-24V104a8,8,0,0,1,16,0v96a8,8,0,0,0,8,8h88V192a8,8,0,0,1,13.66-5.66l24,24A8,8,0,0,1,205.66,221.66ZM80,72a8,8,0,0,0,8-8V48h88a8,8,0,0,1,8,8v96a8,8,0,0,0,16,0V56a24,24,0,0,0-24-24H88V16a8,8,0,0,0-13.66-5.66l-24,24a8,8,0,0,0,0,11.32l24,24A8,8,0,0,0,80,72Z").toNodes(),
                 fill = SolidColor(Color.Black),
             )
         }.build()

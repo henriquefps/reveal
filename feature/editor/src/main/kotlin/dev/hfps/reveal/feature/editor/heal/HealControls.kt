@@ -1,33 +1,27 @@
 package dev.hfps.reveal.feature.editor.heal
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.components.RevealChip
-import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.slider.RevealSlider
 import dev.hfps.reveal.designsystem.components.slider.SliderSpec
+import dev.hfps.reveal.designsystem.icons.PhosphorFill
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.layout.ActionStrip
+import dev.hfps.reveal.feature.editor.layout.ChipStrip
+import dev.hfps.reveal.feature.editor.layout.LabelledAction
 import dev.hfps.reveal.feature.editor.tools.ModeHost
 import dev.hfps.reveal.pipeline.recipe.Heal
 import dev.hfps.reveal.pipeline.recipe.HealKind
@@ -37,8 +31,9 @@ import dev.hfps.reveal.pipeline.recipe.ValueKind
 /**
  * The Heal mode's controls in place of the tool strip (docs/plan/ux.md "Crop, Masks and Heal are modes"; docs/adr/0023
  * "Editor"): the kind (Heal, Clone, Remove, Red eye), the size and the other settings of new spots and of the selected
- * one, Visualise spots, and the selected spot's New source and Delete. Portrait shows one setting's slider at a time
- * (chips choose it) so the photo keeps its room; the landscape/tablet column shows them all.
+ * one, and the labelled actions: Visualise, Hide spots, and the selected spot's New source and Delete. Portrait shows
+ * one setting's slider at a time (chips choose it) so the photo keeps its room; the landscape/tablet column shows them
+ * all.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -48,17 +43,19 @@ fun HealControls(host: ModeHost, modifier: Modifier = Modifier) {
     val settings = state.settings
     val selected = HealEdits.find(host.state.edit.recipe, state.selected)
     Column(modifier.fillMaxWidth().padding(top = 8.dp).testTag(HealTags.CONTROLS)) {
-        if (host.vertical) {
-            WrapRow { for (kind in KINDS) KindChip(kind, settings.kind, actions) }
-        } else {
-            ChipRow { for (kind in KINDS) KindChip(kind, settings.kind, actions) }
+        ChipStrip(host.wrap, Modifier.padding(vertical = 4.dp)) {
+            for (kind in KINDS) KindChip(kind, settings.kind, actions)
         }
         val ai = state.aiRemove
-        if (settings.kind == HealKind.REMOVE && ai != null) RemoveMethodChips(settings.method(ai), ai, actions)
+        if (settings.kind == HealKind.REMOVE &&
+            ai != null
+        ) {
+            RemoveMethodChips(settings.method(ai), ai, actions, host.wrap)
+        }
         val shown = if (host.vertical) {
             HealSetting.entries.filter { it != HealSetting.DARKEN || settings.kind == HealKind.RED_EYE }
         } else {
-            ChipRow {
+            ChipStrip(wrap = false, Modifier.padding(vertical = 4.dp)) {
                 for (setting in HealSetting.entries) {
                     if (setting == HealSetting.DARKEN && settings.kind != HealKind.RED_EYE) continue
                     RevealChip(
@@ -71,58 +68,11 @@ fun HealControls(host: ModeHost, modifier: Modifier = Modifier) {
             }
             listOf(state.setting)
         }
+        val count = host.state.edit.recipe.heals.size
+        // The side column of a landscape phone scrolls: the actions come before its three sliders, words and all.
+        if (host.vertical) SpotActions(state, count, selected, actions, host.wrap)
         for (setting in shown) SettingSlider(setting, settings, actions)
-        // A flow, not a row: in the narrow landscape column the chip, the count and the buttons do not fit on one
-        // line, and a Row squeezed New source and Delete to nothing (FIX/D).
-        @OptIn(ExperimentalLayoutApi::class)
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(0.dp),
-            itemVerticalAlignment = Alignment.CenterVertically,
-        ) {
-            RevealChip(
-                label = stringResource(R.string.heal_visualise),
-                selected = state.visualise,
-                onClick = { actions.setVisualise(!state.visualise) },
-                icon = PhosphorRegular.MagnifyingGlass,
-                modifier = Modifier.testTag(HealTags.VISUALISE),
-            )
-            // The spots' outlines off, to judge the healed photo (docs/adr/0023 "FIX/H").
-            RevealIconButton(
-                icon = if (state.overlayHidden) PhosphorRegular.EyeSlash else PhosphorRegular.Eye,
-                contentDescription = stringResource(
-                    if (state.overlayHidden) R.string.heal_show_spots else R.string.heal_hide_spots,
-                ),
-                onClick = { actions.setOverlayHidden(!state.overlayHidden) },
-                modifier = Modifier.testTag(HealTags.OVERLAY_TOGGLE),
-            )
-            Spacer(Modifier.weight(1f))
-            val count = host.state.edit.recipe.heals.size
-            Text(
-                text = pluralStringResource(R.plurals.heal_spot_count, count, count),
-                style = RevealTheme.typography.body,
-                color = RevealTheme.colors.mutedForeground,
-                modifier = Modifier.padding(horizontal = 8.dp).testTag(HealTags.COUNT),
-            )
-            if (selected != null && selected.hasSource) {
-                RevealIconButton(
-                    icon = PhosphorRegular.ArrowsClockwise,
-                    contentDescription = stringResource(R.string.heal_new_source),
-                    onClick = { actions.newSource(selected.id) },
-                    modifier = Modifier.testTag(HealTags.NEW_SOURCE),
-                )
-            }
-            if (selected != null) {
-                RevealIconButton(
-                    icon = PhosphorRegular.Trash,
-                    contentDescription = stringResource(R.string.heal_delete),
-                    onClick = { actions.delete(selected.id) },
-                    modifier = Modifier.testTag(HealTags.DELETE),
-                )
-            }
-        }
+        if (!host.vertical) SpotActions(state, count, selected, actions, wrap = false)
         if (state.visualise) {
             RevealSlider(
                 label = stringResource(R.string.heal_visualise_strength),
@@ -134,14 +84,59 @@ fun HealControls(host: ModeHost, modifier: Modifier = Modifier) {
                 testTag = HealTags.VISUALISE_STRENGTH,
             )
         }
-        Status(state)
+        Status(state, count)
+    }
+}
+
+/** What is done to the spots, in words: see dust, hide the outlines, and the selected one's new source and delete. */
+@Composable
+private fun SpotActions(state: HealUiState, count: Int, selected: Heal?, actions: HealActions, wrap: Boolean) {
+    ActionStrip(wrap) {
+        LabelledAction(
+            icon = if (state.visualise) PhosphorFill.MagnifyingGlass else PhosphorRegular.MagnifyingGlass,
+            label = stringResource(R.string.heal_visualise),
+            description = stringResource(R.string.heal_visualise),
+            onClick = { actions.setVisualise(!state.visualise) },
+            checked = state.visualise,
+            modifier = Modifier.testTag(HealTags.VISUALISE),
+        )
+        if (count > 0) {
+            // The spots' outlines off, to judge the healed photo (docs/adr/0023 "FIX/H").
+            val label = stringResource(if (state.overlayHidden) R.string.heal_show_spots else R.string.heal_hide_spots)
+            LabelledAction(
+                icon = if (state.overlayHidden) PhosphorRegular.Eye else PhosphorRegular.EyeSlash,
+                label = label,
+                description = label,
+                onClick = { actions.setOverlayHidden(!state.overlayHidden) },
+                modifier = Modifier.testTag(HealTags.OVERLAY_TOGGLE),
+            )
+        }
+        if (selected != null && selected.hasSource) {
+            val label = stringResource(R.string.heal_new_source)
+            LabelledAction(
+                icon = PhosphorRegular.ArrowsClockwise,
+                label = label,
+                description = label,
+                onClick = { actions.newSource(selected.id) },
+                modifier = Modifier.testTag(HealTags.NEW_SOURCE),
+            )
+        }
+        if (selected != null) {
+            LabelledAction(
+                icon = PhosphorRegular.Trash,
+                label = stringResource(R.string.heal_delete_short),
+                description = stringResource(R.string.heal_delete),
+                onClick = { actions.delete(selected.id) },
+                modifier = Modifier.testTag(HealTags.DELETE),
+            )
+        }
     }
 }
 
 /** Remove's AI model or the patch fill (docs/adr/0024), for new spots and the selected one. */
 @Composable
-private fun RemoveMethodChips(method: String, ai: String, actions: HealActions) {
-    ChipRow {
+private fun RemoveMethodChips(method: String, ai: String, actions: HealActions, wrap: Boolean) {
+    ChipStrip(wrap, Modifier.padding(vertical = 4.dp)) {
         RevealChip(
             label = stringResource(R.string.heal_remove_ai),
             selected = method == ai,
@@ -158,9 +153,9 @@ private fun RemoveMethodChips(method: String, ai: String, actions: HealActions) 
     }
 }
 
-/** Remove's progress and failures, the limit, or the hint. */
+/** Remove's progress and failures, the limit, how many spots there are, or the hint until there is one. */
 @Composable
-private fun Status(state: HealUiState) {
+private fun Status(state: HealUiState, count: Int) {
     val colors = RevealTheme.colors
     when {
         state.pending.isNotEmpty() || state.picking -> Column(Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
@@ -197,6 +192,13 @@ private fun Status(state: HealUiState) {
             style = RevealTheme.typography.body,
             color = colors.destructive,
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+        )
+
+        count > 0 -> Text(
+            pluralStringResource(R.plurals.heal_spot_count, count, count),
+            style = RevealTheme.typography.body,
+            color = colors.mutedForeground,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(HealTags.COUNT),
         )
 
         else -> Text(
@@ -278,33 +280,6 @@ private fun KindChip(kind: HealKind, current: HealKind, actions: HealActions) {
         icon = kindIcon(kind),
         modifier = Modifier.testTag(HealTags.kind(kind)),
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun WrapRow(content: @Composable () -> Unit) {
-    FlowRow(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { content() }
-}
-
-@Composable
-private fun ChipRow(content: @Composable () -> Unit) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        content()
-        Spacer(Modifier.width(1.dp).size(1.dp))
-    }
 }
 
 private val KINDS = listOf(HealKind.HEAL, HealKind.CLONE, HealKind.REMOVE, HealKind.RED_EYE)

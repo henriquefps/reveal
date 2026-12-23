@@ -20,9 +20,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -37,12 +35,17 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -57,6 +60,8 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -70,6 +75,7 @@ import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.components.slider.localisedNumber
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.RevealMotion
@@ -98,7 +104,7 @@ import kotlin.math.roundToInt
  * The photo slot: the empty space the layout leaves for the photo. It reports its bounds as the photo frame
  * ([PhotoController.onSlotPlaced]) and carries everything drawn or touched over the photo: gestures (zoom, pan,
  * hold = original, tap = immersive), the still preview, loading and error states, the histogram with its clipping
- * toggles, the before/after chrome and the eyedropper.
+ * toggles, the compare button in the opposite corner, the before/after chrome and the eyedropper.
  *
  * @param chromeVisible false in immersive mode: the histogram and hints hide with the rest of the chrome.
  * @param modeOverlay the active mode's overlay (Crop frame, mask pins), in frame coordinates.
@@ -122,10 +128,14 @@ fun PhotoSlot(
     val layerHost = layer?.let { PhotoLayerHost(state, actions, controller) }
     val scope = rememberCoroutineScope()
     val zoom = controller.zoom
+    // The messages go under what is at the photo's top (window positions, px).
+    val atTheTop = remember { mutableStateMapOf<Any, Float>() }
+    var slotTop by remember { mutableFloatStateOf(0f) }
     Box(
         modifier = modifier
             .clipToBounds()
             .onGloballyPositioned(controller::onSlotPlaced)
+            .onGloballyPositioned { slotTop = it.positionInWindow().y }
             .testTag(EditorTags.CANVAS),
     ) {
         val gestures = when {
@@ -195,29 +205,67 @@ fun PhotoSlot(
                     .align(if (state.view.compare is CompareMode.Off) Alignment.TopStart else Alignment.BottomStart)
                     .padding(8.dp),
             ) {
-                HistogramView(state.histogram, state.view.clipping, actions.onClipping)
+                val top = state.view.compare is CompareMode.Off
+                Box(if (top) Modifier.messagesUnder(atTheTop) else Modifier) {
+                    HistogramView(state.histogram, state.view.clipping, actions.onClipping)
+                }
+            }
+            // Not while cropping (the frame's handles reach the corner; the crop's tabs have it) or under a hint.
+            val view = state.view
+            AnimatedVisibility(
+                visible = chromeVisible && !view.cropping && !view.eyedropper && view.targeted == null,
+                enter = fadeIn(RevealMotion.standard()),
+                exit = fadeOut(RevealMotion.fast()),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(start = HISTOGRAM_WIDTH + 16.dp, top = 4.dp, end = 8.dp),
+            ) {
+                Box(Modifier.messagesUnder(atTheTop)) {
+                    CompareButton(
+                        compare = view.compare,
+                        lastCompare = view.lastCompare,
+                        onCompare = actions.onCompare,
+                        onShowOriginal = actions.onShowOriginal,
+                    )
+                }
             }
             val previewOnly = state.previewOnly
             if (previewOnly != null && chromeVisible && state.view.noHint) {
                 PreviewOnlyNote(previewOnly, Modifier.align(Alignment.BottomCenter))
             }
-            if (state.view.eyedropper) EyedropperHint(actions, Modifier.align(Alignment.TopCenter))
+            if (state.view.eyedropper) {
+                EyedropperHint(actions, Modifier.align(Alignment.TopCenter).messagesUnder(atTheTop))
+            }
             if (state.view.targeted != null) {
-                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter))
+                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter).messagesUnder(atTheTop))
                 TargetedHoverTooltip(state, controller, Modifier.matchParentSize())
             }
             EyedropperLoupe(controller)
         }
-        // Under the top bar, or the status bar while the chrome is hidden (ADR 0028 A).
+        // Under the top bar and what is at the photo's top, or the status bar while the chrome is hidden (ADR 0028 A).
+        val top = with(LocalDensity.current) {
+            atTheTop.values.maxOfOrNull { it - slotTop }?.coerceAtLeast(0f)?.toDp()
+                ?: 0.dp
+        }
         MessagePill(
             Modifier.align(Alignment.TopCenter)
+                .padding(top = with(LocalDensity.current) { top.coerceAtLeast(0f).toDp() })
                 .then(if (chromeVisible) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
         )
     }
 }
 
-/** No eyedropper, targeted or crop hint is over the photo (the preview-only note may show). */
-private val ViewOptions.noHint: Boolean get() = !eyedropper && targeted == null && !cropping
+/** On what is at the photo's top while it is there: the messages go under it. [bottoms] are window positions (px). */
+@Composable
+private fun Modifier.messagesUnder(bottoms: SnapshotStateMap<Any, Float>): Modifier {
+    val key = remember { Any() }
+    DisposableEffect(bottoms) { onDispose { bottoms.remove(key) } }
+    return onGloballyPositioned { bottoms[key] = it.positionInWindow().y + it.size.height }
+}
+
+/** No eyedropper, targeted or crop hint and no compare label is over the photo (the preview-only note may show). */
+private val ViewOptions.noHint: Boolean
+    get() = !eyedropper && targeted == null && !cropping && compare == CompareMode.Off
 
 /** The still photo when there is no renderer (screenshot tests): the preview, split against [original]. */
 @Composable
@@ -384,7 +432,10 @@ private fun TargetedHoverTooltip(state: EditorUiState, controller: PhotoControll
         TargetedTarget.GREY -> "GREY"
     }
     val id = ControlId.valueOf("${prefix}_${band.name}")
-    val value = RecipeRanges[id].format(RecipeControls.get(state.edit.recipe, id, state.edit.asShot))
+    val value = localisedNumber(
+        RecipeRanges[id].format(RecipeControls.get(state.edit.recipe, id, state.edit.asShot)),
+        LocalConfiguration.current.locales[0],
+    )
     val text = stringResource(R.string.editor_hover_targeted, stringResource(HistoryLabels.bandName(band)), value)
     HoverTooltipLayer(text, at, modifier)
 }

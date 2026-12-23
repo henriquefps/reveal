@@ -119,17 +119,20 @@ Where editing differs:
 ### C. Editor
 
 - **Top bar on a phone**: back, the file name (without its extension when it does not fit), undo, redo, ⋯ and **Export** as
-  a labelled button. On a tablet the filmstrip toggle moves to ⋯.
+  a labelled button. On a tablet the filmstrip toggle moves to ⋯. The name is what gives way: at a font size where not
+  even `DSC01234` fits, the bar has none and ⋯ has it as its title. In a mode Export is neutral: Done is the primary button.
 - **Compare** is a button on the photo's top corner, opposite the histogram: hold shows the original, a tap toggles the last
   compare view. The views (split, side by side) are a labelled choice in ⋯ › Compare. Holding the photo still shows the
-  original.
+  original. "Before" and "After" are labelled as a pair under it. While
+  cropping, the frame's handles own the corners: Compare, held for the original, is at the end of the Crop | Transform row.
 - **⋯** is a sheet: History, Versions (Save snapshot, Create virtual copy), Edits (Copy, Paste, Previous, Reset), View (Compare,
   Histogram, clipping, Filmstrip).
 - **Tool strip**: on a phone the items are sized so that the last visible one is cut in half, in every language, whenever
-  more follow; the active tool is scrolled into view.
+  more follow; the active tool is scrolled into view. Crop's, Heal's and a mask's labelled actions are the same strip.
 - **Crop and Heal end with words**: "Cancel" and "Done" at the bottom. Crop's actions have labels under their icons in the
-  row that scrolls; the most used come first (rotate, flip, straighten line), and the turn icons do not look like Undo and Redo. Heal's "Hide spots", "New source" and
-  "Delete" and a mask's "Show mask" and "Invert" are labelled. Heal's hint shows until there is a spot, the number of spots only after that.
+  row that scrolls; the most used come first (rotate, flip, straighten line), and the turn icons do not look like Undo and
+  Redo. Heal's "Hide spots", "New source" and "Delete" and a mask's "Show mask" and "Invert" are labelled. Heal's hint
+  shows until there is a spot, the number of spots only after that.
 - **Numbers** follow the app's language everywhere, with a real minus sign.
 - **Editor sheets** (presets, mask chooser, paste, snapshot, create preset) take the shape of B in the editor's colours.
 

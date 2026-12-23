@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
@@ -66,6 +67,7 @@ fun AboutContent(
     onOpen: (SettingsEntry) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val uriHandler = LocalUriHandler.current
     var licence by rememberSaveable { mutableStateOf(false) }
     SettingsPage(stringResource(SettingsEntry.ABOUT.title), onBack, AboutTags.SCREEN, modifier) {
         HfpsGroup {
@@ -75,6 +77,11 @@ fun AboutContent(
                 modifier = Modifier.testTag(AboutTags.VERSION),
             )
             PageRow(SettingsEntry.PRIVACY, onOpen)
+            HfpsListRow(
+                title = stringResource(R.string.about_source),
+                mark = RowMark.External,
+                onClick = { runCatching { uriHandler.openUri(REPOSITORY) } },
+            )
             HfpsListRow(
                 title = stringResource(R.string.about_licence),
                 value = stringResource(R.string.about_licence_name),
@@ -114,6 +121,8 @@ fun LicencesContent(licences: List<LicenceEntry>, onBack: (() -> Unit)?, modifie
         HfpsGroup { for (entry in licences) HfpsListRow(title = entry.component, subtitle = entry.licence) }
     }
 }
+
+private const val REPOSITORY = "https://github.com/henriquefps/reveal"
 
 /** The short privacy notes (docs/privacy.md), one row each. */
 private val PRIVACY = listOf(

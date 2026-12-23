@@ -32,6 +32,7 @@ import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
 import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsGroupedScaffold
+import dev.hfps.reveal.designsystem.components.HfpsIntro
 import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
@@ -131,36 +132,48 @@ internal fun TextRow(
     tag: String,
     modifier: Modifier = Modifier,
 ) {
-    var open by rememberSaveable { mutableStateOf(false) }
+    // What is typed; null: the sheet is closed. Kept out of the sheet, which is another one on a wide window.
+    var draft by rememberSaveable { mutableStateOf<String?>(null) }
     HfpsListRow(
         title = title,
         value = value.ifBlank { stringResource(R.string.settings_not_set) },
         mark = RowMark.Screen,
-        onClick = { open = true },
+        onClick = { draft = value },
         modifier = modifier.testTag(tag),
     )
-    if (open) {
-        HfpsBottomSheet(onDismissRequest = { open = false }, title = title, subtitle = hint) {
-            var text by rememberSaveable { mutableStateOf(value) }
-            val save = {
-                open = false
-                onSave(text.trim())
-            }
+    val text = draft
+    if (text != null) {
+        val save = {
+            draft = null
+            onSave(text.trim())
+        }
+        HfpsBottomSheet(onDismissRequest = { draft = null }, title = title, subtitle = hint) {
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
                 HfpsGroup {
                     GroupTextField(
                         label = title,
                         value = text,
-                        onChange = { text = it.take(MAX_LENGTH) },
+                        onChange = { draft = it.take(MAX_LENGTH) },
                         tag = SettingsTags.FIELD,
                         onDone = save,
                     )
                 }
             }
             HfpsSheetActions {
-                SecondaryButton(stringResource(R.string.sync_cancel), { open = false })
+                SecondaryButton(stringResource(R.string.sync_cancel), { draft = null })
                 PrimaryButton(stringResource(R.string.settings_save), save, Modifier.testTag(SettingsTags.SAVE))
             }
+        }
+    }
+}
+
+/** A sheet that only says something: what a row's value means. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InfoSheet(title: String, body: String, onDismiss: () -> Unit) {
+    HfpsBottomSheet(onDismissRequest = onDismiss, title = title) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+            HfpsIntro(body)
         }
     }
 }

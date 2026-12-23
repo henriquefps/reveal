@@ -6,6 +6,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -14,7 +16,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.keyIsDefined
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -25,13 +31,16 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
@@ -139,7 +148,7 @@ class GroupedSettingsTest {
         // The chosen one again changes nothing (a language change recreates the activity).
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Dark)).performClick()
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Light)).performClick()
-        compose.onNodeWithTag(AppearanceTags.LANGUAGE).assertExistsWithText("System language").performClick()
+        compose.onNodeWithTag(AppearanceTags.LANGUAGE).assertExistsWithText("System").performClick()
         compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.SYSTEM)).assertIsSelected()
         compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.PORTUGUESE_BRAZIL)).performClick()
         compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.SYSTEM)).assertDoesNotExist()
@@ -163,9 +172,11 @@ class GroupedSettingsTest {
     @Test
     fun unpairAsksInASheetFirst() {
         var unpaired = 0
-        show { PhotoServerContent(SyncUiState(account = account), SyncActions(onUnpair = { unpaired++ })) }
+        val state = SyncUiState(account = account, status = SyncStatus(pending = 3))
+        show { PhotoServerContent(state, SyncActions(onUnpair = { unpaired++ })) }
         compose.onNodeWithTag(SyncTags.UNPAIR).performScrollTo().performClick()
         compose.onNodeWithTag(SyncTags.UNPAIR_SHEET).assertExists()
+        compose.onNodeWithText("3 changes have not gone up yet", substring = true).assertExists()
         assertThat(unpaired).isEqualTo(0)
         compose.onNodeWithTag(SyncTags.UNPAIR_CONFIRM).performClick()
         compose.waitForIdle()
@@ -182,7 +193,6 @@ class GroupedSettingsTest {
                 SyncActions(onSwitchServer = { switched++ }, onUnpair = { unpaired++ }),
             )
         }
-        compose.onNodeWithTag(SyncTags.PAIR_AGAIN).performClick()
         compose.onNodeWithTag(SyncTags.PAIR_SHEET).assertExists()
         compose.onNodeWithTag(SyncTags.SWITCH_SERVER).performScrollTo().performClick()
         compose.waitUntil { compose.onAllNodes(hasTestTag(SyncTags.UNPAIR_SHEET)).fetchSemanticsNodes().isNotEmpty() }
@@ -191,6 +201,49 @@ class GroupedSettingsTest {
         compose.waitForIdle()
         assertThat(switched).isEqualTo(1)
         assertThat(unpaired).isEqualTo(0)
+    }
+
+    /** The server screen with a pairing the test drives. */
+    private fun pairing(paired: SyncAccount?, actions: SyncActions = SyncActions()): MutableState<PairingState> {
+        val pairing = mutableStateOf<PairingState>(PairingState.Idle)
+        show { PhotoServerContent(SyncUiState(paired, pairing = pairing.value), actions) }
+        return pairing
+    }
+
+    @Test
+    fun aFailedSwitchOfServerShowsItsProgressAndItsError() {
+        val pairing = pairing(account)
+        compose.onNodeWithTag(SyncTags.PAIR_AGAIN).performClick()
+        pairing.value = PairingState.Failed(PairProblem.PAIRED_ELSEWHERE)
+        compose.onNodeWithTag(SyncTags.SWITCH_SERVER).performScrollTo().performClick()
+        compose.onNodeWithTag(SyncTags.UNPAIR_CONFIRM).performClick()
+        pairing.value = PairingState.Working
+        compose.onNodeWithTag(SyncTags.PAIR).assertExistsWithText("Pairing…")
+        pairing.value = PairingState.Failed(PairProblem.UNREACHABLE)
+        compose.onNodeWithTag(SyncTags.PAIR_ERROR).assertExistsWithText("did not answer")
+    }
+
+    @Test
+    fun aPairingThatFailsAfterItsSheetWasClosedStillSaysWhy() {
+        val pairing = pairing(null)
+        compose.onNodeWithTag(SyncTags.PAIR_OPEN).performClick()
+        pairing.value = PairingState.Working
+        compose.onNode(keyIsDefined(SemanticsActions.Dismiss)).performSemanticsAction(SemanticsActions.Dismiss)
+        compose.onNodeWithTag(SyncTags.PAIR_SHEET).assertDoesNotExist()
+        compose.onNodeWithTag(SyncTags.PAIR_OPEN).assertExistsWithText("Pairing…")
+        pairing.value = PairingState.Failed(PairProblem.INVALID_TOKEN)
+        compose.onNodeWithTag(SyncTags.PAIR_ERROR).assertExistsWithText("expired")
+    }
+
+    @Test
+    fun aPastedLinkSurvivesTheQuestionThatReplacesItsSheet() {
+        val pairing = pairing(account)
+        compose.onNodeWithTag(SyncTags.PAIR_AGAIN).performClick()
+        compose.onNodeWithTag(SyncTags.LINK).performTextReplacement("revealsync://pair?x")
+        pairing.value = PairingState.ConfirmKeyReuse("203.0.113.7")
+        compose.onNodeWithTag(SyncTags.LINK).assertDoesNotExist()
+        pairing.value = PairingState.Idle
+        compose.onNodeWithTag(SyncTags.LINK).assertExistsWithText("revealsync://pair?x")
     }
 
     @Test
@@ -218,18 +271,14 @@ class GroupedSettingsTest {
     }
 
     @Test
-    fun originalsOffDisablesItsDependentSwitches() {
-        val changes = mutableListOf<SyncOptions>()
-        show {
-            BackupSyncContent(
-                BackupUiState(paired = true, options = SyncOptions(originals = false)),
-                BackupActions(onOptions = { changes += it }),
-            )
-        }
-        compose.onNodeWithTag(SyncTags.WIFI_ONLY).assertIsNotEnabled().performClick()
+    fun wifiOnlyAppliesWhileEitherUploadIsOn() {
+        val options = mutableStateOf(SyncOptions(originals = false))
+        show { BackupSyncContent(BackupUiState(paired = true, options = options.value), BackupActions()) }
         compose.onNodeWithTag(SyncTags.HANDOFF_BACKUP).assertIsNotEnabled()
-        compose.onNodeWithTag(SyncTags.ORIGINALS).assertIsEnabled()
-        assertThat(changes).isEmpty()
+        // The edited photos follow it too.
+        compose.onNodeWithTag(SyncTags.WIFI_ONLY).assertIsEnabled()
+        options.value = SyncOptions(originals = false, editedPreviews = false)
+        compose.onNodeWithTag(SyncTags.WIFI_ONLY).assertIsNotEnabled()
     }
 
     @Test
@@ -248,12 +297,34 @@ class GroupedSettingsTest {
     }
 
     @Test
-    fun emptyStoresAreNotListedAndAStoreSaysWhatItHolds() {
+    fun textTypedInASheetSurvivesRotationAndAChangeOfWindowSize() {
+        val size = mutableStateOf(IntSize(384, 832))
+        val window = object : WindowInfo {
+            override val isWindowFocused = true
+            override val containerSize get() = size.value
+        }
+        val saved = StateRestorationTester(compose)
+        saved.setContent {
+            CompositionLocalProvider(LocalWindowInfo provides window) {
+                RevealTheme(darkTheme = false) { EditingContent(true, author = "Ana", copyright = "", onBack = {}) }
+            }
+        }
+        compose.onNodeWithTag(EditingTags.AUTHOR).performClick()
+        compose.onNodeWithTag(SettingsTags.FIELD).performTextReplacement("Bia")
+        saved.emulateSavedInstanceStateRestore()
+        compose.onNodeWithTag(SettingsTags.FIELD).assertExistsWithText("Bia")
+        // From the bottom sheet to the dialog of a wide window.
+        size.value = IntSize(1200, 832)
+        compose.onNodeWithTag(SettingsTags.FIELD).assertExistsWithText("Bia")
+    }
+
+    @Test
+    fun emptyStoresAreNotListedButTheServersThumbnailsSayWhatTheyAre() {
         val usage = StorageUsage(mapOf(StorageKind.LIBRARY to 38_000_000L), keptPreviews = 0)
         show { StorageContent(StorageUiState(usage = usage), {}, {}, {}) }
         compose.onNodeWithTag(StorageTags.kind(StorageKind.THUMBNAILS)).assertDoesNotExist()
-        compose.onNodeWithTag(StorageTags.kind(StorageKind.LIBRARY)).performClick()
-        compose.onNodeWithText("Never cleared", substring = true).assertExists()
+        compose.onNodeWithTag(StorageTags.kind(StorageKind.LIBRARY_THUMBNAILS)).performClick()
+        compose.onNodeWithText("the grid works offline", substring = true).assertExists()
     }
 
     /** Settings in a window [width] wide; its pages are their names and a count that a tap raises. */
@@ -297,6 +368,29 @@ class GroupedSettingsTest {
     }
 
     @Test
+    fun narrowingKeepsThePageShownByDefault() {
+        val width = mutableStateOf(1000.dp)
+        panes(width, start = null) {}
+        compose.onNodeWithText("SERVER 0").performClick()
+        width.value = 400.dp
+        compose.onNodeWithText("SERVER 1").assertExists()
+        compose.onNodeWithText("back").performClick()
+        compose.onNodeWithTag(SettingsTags.SCREEN).assertExists()
+    }
+
+    @Test
+    fun afterADoorAPagePickedInTheListGoesBackToTheList() {
+        val width = mutableStateOf(1000.dp)
+        var closed = 0
+        panes(width, start = SettingsLink.PAIR.page) { closed++ }
+        compose.onNodeWithTag(SettingsEntry.STORAGE.tag).performClick()
+        width.value = 400.dp
+        compose.onNodeWithText("back").performClick()
+        compose.onNodeWithTag(SettingsTags.SCREEN).assertExists()
+        assertThat(closed).isEqualTo(0)
+    }
+
+    @Test
     fun aPageOpenedByADoorGoesBackOutOfSettings() {
         var closed = 0
         panes(mutableStateOf(384.dp), start = SettingsLink.PAIR.page) { closed++ }
@@ -315,7 +409,7 @@ class GroupedSettingsTest {
         val http = account.copy(url = "http://192.0.2.20:3471")
         val syncing = SyncStatus(problem = SyncProblem.UNAUTHORIZED, uploadsPending = 4, uploadBytesPending = 9_000_000)
         val pages = listOf<@Composable () -> Unit>(
-            { SettingsContent(SettingsHubState(server = "Home server", storageBytes = 1), {}, {}) },
+            { SettingsContent(SettingsHubState(server = "Home server", status = syncing), {}, {}) },
             { PhotoServerContent(SyncUiState(http, syncing), SyncActions()) },
             { PhotoServerContent(SyncUiState(), SyncActions()) },
             { BackupSyncContent(BackupUiState(paired = true, status = syncing), BackupActions()) },

@@ -151,14 +151,14 @@ apart. Theme is a segmented control. From 840 dp the list and the page are side 
 
 | Page | On the page |
 | --- | --- |
-| Settings | Photo server (its name or "Not paired"), Backup and sync, Folders and access, Cache and storage (size); Appearance and language (theme), Editing and XMP; About (version) |
-| Photo server | Server (a sheet with its address and version), Last sync, Sync now; This phone; Pair with a new code; Unpair alone at the end with its one sentence. Plain HTTP and a failed sync each have a sentence. Unpaired: one line on what the server does, and "Pair" |
+| Settings | Photo server (its name or "Not paired"), Backup and sync (what waits, "No originals" or "Up to date"), Folders and access, Cache and storage (size); Appearance and language (theme), Editing and XMP; About (version) |
+| Photo server | Server (a sheet with its version and what it holds of this device), Last sync, Sync now; Address (with plain HTTP's sentence under it); This phone; Pair with a new code; Unpair alone at the end with its one sentence. Plain HTTP and a failed sync each have a sentence. Unpaired: one line on what the server does, and "Pair" |
 | Backup and sync | The switches, by name; hand-offs as a choice; what is waiting, only when something is |
 | Folders and access | A row per folder with its backup mode as the value (a sheet explains the modes); Gallery access (Allowed / Partial / Not allowed) |
-| Cache and storage | In use: one row per store with its size, empty ones not listed; a tap says what it holds. What to keep: the limit, the library's thumbnails (switch). Clear cache alone at the end; its sheet says what clearing keeps and removes |
+| Cache and storage | In use: one row per store with its size, empty ones not listed; a tap says what it holds. What to keep: the limit, the library's thumbnails (switch). Clear cache (an action) alone at the end; its sheet says what clearing keeps and removes |
 | Appearance and language | Theme, Language |
 | Editing and XMP | Read edits from XMP, Author, Copyright (each a row with its value and a sheet to edit it) |
-| About | Version, Privacy (its own page, the text as today), Licence, Open source licences |
+| About | Version, Privacy (its own page, the text as today), Source code, Licence, Open source licences |
 
 What building it settled:
 
@@ -166,8 +166,14 @@ What building it settled:
   goes to the server", opens a sheet with one paragraph per switch.
 - Reading edits from XMP is a row like Author and Copyright (On / Off), so that its sheet can say what an imported edit
   becomes and that Reveal never writes `.xmp` files on its own.
-- What the server holds of this device (uploaded, only there, waiting to sync) is in the server's sheet, with the address
-  and the version. The version is asked when the sheet opens.
+- What the server holds of this device (uploaded, only there, waiting to sync) is in the server's sheet, with its version,
+  asked when the sheet opens.
+- A pairing goes on when its sheet is closed: the row that opens the sheet says "Pairing…", and a failure opens it again.
+- Unpair says how many changes the server has not received. Where a key would travel unencrypted, "New device" is the
+  primary answer.
+- "Upload over Wi-Fi only" rules the originals and the edited photos, and is enabled while either goes up.
+- The server's thumbnails are listed in Cache and storage even when empty: their sheet explains the switch that downloads
+  them. Clear cache is an action, not a red one: all it removes can be made or downloaded again.
 - This phone shows its name on the server and the apps grouped with it; joining or leaving a phone is asked in a sheet.
 - Settings is one navigation destination with its own stack of pages, so that turning or folding the device keeps the page
   and what is typed in it.

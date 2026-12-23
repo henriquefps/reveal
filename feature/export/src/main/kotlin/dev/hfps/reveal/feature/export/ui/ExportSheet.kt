@@ -2,6 +2,7 @@ package dev.hfps.reveal.feature.export.ui
 
 import android.Manifest
 import android.content.ClipData
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -13,14 +14,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,6 +42,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -87,7 +93,8 @@ object ExportTags {
     const val SIZE_NUMBER = "export_size_number"
     const val REMOVE_LOCATION = "export_remove_location"
     const val CAPTURE_TIME = "export_capture_time"
-    const val AUTHOR_SETTINGS = "export_author_settings"
+    const val AUTHOR = "export_author"
+    const val COPYRIGHT = "export_copyright"
     const val SUFFIX = "export_name_suffix"
     const val PRESETS = "export_presets"
 
@@ -97,10 +104,10 @@ object ExportTags {
     const val PRESET_RENAME = "export_preset_rename"
     const val PRESET_UPDATE = "export_preset_update"
     const val PRESET_DELETE = "export_preset_delete"
-    const val PRESET_NAME = "export_preset_name"
 
-    /** The button of a preset's name or delete page. */
-    const val PRESET_CONFIRM = "export_preset_confirm"
+    /** The field and the button of the pages that ask (a number, a preset's name, its removal). */
+    const val FIELD = "export_field"
+    const val CONFIRM = "export_confirm"
 
     /** The row of the first page that opens [page]. */
     fun row(page: ExportPage) = "export_row_${page.name.lowercase()}"
@@ -170,13 +177,13 @@ fun ExportSheetHost(
     }
     val actions = ExportSheetActions(
         onOptions = viewModel::setOptions,
+        onFormat = viewModel::setFormat,
+        onDestination = viewModel::setDestination,
         onPickFolder = { folderPicker.launch(null) },
         onRememberedFolder = viewModel::rememberedFolder,
         onStart = {
-            val needsPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
-                PackageManager.PERMISSION_GRANTED
-            if (needsPermission) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.start()
+            val ask = needsNotifications(context)
+            if (ask) notifications.launch(Manifest.permission.POST_NOTIFICATIONS) else viewModel.start()
         },
         onCancel = viewModel::cancel,
         onPreset = viewModel::pickPreset,
@@ -201,9 +208,16 @@ fun ExportSheetHost(
     )
 }
 
+private fun needsNotifications(context: Context): Boolean = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+    PackageManager.PERMISSION_GRANTED
+
 /** Everything the sheet content can ask for (stateless sheet for screenshots). */
 class ExportSheetActions(
     val onOptions: (ExportOptions) -> Unit = {},
+    /** A format or a destination chosen by the user, even the one already set. */
+    val onFormat: (ExportFormat) -> Unit = {},
+    val onDestination: (ExportDestination) -> Unit = {},
     val onPickFolder: () -> Unit = {},
     val onRememberedFolder: () -> ExportDestination.Folder? = { null },
     val onStart: () -> Unit = {},
@@ -225,7 +239,7 @@ class ExportSheetActions(
  * its options ([ExportPage]) in the same sheet, with back; the Export button stays under both. An option page is at
  * least as tall as the first one, so the button does not move under the finger.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ExportSheet(
     state: ExportUiState,
@@ -234,10 +248,20 @@ fun ExportSheet(
     modifier: Modifier = Modifier,
 ) {
     var opened by rememberSaveable { mutableStateOf<ExportPage?>(null) }
-    val page = opened?.takeIf { state.run == null && it.exists(state) }
+    // The preset a preset's page is about: the page goes with it, it never turns into another preset's.
+    var openedPreset by rememberSaveable { mutableStateOf<String?>(null) }
+    val valid = opened?.takeIf {
+        !it.ofPreset || (state.active is ExportPreset.User && state.activePreset == openedPreset)
+    }
+    LaunchedEffect(valid) { if (valid == null) opened = null }
+    val open = { to: ExportPage? ->
+        opened = to
+        openedPreset = state.activePreset
+    }
+    val page = valid?.takeIf { state.run == null }
     val firstScroll = rememberScrollState()
     var firstHeight by remember { mutableIntStateOf(0) }
-    val back = { opened = page?.parent }
+    val back = { open(page?.back(state)) }
     HfpsBottomSheet(
         onDismissRequest = onDismiss,
         modifier = modifier.testTag(ExportTags.SHEET),
@@ -246,6 +270,8 @@ fun ExportSheet(
         backContentDescription = stringResource(R.string.export_back),
     ) {
         val run = state.run
+        // On a phone on its side the keyboard leaves room for the field only.
+        val typing = WindowInsets.isImeVisible
         when {
             run != null -> RunSection(run, actions, onDismiss)
 
@@ -255,27 +281,31 @@ fun ExportSheet(
                         .weight(1f, fill = false)
                         .onSizeChanged { firstHeight = it.height }
                         .verticalScroll(firstScroll),
-                ) { FirstPage(state, actions) { opened = it } }
-                StartButton(state, actions)
+                ) { FirstPage(state, actions, open) }
+                if (!typing) StartButton(state, actions)
             }
 
             else -> {
                 BackHandler(onBack = back)
                 val height = with(LocalDensity.current) { if (page.exports) firstHeight.toDp() else 0.dp }
                 key(page) {
-                    PageContent(page, state, actions, { opened = it }, Modifier.heightIn(min = height))
+                    PageContent(page, state, actions, open, Modifier.heightIn(min = height))
                 }
-                if (page.exports) StartButton(state, actions)
+                if (page.exports && !typing) StartButton(state, actions)
             }
         }
     }
 }
 
-/** The presets, a row per option with its value, what is wrong with them, and what the picked preset allows. */
+/** The presets, a row per option with its value, what to know about them, and the user's preset. */
 @Composable
 private fun ColumnScope.FirstPage(state: ExportUiState, actions: ExportSheetActions, onOpen: (ExportPage) -> Unit) {
     Eyebrow(stringResource(R.string.export_presets), Modifier.padding(start = 2.dp, top = 12.dp, bottom = 2.dp))
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag(ExportTags.PRESETS)) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = Modifier.testTag(ExportTags.PRESETS),
+    ) {
         for (preset in state.presets) {
             RevealChip(
                 preset.label(),
@@ -298,54 +328,53 @@ private fun ColumnScope.FirstPage(state: ExportUiState, actions: ExportSheetActi
         }
     }
     for (problem in problems(state)) HfpsFootnote(problem, color = RevealTheme.colors.warning)
-    HfpsGroup { PresetRow(state, onOpen) }
+    sizeNote(state)?.let { HfpsFootnote(it) }
+    if (!state.options.format.rendered) HfpsFootnote(stringResource(R.string.export_original_no_edit))
+    PresetRow(state, onOpen)
 }
 
-/** "Save as preset" (disabled while a built-in one is exactly what is set), or the user's picked preset. */
+/** "Save as preset", or the user's picked preset. Nothing while a built-in one is what is set. */
 @Composable
 private fun PresetRow(state: ExportUiState, onOpen: (ExportPage) -> Unit) {
-    val active = state.active
-    if (active is ExportPreset.User) {
-        HfpsListRow(
-            title = stringResource(R.string.export_preset),
-            value = if (state.presetModified) {
-                stringResource(R.string.export_preset_modified, active.name)
-            } else {
-                active.name
-            },
-            mark = RowMark.Screen,
-            onClick = { onOpen(ExportPage.PRESET) },
-            modifier = Modifier.testTag(ExportTags.PRESET),
-        )
-    } else {
-        HfpsListRow(
-            title = stringResource(R.string.export_preset_save),
-            icon = PhosphorRegular.Plus,
-            tone = RowTone.Action,
-            iconTint = RevealTheme.colors.primary,
-            enabled = active == null,
-            onClick = { onOpen(ExportPage.PRESET_SAVE) },
-            modifier = Modifier.testTag(ExportTags.PRESET_SAVE),
-        )
+    when (val active = state.active) {
+        is ExportPreset.BuiltIn -> Unit
+
+        is ExportPreset.User -> HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.export_preset),
+                value = if (state.presetModified) {
+                    stringResource(R.string.export_preset_modified, active.name)
+                } else {
+                    active.name
+                },
+                mark = RowMark.Screen,
+                onClick = { onOpen(ExportPage.PRESET) },
+                modifier = Modifier.testTag(ExportTags.PRESET),
+            )
+        }
+
+        null -> HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.export_preset_save),
+                icon = PhosphorRegular.Plus,
+                tone = RowTone.Action,
+                iconTint = RevealTheme.colors.primary,
+                onClick = { onOpen(ExportPage.PRESET_SAVE) },
+                modifier = Modifier.testTag(ExportTags.PRESET_SAVE),
+            )
+        }
     }
 }
 
+/** One short sentence each. */
 @Composable
 private fun problems(state: ExportUiState): List<String> = buildList {
-    val options = state.options
-    state.lostFormat?.let { add(stringResource(R.string.export_lost_format, it.label(), options.format.label())) }
-    state.lostFolder?.let {
-        add(
-            stringResource(
-                R.string.export_lost_folder,
-                it.ifBlank {
-                    stringResource(R.string.export_destination_folder)
-                },
-            ),
-        )
+    state.lostFormat?.let { add(stringResource(R.string.export_lost_format, it.label(), state.options.format.label())) }
+    state.lostFolder?.let { folder ->
+        val name = folder.ifBlank { stringResource(R.string.export_destination_folder) }
+        add(stringResource(R.string.export_lost_folder, name))
     }
-    sizeProblem(state)?.let { add(it) }
-    sidecarProblem(options)?.let { add(it) }
+    sidecarProblem(state.options)?.let { add(it) }
     if (state.previewOnly > 0) {
         add(pluralStringResource(R.plurals.export_preview_only, state.previewOnly, state.previewOnly))
     }
@@ -359,6 +388,7 @@ private fun StartButton(state: ExportUiState, actions: ExportSheetActions) {
         onClick = actions.onStart,
         enabled = state.request != null,
         modifier = Modifier.fillMaxWidth().padding(top = 16.dp).testTag(ExportTags.START),
+        textAlign = TextAlign.Center,
     )
 }
 
@@ -366,6 +396,7 @@ private fun StartButton(state: ExportUiState, actions: ExportSheetActions) {
 private fun ExportRun.title(): String = when {
     !finished -> stringResource(R.string.export_progress, minOf(done + 1, total), total)
     cancelled -> pluralStringResource(R.plurals.export_result_cancelled, exported, exported)
+    exported in 1..<total -> stringResource(R.string.export_result_partial, exported, total)
     exported > 0 -> pluralStringResource(R.plurals.export_result_done, exported, exported)
     waiting > 0 -> pluralStringResource(R.plurals.export_notification_waiting, waiting, waiting)
     else -> stringResource(R.string.export_result_none)
@@ -378,7 +409,8 @@ private fun ColumnScope.RunSection(run: ExportRun, actions: ExportSheetActions, 
         LinearProgressIndicator(
             progress = { run.fraction.coerceIn(0f, 1f) },
             color = RevealTheme.colors.primary,
-            trackColor = RevealTheme.colors.muted,
+            trackColor = RevealTheme.colors.input,
+            drawStopIndicator = {},
             modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp).testTag(ExportTags.PROGRESS),
         )
         HfpsIntro(stringResource(R.string.export_progress_background))
@@ -394,7 +426,18 @@ private fun ColumnScope.RunSection(run: ExportRun, actions: ExportSheetActions, 
     Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
         if (run.failures.isNotEmpty()) {
             HfpsGroup(title = stringResource(R.string.export_result_failed)) {
-                for ((name, failure) in run.failures) HfpsListRow(name, subtitle = stringResource(failure.label()))
+                for ((name, failure) in run.failures) {
+                    HfpsListRow(
+                        title = name,
+                        supporting = {
+                            Text(
+                                stringResource(failure.label()),
+                                style = RevealTheme.typography.small,
+                                color = RevealTheme.colors.warning,
+                            )
+                        },
+                    )
+                }
             }
         }
         if (run.waiting > 0) {
@@ -416,7 +459,7 @@ private fun ColumnScope.RunSection(run: ExportRun, actions: ExportSheetActions, 
     }
 }
 
-/** The user-facing status of a failed item. */
+/** Why an item failed, and what to do when there is something to do. */
 fun ExportFailure.label(): Int = when (this) {
     ExportFailure.SOURCE_MISSING -> R.string.export_failure_source
     ExportFailure.UNSUPPORTED -> R.string.export_failure_unsupported

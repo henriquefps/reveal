@@ -19,7 +19,6 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
 import com.google.common.truth.Truth.assertWithMessage
-import dev.hfps.reveal.designsystem.components.slider.NumericInputTags
 import dev.hfps.reveal.designsystem.components.slider.RevealSliderTags
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.export.model.ExportColour
@@ -65,6 +64,8 @@ class ExportSheetPagesTest {
         state = start
         val actions = ExportSheetActions(
             onOptions = { state = state.copy(options = it) },
+            onFormat = { state = state.copy(options = state.options.copy(format = it)) },
+            onDestination = { state = state.copy(options = state.options.copy(destination = it)) },
             onRememberedFolder = { folder },
             onAuthorSettings = { authorSettings = true },
             onDeletePreset = { uuid -> state = state.copy(presets = state.presets.filter { it.key != uuid }) },
@@ -142,7 +143,7 @@ class ExportSheetPagesTest {
         compose.onNodeWithTag(ExportTags.SUFFIX).performTextReplacement("-print")
         compose.onNodeWithContentDescription("Back").performClick()
         assertThat(state.options.naming).isEqualTo(NamingOptions(NameTemplate.SEQUENCE, "-print"))
-        row(ExportPage.NAME).says("DSC00002-0001-print.jpg")
+        row(ExportPage.NAME).says("DSC00002-0007-print.jpg")
 
         seen.clear()
         page(ExportPage.FORMAT, *ExportFormat.entries.map { ExportTags.format(it) }.toTypedArray())
@@ -162,8 +163,8 @@ class ExportSheetPagesTest {
         val sheet = ShadowDialog.getLatestDialog()
         compose.onNodeWithTag(ExportTags.QUALITY + RevealSliderTags.VALUE_SUFFIX, useUnmergedTree = true).performClick()
         compose.mainClock.advanceTimeBy(DOUBLE_TAP_MS)
-        compose.onNodeWithTag(NumericInputTags.FIELD).performTextReplacement("71")
-        compose.onNodeWithTag(NumericInputTags.DONE).performClick()
+        compose.onNodeWithTag(ExportTags.FIELD).performTextReplacement("71")
+        compose.onNodeWithTag(ExportTags.CONFIRM).performClick()
         assertThat(ShadowDialog.getLatestDialog()).isSameInstanceAs(sheet)
         compose.onNodeWithContentDescription("Back").performClick()
         row(ExportPage.FORMAT).says("JPEG, quality 71")
@@ -175,7 +176,7 @@ class ExportSheetPagesTest {
         tap(ExportTags.PRESET)
         tap(ExportTags.PRESET_DELETE)
         assertThat(state.active).isNotNull()
-        compose.onNodeWithTag(ExportTags.PRESET_CONFIRM).performClick()
+        compose.onNodeWithTag(ExportTags.CONFIRM).performClick()
         assertThat(state.active).isNull()
         row(ExportPage.FORMAT).assertIsDisplayed()
     }
@@ -185,15 +186,66 @@ class ExportSheetPagesTest {
         show()
         tap(ExportTags.row(ExportPage.METADATA))
         compose.onNodeWithText("Ana Example").performScrollTo().assertIsDisplayed()
-        tap(ExportTags.AUTHOR_SETTINGS)
+        tap(ExportTags.AUTHOR)
         assertThat(authorSettings).isTrue()
     }
 
     @Test
     fun aFailedPhotoSaysWhichAndWhy() {
         show(ExportSamples.partial)
-        compose.onNode(hasText("DSC00011.ARW") and hasText("The original can no longer be read")).assertIsDisplayed()
+        compose.onNode(hasText("DSC00011.ARW") and hasText("The original can no longer be read", substring = true))
+            .assertIsDisplayed()
+        compose.onNodeWithText("3 of 5 photos exported").assertIsDisplayed()
         compose.onNodeWithTag(ExportTags.DONE).assertIsDisplayed()
+    }
+
+    /** What each metadata choice says it writes follows the switches. */
+    @Test
+    fun metadataNotesFollowTheSwitches() {
+        show()
+        tap(ExportTags.row(ExportPage.METADATA))
+        val all = compose.onNodeWithTag(ExportTags.metadata(MetadataLevel.ALL))
+        val none = compose.onNodeWithTag(ExportTags.metadata(MetadataLevel.NONE))
+        all.says("Camera, exposure, lens, author, copyright, rating, location, capture date")
+        none.says("Only the colour profile and the capture date")
+        tap(ExportTags.REMOVE_LOCATION)
+        tap(ExportTags.CAPTURE_TIME)
+        all.says("Camera, exposure, lens, author, copyright, rating")
+        none.says("Only the colour profile")
+    }
+
+    /** An original file never promises an XMP the gallery cannot take. */
+    @Test
+    fun anOriginalToTheGalleryGoesWithoutItsXmp() {
+        show(ExportSamples.editor.copy(options = ExportOptions(format = ExportFormat.ORIGINAL)))
+        row(ExportPage.FORMAT).says("Original file")
+        compose.onNodeWithText("The XMP does not go along", substring = true).assertIsDisplayed()
+        tap(ExportTags.row(ExportPage.DESTINATION))
+        tap(ExportTags.DEST_SHARE)
+        systemBack()
+        row(ExportPage.FORMAT).says("Original file, with XMP")
+    }
+
+    @Test
+    fun whatTheDeviceCannotWriteIsNotOffered() {
+        show(state.copy(options = ExportOptions(format = ExportFormat.HEIF), support = ExportSamples.limitedSupport))
+        tap(ExportTags.row(ExportPage.FORMAT))
+        compose.onNodeWithTag(ExportTags.format(ExportFormat.HEIF)).assertExists()
+        compose.onNodeWithTag(ExportTags.format(ExportFormat.AVIF)).assertDoesNotExist()
+        compose.onNodeWithTag(ExportTags.depth(8)).assertExists()
+        compose.onNodeWithTag(ExportTags.depth(10)).assertDoesNotExist()
+    }
+
+    /** Sync removes the preset whose delete page is open: the question never passes to the next preset picked. */
+    @Test
+    fun aPresetsPageGoesWithItsPreset() {
+        show(ExportSamples.presetModified)
+        tap(ExportTags.PRESET)
+        tap(ExportTags.PRESET_DELETE)
+        state = state.copy(presets = state.presets.filter { it.key != "u1" }, activePreset = "u2")
+        compose.waitForIdle()
+        compose.onNodeWithTag(ExportTags.CONFIRM).assertDoesNotExist()
+        row(ExportPage.FORMAT).assertIsDisplayed()
     }
 
     @Test

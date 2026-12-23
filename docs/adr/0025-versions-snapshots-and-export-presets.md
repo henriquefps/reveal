@@ -119,10 +119,10 @@ defaults for unknown or missing fields, so a preset saved by a newer app still o
 
 **The sheet.** The presets lead the first page as chips: one tap sets every option (single and batch exports share the
 sheet). The chip whose options are exactly the sheet's is selected; a picked user preset stays selected while it is
-being adjusted ("Prints, changed"), and its row opens a page with "Update preset", "Rename" and "Delete" (confirmed in
-the sheet). Otherwise the row is "Save as preset", which stores the current options under a name. Picking a preset makes it usable on this device (`ExportPresets.resolve`): a folder whose grant
+being adjusted ("Prints, changed"), and its row opens a page with "Update preset", "Save as a new preset", "Rename" and
+"Delete" (confirmed in the sheet). Otherwise the row is "Save as preset", which stores the current options under a name. Picking a preset makes it usable on this device (`ExportPresets.resolve`): a folder whose grant
 is not here (a preset from another device, or a forgotten folder) falls back to Pictures/Reveal, HEIF without an
-encoder to JPEG; the first page says so until the format or the destination is changed. The last options are still remembered between exports as before.
+encoder to JPEG; the first page says so until a format or a destination is chosen. The last options are still remembered between exports as before.
 
 **Synced** as one `setting` record per preset, id `export-preset.<uuid>` (fits ADR 0017's `[a-z0-9][a-z0-9._-]{0,63}`),
 `data = {name, options, position}`; a deleted preset is a tombstone. Triggers on `export_presets` mark the record

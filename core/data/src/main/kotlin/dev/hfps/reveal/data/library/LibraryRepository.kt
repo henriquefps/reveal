@@ -948,6 +948,12 @@ class LibraryRepository(
     suspend fun exportSidecar(versionId: Long, recipe: Recipe? = null): ByteArray? =
         withContext(LIBRARY_IO) { sidecars.exportSidecar(versionId, recipe) }
 
+    /** The file name of [versionId]'s photo (its RAW's, if any), from the database only; null when it is gone. */
+    suspend fun photoName(versionId: Long): String? = withContext(LIBRARY_IO) {
+        val files = photoDao.photoIdOfVersion(versionId)?.let { photoDao.files(it) }.orEmpty()
+        (files.firstOrNull { it.role == FileRole.RAW } ?: files.firstOrNull { it.role == FileRole.RENDERED })?.name
+    }
+
     /** What an export of [versionId] reads (no side effect, unlike [editTarget]); null when the version is gone. */
     @Suppress("CyclomaticComplexMethod") // one branch per place an original can be read from (ADR 0011, 0018)
     suspend fun exportTarget(versionId: Long): ExportTarget? = withContext(LIBRARY_IO) {

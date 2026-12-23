@@ -74,7 +74,7 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  *
  * @param onValueChange every new value while dragging (one per frame at most); [onValueChangeFinished] once the
  *   gesture, the numeric input or an accessibility action is done (commit point for history).
- * @param onTypeValue opens the caller's own numeric input ([NumericInputContent]) instead of [NumericInputSheet]: a
+ * @param onTypeValue opens the caller's own numeric input instead of [NumericInputSheet]: a
  *   slider inside a sheet passes it, so that no sheet opens over another.
  * @param onDragStateChange `true` when a drag starts, `false` when it ends (the panel fades the other rows).
  */

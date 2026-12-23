@@ -39,6 +39,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -60,6 +61,8 @@ sealed interface ExportRequest {
 data class ExportRun(
     val jobId: String,
     val total: Int,
+    /** What it exports: its result is not shown for another request ([ExportUiState.openedFor]). */
+    val request: ExportRequest? = null,
     val done: Int = 0,
     val fraction: Float = 0f,
     val finished: Boolean = false,
@@ -89,6 +92,10 @@ data class ExportUiState(
     val run: ExportRun? = null,
     /** Content URIs to hand to the share sheet once (cleared by [ExportViewModel.onShareLaunched]). */
     val share: List<Uri> = emptyList(),
+    /** The (first) photo's file name and capture time, and the next sequence number: an example of the file name. */
+    val sampleName: String? = null,
+    val captureTime: String? = null,
+    val nextSequence: Int = 1,
     /** Photos of the request Reveal can no longer read: they export from their preview (ADR 0011). */
     val previewOnly: Int = 0,
     /** The export presets (docs/adr/0025): built-ins, then the user's. */
@@ -98,13 +105,38 @@ data class ExportUiState(
      * the options; null = none. [presetModified]: the options changed since it was picked (offers "Update").
      */
     val activePreset: String? = null,
-    /** The picked preset's format this device cannot write: another one took its place. Until the format is changed. */
+    /** The picked preset's format this device cannot write: another one took its place. Until a format is chosen. */
     val lostFormat: ExportFormat? = null,
     /** The preset's or the remembered folder that cannot be written to: the gallery took its place. Until changed. */
     val lostFolder: String? = null,
 ) {
     val active: ExportPreset? get() = presets.firstOrNull { it.key == activePreset }
     val presetModified: Boolean get() = active?.let { it.options != options } ?: false
+
+    /** For [request]: nothing known about its photos yet; a finished run of another one goes, a running one stays. */
+    fun openedFor(request: ExportRequest): ExportUiState {
+        val kept = copy(run = run?.takeUnless { it.finished && it.request != request })
+        if (this.request == request) return kept
+        return kept.copy(
+            request = request,
+            fullSize = null,
+            outputSize = null,
+            estimateBytes = null,
+            sampleName = (request as? ExportRequest.Current)?.name,
+            captureTime = null,
+            previewOnly = 0,
+        )
+    }
+
+    /** With what the device can write known: the options kept to it, and the format that had to go. */
+    fun detected(support: EncoderSupport): ExportUiState {
+        val usable = ExportPresets.usable(options, support)
+        return copy(
+            support = support,
+            options = usable,
+            lostFormat = options.format.takeIf { it != usable.format } ?: lostFormat,
+        )
+    }
 }
 
 /**
@@ -136,9 +168,7 @@ class ExportViewModel @Inject constructor(
     init {
         viewModelScope.launch(Dispatchers.Default) {
             val support = EncoderSupport.detect()
-            _state.update {
-                it.copy(support = support, options = ExportPresets.usable(it.options, support))
-            }
+            _state.update { it.detected(support) }
         }
         viewModelScope.launch { preferences.authorship.collect { a -> _state.update { it.copy(authorship = a) } } }
         viewModelScope.launch {
@@ -175,7 +205,7 @@ class ExportViewModel @Inject constructor(
         val options = _state.value.options
         viewModelScope.launch {
             val uuid = presetStore.create(name, options.encode())
-            _state.update { it.copy(activePreset = uuid) }
+            _state.update { it.copy(activePreset = uuid, lostFormat = null, lostFolder = null) }
         }
     }
 
@@ -186,6 +216,7 @@ class ExportViewModel @Inject constructor(
     /** Stores the sheet's current options in the user preset [uuid]. */
     fun updatePreset(uuid: String) {
         val options = _state.value.options
+        _state.update { it.copy(lostFormat = null, lostFolder = null) }
         viewModelScope.launch { presetStore.update(uuid, optionsJson = options.encode()) }
     }
 
@@ -200,10 +231,10 @@ class ExportViewModel @Inject constructor(
 
     /** Shows the sheet for [request] (a new request resets the estimate; a running job keeps being followed). */
     fun open(request: ExportRequest) {
-        if (_state.value.request == request) return
-        _state.update {
-            it.copy(request = request, fullSize = null, outputSize = null, estimateBytes = null, previewOnly = 0)
-        }
+        val same = _state.value.request == request
+        val sequence = preferences.upcomingSequence
+        _state.update { it.openedFor(request).copy(nextSequence = sequence) }
+        if (same) return
         estimator = null
         viewModelScope.launch(Dispatchers.IO) {
             val versions = when (request) {
@@ -216,7 +247,7 @@ class ExportViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) {
             val prepared = runCatching { prepareEstimator(request) }.getOrNull() ?: return@launch
             estimator = prepared
-            _state.update { it.copy(fullSize = prepared.pictureSize) }
+            _state.update { it.copy(fullSize = prepared.pictureSize, captureTime = prepared.captureTime) }
             refreshEstimate()
         }
     }
@@ -226,15 +257,22 @@ class ExportViewModel @Inject constructor(
             // The picked preset stays active while it is being adjusted; otherwise a preset the options match is.
             val keep = s.active?.let { it is ExportPreset.User || it.options == options } == true
             val active = if (keep) s.activePreset else ExportPresets.matching(options, s.presets)?.key
-            s.copy(
-                options = options,
-                activePreset = active,
-                lostFormat = s.lostFormat.takeIf { options.format == s.options.format },
-                lostFolder = s.lostFolder.takeIf { options.destination == s.options.destination },
-            )
+            s.copy(options = options, activePreset = active)
         }
         preferences.lastOptionsJson = options.encode()
         refreshEstimate()
+    }
+
+    /** The user's own choice of format, even the one already set: nothing is missing any more. */
+    fun setFormat(format: ExportFormat) {
+        val s = _state.updateAndGet { it.copy(lostFormat = null) }
+        setOptions(ExportPresets.usable(s.options.copy(format = format), s.support))
+    }
+
+    /** The user's own choice of destination, like [setFormat]. */
+    fun setDestination(destination: ExportDestination) {
+        val s = _state.updateAndGet { it.copy(lostFolder = null) }
+        setOptions(s.options.copy(destination = destination))
     }
 
     /** A folder picked through SAF: keeps the grant and remembers it. */
@@ -247,7 +285,7 @@ class ExportViewModel @Inject constructor(
         }
         preferences.folderUri = treeUri.toString()
         preferences.folderName = name
-        setOptions(_state.value.options.copy(destination = ExportDestination.Folder(treeUri.toString(), name)))
+        setDestination(ExportDestination.Folder(treeUri.toString(), name))
     }
 
     /** The remembered folder, if any (offered by the Folder choice before picking again). */
@@ -277,7 +315,7 @@ class ExportViewModel @Inject constructor(
         }
         val first = preferences.nextSequence(items.size)
         val jobId = ExportWorker.enqueue(context, items, current.options, first)
-        _state.update { it.copy(run = ExportRun(jobId, items.size)) }
+        _state.update { it.copy(run = ExportRun(jobId, items.size, request)) }
         follow(jobId, items.size, current.options.destination == ExportDestination.Share)
     }
 
@@ -305,7 +343,7 @@ class ExportViewModel @Inject constructor(
                     val job = withContext(Dispatchers.IO) { ExportJobStore(context).job(jobId) }
                     val failures = states.withIndex().filter { it.value.status == ItemStatus.FAILED }.map { (i, s) ->
                         val item = job?.items?.getOrNull(i)
-                        (item?.name ?: item?.versionId?.let { library.exportTarget(it)?.name } ?: "#${i + 1}") to
+                        (item?.name ?: item?.versionId?.let { library.photoName(it) } ?: "#${i + 1}") to
                             (
                                 runCatching {
                                     ExportFailure.valueOf(s.failure.orEmpty())
@@ -319,6 +357,7 @@ class ExportViewModel @Inject constructor(
                             run = ExportRun(
                                 jobId,
                                 total,
+                                it.run?.request,
                                 done = total,
                                 fraction = 1f,
                                 finished = true,
@@ -358,6 +397,7 @@ class ExportViewModel @Inject constructor(
 
         is ExportRequest.Versions -> request.versionIds.firstOrNull()?.let { id ->
             val target = library.exportTarget(id) ?: return null
+            _state.update { if (it.request == request) it.copy(sampleName = target.name) else it }
             SizeEstimator.prepare(context, target.uri, target.name, edits.recipe(id))
         }
     }

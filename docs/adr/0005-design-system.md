@@ -124,7 +124,7 @@ neutral inside an 8 dp snap zone. Fine control (`FineControl`) depends only on h
 where the drag started: full speed within 40 dp, then the speed halves every 80 dp, never below 1/20; velocity plays
 no part. Haptics: `SegmentTick` crossing neutral, `SegmentFrequentTick` at the ends. Double-tap resets, a tap on the
 value opens `NumericInputSheet` (locale decimal separator, tolerant `NumericInput.parse`, ± by `step`), or calls
-`onTypeValue` where the slider is itself in a sheet, which then shows `NumericInputContent`. TalkBack:
+`onTypeValue` where the slider is itself in a sheet, which then asks for the number itself. TalkBack:
 label, "value, range" state, `setProgress`, custom actions for step / fine step / reset / type a value. Gradient
 tracks: `SliderGradients` (content colours, like `HistogramColors`).
 

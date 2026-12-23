@@ -59,6 +59,9 @@ internal object ExportSamples {
         avif8 = true,
         avif10 = true,
     )
+
+    /** No AV1 encoder, HEIF at 8 bits only. */
+    val limitedSupport = EncoderSupport(heif = true, heicCodec = true, hevcMain10 = true, heifTiles = true)
     private val prints = ExportPreset.User("u1", "Prints A3", ExportOptions(size = ExportSize.LongEdge(4960)))
     val editor = ExportUiState(
         request = ExportRequest.Current(null, "content://x", "DSC00002.ARW", Recipe()),
@@ -68,6 +71,9 @@ internal object ExportSamples {
         fullSize = PixelSize(6024, 4024),
         outputSize = PixelSize(6024, 4024),
         estimateBytes = 9_100_000,
+        sampleName = "DSC00002.ARW",
+        captureTime = "2026:08:07 14:30:12",
+        nextSequence = 7,
         presets = ExportPresets.builtIns + prints + ExportPreset.User(
             "u2",
             "Family album",
@@ -90,13 +96,13 @@ internal object ExportSamples {
         activePreset = prints.key,
     )
 
-    val running = batch.copy(run = ExportRun("j", 5, 2, 0.47f))
+    val running = batch.copy(run = ExportRun("j", 5, done = 2, fraction = 0.47f))
     val partial = batch.copy(
         run = ExportRun(
             "j",
             5,
-            5,
-            1f,
+            done = 5,
+            fraction = 1f,
             finished = true,
             failures = listOf(
                 "DSC00007.ARW" to ExportFailure.DESTINATION_UNAVAILABLE,
@@ -199,6 +205,16 @@ class ExportPhoneLightScreenshotTest : ExportScreenshotBase("phone", dark = fals
     )
 
     @Test fun originalFormat() = options("format_original", ExportPage.FORMAT) { copy(format = ExportFormat.ORIGINAL) }
+
+    /** A device without AV1 and with 8-bit HEIF only. */
+    @Test fun limitedFormat() = shoot(
+        "format_limited",
+        ExportSamples.editor.copy(
+            options = ExportOptions(format = ExportFormat.HEIF),
+            support = ExportSamples.limitedSupport,
+        ),
+        ExportTags.row(ExportPage.FORMAT),
+    )
 
     /** A preset from another device: a format this one cannot write and a folder that is not here. */
     @Test fun lost() = shoot(

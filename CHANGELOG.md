@@ -8,11 +8,12 @@ All notable changes to Reveal are documented here. The format follows
 
 ### Changed
 - Export: the sheet fits one phone screen. The presets come first, then a row per option with its value; a row opens its
-  options in the same sheet, with back. The Export button, with the number of photos and the estimated size, is always
-  visible, and what an option means is next to it.
+  options in the same sheet, with back. The Export button, with the number of photos and the estimated size, stays
+  at the bottom, and what an option means is next to it.
 - Export shows only problems on its first page, now also when a preset's format or folder is not available on this device.
 - Export › Metadata shows the author and copyright and leads to where they are set; the sheet is still open on the way back.
-- Deleting an export preset asks first.
+- Deleting an export preset asks first, and a changed one can also be saved as a new one.
+- Export › File name shows the name the photo will really have.
 - Settings say what is set and nothing else: each row is a name and its value, and a choice opens in a sheet, applied on
   tap, with its explanation next to it. A sentence stays on a page only where something could be lost, travels
   unencrypted or is broken. Every page fits a phone without scrolling.
@@ -32,9 +33,7 @@ All notable changes to Reveal are documented here. The format follows
 
 ### Fixed
 - Settings › This phone shows the app and the model with an older photo server too.
-
-### Fixed
-- When photos of a selection fail to export, the result says which ones by name.
+- When photos of a selection fail to export, the result says which ones by name, why, and what to do.
 - The export sheet no longer closes when the device is turned, nor shows the result of an earlier export again.
 
 ## [0.11.0] - 2026-11-26

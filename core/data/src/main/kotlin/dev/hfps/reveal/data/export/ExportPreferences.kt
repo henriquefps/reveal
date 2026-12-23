@@ -45,6 +45,9 @@ class ExportPreferences(context: Context) {
         get() = prefs.getString(KEY_FOLDER_NAME, null)
         set(value) = prefs.edit { putString(KEY_FOLDER_NAME, value) }
 
+    /** The number [nextSequence] will give next, for an example of the name. */
+    val upcomingSequence: Int get() = prefs.getInt(KEY_SEQUENCE, 1)
+
     /** Next number of the "sequence" file-name template (survives restarts so names do not repeat). */
     fun nextSequence(count: Int): Int {
         val first = prefs.getInt(KEY_SEQUENCE, 1)

@@ -50,12 +50,22 @@ internal fun ExportPage.value(state: ExportUiState): String {
     val options = state.options
     return when (this) {
         ExportPage.FORMAT -> formatValue(options)
+
         ExportPage.SIZE -> sizeValue(state)
+
         ExportPage.COLOUR -> options.colour.label()
+
         ExportPage.SHARPENING -> sharpeningValue(options)
+
         ExportPage.METADATA -> metadataValue(options.metadata)
+
         ExportPage.DESTINATION -> destinationValue(options.destination)
-        ExportPage.NAME -> exampleName(state, options.naming.template)
+
+        // The names of a selection differ: the pattern says more than one of them.
+        ExportPage.NAME ->
+            exampleName(state, options.naming.template).takeUnless { state.batch }
+                ?: stringResource(options.naming.template.label)
+
         else -> ""
     }
 }
@@ -76,7 +86,8 @@ internal fun ExportColour.label(): String = when (this) {
 private fun formatValue(options: ExportOptions): String {
     val format = options.format
     if (!format.rendered) {
-        return if (options.originalSidecar) stringResource(R.string.export_value_sidecar) else format.label()
+        val sidecar = options.originalSidecar && sidecarProblem(options) == null
+        return if (sidecar) stringResource(R.string.export_value_sidecar) else format.label()
     }
     val name = if (format.showsDepth) {
         "${format.label()} ${stringResource(R.string.export_depth_bits, options.effectiveDepth)}"
@@ -86,18 +97,21 @@ private fun formatValue(options: ExportOptions): String {
     return if (format.hasQuality) stringResource(R.string.export_value_quality, name, options.quality) else name
 }
 
-/** The size's name with the pixels of the photo, or with the choice's own number when the photos differ. */
+/** The pixels the photo gets, or the choice's own number when the photos differ. */
 @Composable
 private fun sizeValue(state: ExportUiState): String {
     val choice = state.options.size.choice()
     val name = stringResource(choice.label)
-    val out = state.outputSize
-    val number = sizeNumber(state) {}
-    return when {
-        !state.batch && out != null -> "$name, ${out.width} × ${out.height}"
-        number == null -> name
-        choice == SizeChoice.LONG_EDGE -> "$name, ${number.text}"
-        else -> number.text
+    val pixels = state.outputSize?.takeUnless { state.batch }?.let {
+        stringResource(R.string.export_value_pixels, it.width, it.height)
+    }
+    val number = sizeNumber(state) {}?.text.orEmpty()
+    return when (choice) {
+        SizeChoice.FULL -> pixels?.let { stringResource(R.string.export_value_full, it) } ?: name
+        SizeChoice.WEB -> pixels ?: name
+        SizeChoice.INSTAGRAM -> name
+        SizeChoice.LONG_EDGE -> pixels ?: stringResource(R.string.export_value_long_edge, number)
+        SizeChoice.MEGAPIXELS, SizeChoice.PERCENT -> listOfNotNull(number, pixels).joinToString()
     }
 }
 
@@ -130,11 +144,39 @@ private fun destinationValue(destination: ExportDestination): String = when (des
     is ExportDestination.Folder -> destination.name.ifBlank { stringResource(R.string.export_destination_folder) }
 }
 
-/** What [template] and the suffix make of the editor's photo (of a sample name for a selection). */
-internal fun exampleName(state: ExportUiState, template: NameTemplate): String {
-    val name = (state.request as? ExportRequest.Current)?.name ?: SAMPLE_NAME
+/**
+ * What [template] and the suffix make of the photo, or of the first one of a selection ("E.g. …"); null while its name
+ * or its capture time is not known.
+ */
+@Composable
+internal fun exampleName(state: ExportUiState, template: NameTemplate): String? {
+    val photo = state.sampleName?.takeUnless { template == NameTemplate.DATE && state.fullSize == null } ?: return null
     val options = state.options
-    return ExportNaming.fileName(name, SAMPLE_DATE, 1, options.naming.copy(template = template), options.format)
+    val naming = options.naming.copy(template = template)
+    val name = ExportNaming.fileName(photo, state.captureTime, state.nextSequence, naming, options.format)
+    return if (state.batch) stringResource(R.string.export_name_example, name) else name
+}
+
+internal val NameTemplate.label: Int
+    get() = when (this) {
+        NameTemplate.ORIGINAL -> R.string.export_name_original
+        NameTemplate.DATE -> R.string.export_name_date
+        NameTemplate.SEQUENCE -> R.string.export_name_sequence
+    }
+
+/** What [level] writes into the file with these switches (`ExifWriter`). */
+@Composable
+internal fun metadataNote(level: MetadataLevel, metadata: MetadataOptions): String {
+    val time = metadata.keepCaptureTime
+    if (level == MetadataLevel.NONE) {
+        return stringResource(if (time) R.string.export_metadata_none_time_note else R.string.export_metadata_none_note)
+    }
+    val all = level == MetadataLevel.ALL
+    return listOfNotNull(
+        stringResource(if (all) R.string.export_metadata_all_note else R.string.export_metadata_copyright_note),
+        stringResource(R.string.export_metadata_location_note).takeIf { all && !metadata.removeLocation },
+        stringResource(R.string.export_metadata_time_note).takeIf { time },
+    ).joinToString()
 }
 
 @Composable
@@ -146,13 +188,13 @@ internal fun startLabel(state: ExportUiState): String {
         stringResource(R.string.export_start)
     }
     val bytes = state.estimateBytes ?: return export
-    val size = Formatter.formatShortFileSize(LocalContext.current, bytes)
+    val size = Formatter.formatShortFileSize(LocalContext.current, bytes).replace(' ', NBSP)
     return stringResource(if (count > 1) R.string.export_estimate_each else R.string.export_estimate, export, size)
 }
 
-/** The 4:5 box around a photo of another shape. */
+/** What the 4:5 box does to a photo of another shape, and what to do about it. */
 @Composable
-internal fun sizeProblem(state: ExportUiState): String? {
+internal fun sizeNote(state: ExportUiState): String? {
     val box = state.options.size as? ExportSize.FitBox
     val full = state.fullSize
     if (!state.options.format.rendered || box == null || full == null) return null
@@ -259,7 +301,7 @@ internal fun sizeNumber(state: ExportUiState, set: (ExportOptions) -> Unit): Num
             val default = DEFAULT_LONG_EDGE.toFloat().coerceAtMost(longest)
             val max = longest.coerceAtLeast(MIN_LONG_EDGE + 1)
             val spec = SliderSpec(MIN_LONG_EDGE, max, default, LONG_EDGE_STEP, 1f, false)
-            number(size.pixels.toFloat(), spec, label, { "${it.roundToInt()} $px" }) {
+            number(size.pixels.toFloat(), spec, label, { "${it.roundToInt()}$NBSP$px" }) {
                 ExportSize.LongEdge(it.roundToInt().coerceAtLeast(1))
             }
         }
@@ -267,14 +309,14 @@ internal fun sizeNumber(state: ExportUiState, set: (ExportOptions) -> Unit): Num
         size is ExportSize.Megapixels -> {
             val max = state.fullMegapixels.coerceAtLeast(MIN_MP + 1f)
             val spec = SliderSpec(MIN_MP, max, minOf(DEFAULT_MP, state.fullMegapixels), MP_STEP, MP_STEP, false)
-            number(size.megapixels, spec, label, { "${NumericInput.format(it, 1, locale)} $mp" }) {
+            number(size.megapixels, spec, label, { "${NumericInput.format(it, 1, locale)}$NBSP$mp" }) {
                 ExportSize.Megapixels(it.coerceAtLeast(MIN_MP))
             }
         }
 
         size is ExportSize.Percent -> {
             val spec = SliderSpec(MIN_PERCENT, FULL_PERCENT, DEFAULT_PERCENT.toFloat(), 1f, 1f, false)
-            number(size.percent.toFloat(), spec, label, { "${it.roundToInt()} %" }) {
+            number(size.percent.toFloat(), spec, label, { "${it.roundToInt()}$NBSP%" }) {
                 ExportSize.Percent(it.roundToInt().coerceIn(1, FULL_PERCENT.toInt()))
             }
         }
@@ -324,5 +366,6 @@ private const val LONG_EDGE_STEP = 8f
 private const val MIN_MP = 0.5f
 private const val MP_STEP = 0.5f
 private const val MIN_PERCENT = 5f
-private const val SAMPLE_NAME = "DSC01234.ARW"
-private const val SAMPLE_DATE = "2026:08:07 14:30:12"
+
+/** Keeps a number and its unit on one line. */
+private const val NBSP = '\u00A0'

@@ -4,11 +4,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
@@ -23,14 +25,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.data.export.ExportPresetRepository
+import dev.hfps.reveal.designsystem.R as DesignR
 import dev.hfps.reveal.designsystem.components.DestructiveButton
 import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
 import dev.hfps.reveal.designsystem.components.HfpsFootnote
@@ -43,8 +49,9 @@ import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.components.SecondaryButton
-import dev.hfps.reveal.designsystem.components.slider.NumericInputContent
+import dev.hfps.reveal.designsystem.components.slider.NumericInput
 import dev.hfps.reveal.designsystem.components.slider.RevealSlider
+import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.export.R
 import dev.hfps.reveal.feature.export.encode.EncoderSupport
@@ -82,11 +89,13 @@ enum class ExportPage(val parent: ExportPage? = null) {
 /** The option pages keep the Export button; a preset's pages and the numeric inputs have buttons of their own. */
 internal val ExportPage.exports: Boolean get() = ordinal <= ExportPage.NAME.ordinal
 
-/** False once what the page is about is gone (the preset was deleted on another device). */
-internal fun ExportPage.exists(state: ExportUiState): Boolean = when (this) {
-    ExportPage.PRESET, ExportPage.PRESET_RENAME, ExportPage.PRESET_DELETE -> state.active is ExportPreset.User
-    else -> true
-}
+/** The page is about the picked user preset, and goes with it. */
+internal val ExportPage.ofPreset: Boolean
+    get() = this == ExportPage.PRESET || parent == ExportPage.PRESET
+
+/** Where back goes: a changed preset saved as a new one was asked from the preset's page. */
+internal fun ExportPage.back(state: ExportUiState): ExportPage? =
+    if (this == ExportPage.PRESET_SAVE && state.active is ExportPreset.User) ExportPage.PRESET else parent
 
 @Composable
 internal fun ExportPage.title(state: ExportUiState): String {
@@ -99,8 +108,8 @@ internal fun ExportPage.title(state: ExportUiState): String {
         ExportPage.METADATA -> stringResource(R.string.export_metadata)
         ExportPage.DESTINATION -> stringResource(R.string.export_destination)
         ExportPage.NAME -> stringResource(R.string.export_name)
-        ExportPage.QUALITY_INPUT -> stringResource(R.string.export_format)
-        ExportPage.SIZE_INPUT -> stringResource(R.string.export_size)
+        ExportPage.QUALITY_INPUT -> stringResource(R.string.export_quality)
+        ExportPage.SIZE_INPUT -> stringResource(state.options.size.choice().label)
         ExportPage.PRESET -> preset
         ExportPage.PRESET_SAVE -> stringResource(R.string.export_preset_save)
         ExportPage.PRESET_RENAME -> stringResource(R.string.export_preset_rename_title)
@@ -122,7 +131,10 @@ internal fun ColumnScope.PageContent(
             Options(page, state, actions, onOpen)
         }
     } else {
-        Question(page, state, actions, onOpen)
+        // The buttons scroll with the field: with the keyboard open on a phone on its side there is room for one.
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            Question(page, state, actions, onOpen)
+        }
     }
 }
 
@@ -135,7 +147,7 @@ private fun ColumnScope.Options(
 ) {
     val set = actions.onOptions
     when (page) {
-        ExportPage.FORMAT -> FormatPage(state, set, onOpen)
+        ExportPage.FORMAT -> FormatPage(state, actions, onOpen)
         ExportPage.SIZE -> SizePage(state, set, onOpen)
         ExportPage.COLOUR -> ColourPage(state, set)
         ExportPage.SHARPENING -> SharpeningPage(state.options, set)
@@ -156,7 +168,7 @@ private fun ColumnScope.Question(
 ) {
     val set = actions.onOptions
     val preset = state.active as? ExportPreset.User
-    val back = { onOpen(page.parent) }
+    val back = { onOpen(page.back(state)) }
     when (page) {
         ExportPage.QUALITY_INPUT -> NumberInput(qualityNumber(state.options, set), back)
 
@@ -184,7 +196,7 @@ private fun ColumnScope.Question(
                         actions.onDeletePreset(preset.uuid)
                         onOpen(null)
                     },
-                    Modifier.testTag(ExportTags.PRESET_CONFIRM),
+                    Modifier.testTag(ExportTags.CONFIRM),
                 )
             }
         }
@@ -231,25 +243,29 @@ private fun NumberSlider(number: NumberOption, tag: String, onType: () -> Unit) 
     }
 }
 
+/** The number typed, in the range of its slider. */
 @Composable
-private fun NumberInput(number: NumberOption, onBack: () -> Unit) {
-    NumericInputContent(
-        label = number.label,
-        value = number.value,
-        spec = number.spec,
-        format = number.format,
-        onDismiss = onBack,
-        onConfirm = {
-            number.onValue(it)
+private fun ColumnScope.NumberInput(number: NumberOption, onBack: () -> Unit) {
+    val locale = LocalConfiguration.current.locales[0]
+    val spec = number.spec
+    FieldPage(
+        label = stringResource(DesignR.string.slider_range, number.format(spec.min), number.format(spec.max)),
+        initial = NumericInput.format(number.value, spec.decimals, locale),
+        confirm = R.string.export_done,
+        keyboard = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        valid = { NumericInput.parse(it, locale) != null },
+        onCancel = onBack,
+        onConfirm = { text ->
+            NumericInput.parse(text, locale)?.let { number.onValue(spec.snap(it, spec.fineStep)) }
             onBack()
         },
-        modifier = Modifier.padding(top = 12.dp),
     )
 }
 
 /** The formats the device can write (HEIF and AVIF only with an encoder), the quality and the bit depth. */
 @Composable
-private fun ColumnScope.FormatPage(state: ExportUiState, set: (ExportOptions) -> Unit, onOpen: (ExportPage?) -> Unit) {
+private fun ColumnScope.FormatPage(state: ExportUiState, actions: ExportSheetActions, onOpen: (ExportPage?) -> Unit) {
+    val set = actions.onOptions
     val options = state.options
     val support = state.support
     Choices(
@@ -257,8 +273,8 @@ private fun ColumnScope.FormatPage(state: ExportUiState, set: (ExportOptions) ->
         selected = options.format,
         label = { it.label() },
         tag = { ExportTags.format(it) },
-        onSelect = { set(ExportPresets.usable(options.copy(format = it), support)) },
-        detail = { format -> formatDetail(format)?.let { stringResource(it) } },
+        onSelect = actions.onFormat,
+        detail = { stringResource(formatDetail(it)) },
     )
     if (support != null && !support.heif) HfpsFootnote(stringResource(R.string.export_heif_unsupported))
     if (options.format.hasQuality) {
@@ -295,12 +311,13 @@ private fun offeredFormats(support: EncoderSupport?): List<ExportFormat> = Expor
     if (support == null) it != ExportFormat.HEIF && it != ExportFormat.AVIF else support.offers(it)
 }
 
-private fun formatDetail(format: ExportFormat): Int? = when (format) {
+private fun formatDetail(format: ExportFormat): Int = when (format) {
+    ExportFormat.JPEG -> R.string.export_jpeg_note
+    ExportFormat.HEIF -> R.string.export_heif_note
     ExportFormat.AVIF -> R.string.export_avif_note
     ExportFormat.PNG -> R.string.export_png_note
     ExportFormat.TIFF -> R.string.export_tiff_note
     ExportFormat.ORIGINAL -> R.string.export_original_note
-    ExportFormat.JPEG, ExportFormat.HEIF -> null
 }
 
 @Composable
@@ -313,22 +330,14 @@ private fun ColumnScope.SizePage(state: ExportUiState, set: (ExportOptions) -> U
         tag = { ExportTags.size(it) },
         onSelect = { set(state.options.copy(size = state.sizeOf(it))) },
         detail = {
-            when {
-                it == SizeChoice.FULL && full != null && !state.batch ->
-                    stringResource(R.string.export_size_pixels, full.width, full.height)
-
-                it == SizeChoice.WEB -> stringResource(R.string.export_size_web_note)
-
-                it == SizeChoice.INSTAGRAM -> stringResource(R.string.export_size_instagram_note)
-
-                else -> null
-            }
+            full?.takeIf { _ -> it == SizeChoice.FULL && !state.batch }
+                ?.let { size -> stringResource(R.string.export_size_pixels, size.width, size.height) }
         },
     )
     sizeNumber(state, set)?.let { NumberSlider(it, ExportTags.SIZE_NUMBER) { onOpen(ExportPage.SIZE_INPUT) } }
     val out = state.outputSize
     if (out != null && !state.batch) HfpsFootnote(stringResource(R.string.export_output_size, out.width, out.height))
-    sizeProblem(state)?.let { HfpsFootnote(it, color = RevealTheme.colors.warning) }
+    sizeNote(state)?.let { HfpsFootnote(it) }
 }
 
 /** The colour spaces the format can carry on this device; every rendered file embeds its profile. */
@@ -390,13 +399,7 @@ private fun ColumnScope.MetadataPage(state: ExportUiState, actions: ExportSheetA
         label = { stringResource(it.label) },
         tag = { ExportTags.metadata(it) },
         onSelect = { set(options.copy(metadata = metadata.copy(level = it))) },
-        detail = {
-            when (it) {
-                MetadataLevel.ALL -> stringResource(R.string.export_metadata_all_note)
-                MetadataLevel.COPYRIGHT -> null
-                MetadataLevel.NONE -> stringResource(R.string.export_metadata_none_note)
-            }
-        },
+        detail = { metadataNote(it, metadata) },
     )
     HfpsGroup {
         HfpsSwitchRow(
@@ -420,17 +423,16 @@ private fun ColumnScope.MetadataPage(state: ExportUiState, actions: ExportSheetA
             HfpsListRow(
                 title = stringResource(R.string.export_metadata_author),
                 value = state.authorship.author.ifBlank { unset },
+                mark = RowMark.Screen,
+                onClick = actions.onAuthorSettings,
+                modifier = Modifier.testTag(ExportTags.AUTHOR),
             )
             HfpsListRow(
                 title = stringResource(R.string.export_metadata_rights),
                 value = state.authorship.copyright.ifBlank { unset },
-            )
-            HfpsListRow(
-                title = stringResource(R.string.export_metadata_author_settings),
-                tone = RowTone.Action,
                 mark = RowMark.Screen,
                 onClick = actions.onAuthorSettings,
-                modifier = Modifier.testTag(ExportTags.AUTHOR_SETTINGS),
+                modifier = Modifier.testTag(ExportTags.COPYRIGHT),
             )
         }
     }
@@ -444,7 +446,7 @@ private enum class DestinationChoice(val label: Int, val tag: String) {
 
 @Composable
 private fun ColumnScope.DestinationPage(options: ExportOptions, actions: ExportSheetActions) {
-    val set = { destination: ExportDestination -> actions.onOptions(options.copy(destination = destination)) }
+    val set = actions.onDestination
     val destination = options.destination
     Choices(
         options = DestinationChoice.entries,
@@ -490,15 +492,7 @@ private fun ColumnScope.NamePage(state: ExportUiState, set: (ExportOptions) -> U
     Choices(
         options = NameTemplate.entries,
         selected = naming.template,
-        label = {
-            stringResource(
-                when (it) {
-                    NameTemplate.ORIGINAL -> R.string.export_name_original
-                    NameTemplate.DATE -> R.string.export_name_date
-                    NameTemplate.SEQUENCE -> R.string.export_name_sequence
-                },
-            )
-        },
+        label = { stringResource(it.label) },
         tag = { ExportTags.name(it) },
         onSelect = { set(options.copy(naming = naming.copy(template = it))) },
         detail = { exampleName(state, it) },
@@ -515,11 +509,12 @@ private fun ColumnScope.NamePage(state: ExportUiState, set: (ExportOptions) -> U
                 set(options.copy(naming = naming.copy(suffix = text.text)))
             },
             tag = ExportTags.SUFFIX,
+            icon = PhosphorRegular.PencilSimple,
         )
     }
 }
 
-/** The user's picked preset: update it with what is set now (once something changed), rename it, delete it. */
+/** The user's picked preset: once something changed, update it or save a new one; rename it, delete it. */
 @Composable
 private fun ColumnScope.PresetPage(
     preset: ExportPreset.User,
@@ -528,16 +523,23 @@ private fun ColumnScope.PresetPage(
     onOpen: (ExportPage?) -> Unit,
 ) {
     HfpsGroup {
-        HfpsListRow(
-            title = stringResource(R.string.export_preset_update),
-            subtitle = stringResource(R.string.export_preset_update_note),
-            enabled = modified,
-            onClick = {
-                actions.onUpdatePreset(preset.uuid)
-                onOpen(null)
-            },
-            modifier = Modifier.testTag(ExportTags.PRESET_UPDATE),
-        )
+        if (modified) {
+            HfpsListRow(
+                title = stringResource(R.string.export_preset_update),
+                subtitle = stringResource(R.string.export_preset_update_note),
+                onClick = {
+                    actions.onUpdatePreset(preset.uuid)
+                    onOpen(null)
+                },
+                modifier = Modifier.testTag(ExportTags.PRESET_UPDATE),
+            )
+            HfpsListRow(
+                title = stringResource(R.string.export_preset_save_new),
+                mark = RowMark.Screen,
+                onClick = { onOpen(ExportPage.PRESET_SAVE) },
+                modifier = Modifier.testTag(ExportTags.PRESET_SAVE),
+            )
+        }
         HfpsListRow(
             title = stringResource(R.string.export_preset_rename),
             mark = RowMark.Screen,
@@ -555,32 +557,54 @@ private fun ColumnScope.PresetPage(
     }
 }
 
-/** A preset's name, starting at [initial] (selected, so typing replaces it); [onConfirm] gets it trimmed. */
+/** A preset's name, starting at [initial]; [onConfirm] gets it trimmed. */
 @Composable
-private fun ColumnScope.PresetName(initial: String, confirm: Int, onCancel: () -> Unit, onConfirm: (String) -> Unit) {
+private fun ColumnScope.PresetName(initial: String, confirm: Int, onCancel: () -> Unit, onConfirm: (String) -> Unit) =
+    FieldPage(
+        label = stringResource(R.string.export_preset_name),
+        initial = initial,
+        confirm = confirm,
+        keyboard = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+        valid = { it.isNotEmpty() },
+        onCancel = onCancel,
+        onConfirm = onConfirm,
+    )
+
+/** One field, starting at [initial] (selected, so typing replaces it), and its buttons. */
+@Composable
+private fun ColumnScope.FieldPage(
+    label: String,
+    initial: String,
+    confirm: Int,
+    keyboard: KeyboardOptions,
+    valid: (String) -> Boolean,
+    onCancel: () -> Unit,
+    onConfirm: (String) -> Unit,
+) {
     var value by rememberSaveable(stateSaver = TextFieldValue.Saver) {
         mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
     }
-    val name = value.text.trim()
+    val text = value.text.trim()
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     HfpsGroup {
         SheetTextField(
-            label = stringResource(R.string.export_preset_name),
+            label = label,
             value = value,
             onChange = { value = it.copy(text = it.text.take(ExportPresetRepository.MAX_NAME)) },
-            tag = ExportTags.PRESET_NAME,
+            tag = ExportTags.FIELD,
             modifier = Modifier.focusRequester(focus),
-            onDone = { if (name.isNotEmpty()) onConfirm(name) },
+            keyboard = keyboard,
+            onDone = { if (valid(text)) onConfirm(text) },
         )
     }
     HfpsSheetActions {
         SecondaryButton(stringResource(R.string.export_cancel), onCancel)
         PrimaryButton(
             stringResource(confirm),
-            { onConfirm(name) },
-            Modifier.testTag(ExportTags.PRESET_CONFIRM),
-            enabled = name.isNotEmpty(),
+            { onConfirm(text) },
+            Modifier.testTag(ExportTags.CONFIRM),
+            enabled = valid(text),
         )
     }
 }
@@ -593,7 +617,9 @@ private fun SheetTextField(
     onChange: (TextFieldValue) -> Unit,
     tag: String,
     modifier: Modifier = Modifier,
-    onDone: (() -> Unit)? = null,
+    keyboard: KeyboardOptions = KeyboardOptions.Default,
+    icon: ImageVector? = null,
+    onDone: () -> Unit = {},
 ) {
     val c = RevealTheme.colors
     TextField(
@@ -602,12 +628,11 @@ private fun SheetTextField(
         singleLine = true,
         label = { Text(label, style = RevealTheme.typography.ui) },
         textStyle = RevealTheme.typography.body.copy(color = c.foreground),
-        keyboardOptions = if (onDone != null) {
-            KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done)
-        } else {
-            KeyboardOptions.Default
+        trailingIcon = icon?.let {
+            { Icon(it, contentDescription = null, tint = c.mutedForeground, modifier = Modifier.size(18.dp)) }
         },
-        keyboardActions = KeyboardActions(onDone = onDone?.let { { it() } }),
+        keyboardOptions = keyboard,
+        keyboardActions = KeyboardActions(onDone = { onDone() }),
         colors = TextFieldDefaults.colors(
             focusedContainerColor = Color.Transparent,
             unfocusedContainerColor = Color.Transparent,
@@ -617,7 +642,7 @@ private fun SheetTextField(
             focusedLabelColor = c.mutedForeground,
             unfocusedLabelColor = c.mutedForeground,
         ),
-        modifier = modifier.fillMaxWidth().padding(horizontal = 4.dp).testTag(tag),
+        modifier = modifier.fillMaxWidth().testTag(tag),
     )
 }
 

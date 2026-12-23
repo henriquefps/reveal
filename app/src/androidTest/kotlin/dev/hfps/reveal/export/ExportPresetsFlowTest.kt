@@ -90,9 +90,9 @@ class ExportPresetsFlowTest {
             compose.waitUntil(TIMEOUT_MS) { lastOptions().destination != BuiltInExportPreset.WEB.options.destination }
             Espresso.pressBack()
             click(ExportTags.PRESET_SAVE)
-            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.PRESET_NAME), TIMEOUT_MS)
-            compose.onNodeWithTag(ExportTags.PRESET_NAME).performTextReplacement(name)
-            compose.onNodeWithTag(ExportTags.PRESET_CONFIRM).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.FIELD), TIMEOUT_MS)
+            compose.onNodeWithTag(ExportTags.FIELD).performTextReplacement(name)
+            compose.onNodeWithTag(ExportTags.CONFIRM).performClick()
             compose.waitUntil(TIMEOUT_MS) { runBlocking { access.exportPresets().all() }.any { it.name == name } }
             val saved = runBlocking { access.exportPresets().all() }.single { it.name == name }
             assertThat(ExportOptions.decode(saved.optionsJson)).isEqualTo(lastOptions())
@@ -101,9 +101,9 @@ class ExportPresetsFlowTest {
             // Rename it.
             click(ExportTags.PRESET)
             click(ExportTags.PRESET_RENAME)
-            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.PRESET_NAME), TIMEOUT_MS)
-            compose.onNodeWithTag(ExportTags.PRESET_NAME).performTextReplacement("$name b")
-            compose.onNodeWithTag(ExportTags.PRESET_CONFIRM).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.FIELD), TIMEOUT_MS)
+            compose.onNodeWithTag(ExportTags.FIELD).performTextReplacement("$name b")
+            compose.onNodeWithTag(ExportTags.CONFIRM).performClick()
             compose.waitUntil(TIMEOUT_MS) {
                 runBlocking { access.exportPresets().all() }.any { it.uuid == saved.uuid && it.name == "$name b" }
             }
@@ -128,7 +128,7 @@ class ExportPresetsFlowTest {
             // Delete it: asked first.
             click(ExportTags.PRESET)
             click(ExportTags.PRESET_DELETE)
-            click(ExportTags.PRESET_CONFIRM)
+            click(ExportTags.CONFIRM)
             compose.waitUntil(TIMEOUT_MS) {
                 runBlocking { access.exportPresets().all() }.none { it.uuid == saved.uuid }
             }
@@ -142,10 +142,10 @@ class ExportPresetsFlowTest {
             // Settings holds the author: the sheet is still on its page after going there and back.
             click(ExportTags.row(ExportPage.METADATA))
             click(ExportTags.metadata(MetadataLevel.ALL))
-            click(ExportTags.AUTHOR_SETTINGS)
+            click(ExportTags.AUTHOR)
             compose.waitUntilAtLeastOneExists(hasTestTag(EditingTags.AUTHOR), TIMEOUT_MS)
             Espresso.pressBack()
-            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.AUTHOR_SETTINGS), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.AUTHOR), TIMEOUT_MS)
             Espresso.pressBack()
 
             // A preset from another device, whose folder is not here: the sheet says where the photos go instead.

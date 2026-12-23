@@ -23,7 +23,10 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 private val ButtonHeight = 44.dp
 private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
-/** Filled accent button: the one primary action of a screen or sheet ("Export"). */
+/**
+ * Filled accent button: the one primary action of a screen or sheet ("Export"). A full-width one whose text can wrap at
+ * large font sizes passes [textAlign] centre.
+ */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -31,6 +34,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    textAlign: TextAlign? = null,
 ) {
     val c = RevealTheme.colors
     RevealButton(
@@ -46,6 +50,7 @@ fun PrimaryButton(
             disabledContentColor = c.mutedForeground,
         ),
         border = null,
+        textAlign = textAlign,
     )
 }
 
@@ -137,6 +142,7 @@ private fun RevealButton(
     icon: ImageVector?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
 ) {
     Button(
         onClick = onClick,
@@ -148,15 +154,15 @@ private fun RevealButton(
         elevation = null,
         contentPadding = ButtonPadding,
     ) {
-        ButtonContent(text = text, icon = icon)
+        ButtonContent(text = text, icon = icon, textAlign = textAlign)
     }
 }
 
 @Composable
-private fun RowScope.ButtonContent(text: String, icon: ImageVector?) {
+private fun RowScope.ButtonContent(text: String, icon: ImageVector?, textAlign: TextAlign?) {
     if (icon != null) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
     }
-    Text(text = text, style = RevealTheme.typography.uiMedium, textAlign = TextAlign.Center)
+    Text(text = text, style = RevealTheme.typography.uiMedium, textAlign = textAlign)
 }

@@ -15,6 +15,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.reveal.editor.TestPhotos
 import dev.hfps.reveal.feature.editor.EditorTags
+import dev.hfps.reveal.feature.export.ui.ExportPage
 import dev.hfps.reveal.feature.export.ui.ExportTags
 import org.junit.Before
 import org.junit.Rule
@@ -50,10 +51,11 @@ class ExportSheetTest {
                 compose.waitUntilAtLeastOneExists(hasTestTag(EditorTags.DEVELOPED), TIMEOUT_MS)
                 compose.onNodeWithTag(EditorTags.EXPORT).performClick()
                 compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.SHEET), TIMEOUT_MS)
+                compose.onNodeWithTag(ExportTags.row(ExportPage.DESTINATION)).performScrollTo().performClick()
                 compose.onNodeWithTag(ExportTags.DEST_PICTURES).performScrollTo().performClick()
-                // The live estimate replaces the "estimating" text with a size (digits whatever the locale).
+                // The button of one photo gets the live estimate (digits whatever the locale).
                 compose.waitUntil(TIMEOUT_MS) { runCatching { estimateHasDigits() }.getOrDefault(false) }
-                compose.onNodeWithTag(ExportTags.START).performScrollTo().performClick()
+                compose.onNodeWithTag(ExportTags.START).performClick()
                 compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.DONE), TIMEOUT_MS)
                 // The saved file can be shared from the result without exporting again.
                 compose.onNodeWithTag(ExportTags.SHARE_RESULTS).assertExists().assertHasClickAction()
@@ -66,7 +68,7 @@ class ExportSheetTest {
         }
     }
 
-    private fun estimateHasDigits(): Boolean = compose.onNodeWithTag(ExportTags.ESTIMATE).fetchSemanticsNode()
+    private fun estimateHasDigits(): Boolean = compose.onNodeWithTag(ExportTags.START).fetchSemanticsNode()
         .config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }
         ?.joinToString { it.text }?.any { it.isDigit() } == true
 

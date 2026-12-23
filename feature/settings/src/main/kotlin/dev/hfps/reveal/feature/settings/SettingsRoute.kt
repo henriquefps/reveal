@@ -22,6 +22,9 @@ enum class SettingsLink(val page: SettingsEntry) {
 
     /** About in the library's menu. */
     ABOUT(SettingsEntry.ABOUT),
+
+    /** The author and copyright an export writes (the export sheet's Metadata). */
+    AUTHOR(SettingsEntry.EDITING),
     ;
 
     val route: SettingsRoute get() = SettingsRoute(page.name)

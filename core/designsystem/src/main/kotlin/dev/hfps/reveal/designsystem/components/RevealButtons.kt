@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 
@@ -23,8 +24,8 @@ private val ButtonHeight = 44.dp
 private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
 /**
- * Filled accent button: the one primary action of a screen or sheet ("Export"). [contentPadding] is narrower only in a
- * phone's top bar.
+ * Filled accent button: the one primary action of a screen or sheet ("Export"). A full-width one whose text can wrap at
+ * large font sizes passes [textAlign] centre. [contentPadding] is narrower only in a phone's top bar.
  */
 @Composable
 fun PrimaryButton(
@@ -33,6 +34,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    textAlign: TextAlign? = null,
     contentPadding: PaddingValues = ButtonPadding,
 ) {
     val c = RevealTheme.colors
@@ -49,6 +51,7 @@ fun PrimaryButton(
             disabledContentColor = c.mutedForeground,
         ),
         border = null,
+        textAlign = textAlign,
         contentPadding = contentPadding,
     )
 }
@@ -143,6 +146,7 @@ private fun RevealButton(
     icon: ImageVector?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    textAlign: TextAlign? = null,
     contentPadding: PaddingValues = ButtonPadding,
 ) {
     Button(
@@ -155,15 +159,15 @@ private fun RevealButton(
         elevation = null,
         contentPadding = contentPadding,
     ) {
-        ButtonContent(text = text, icon = icon)
+        ButtonContent(text = text, icon = icon, textAlign = textAlign)
     }
 }
 
 @Composable
-private fun RowScope.ButtonContent(text: String, icon: ImageVector?) {
+private fun RowScope.ButtonContent(text: String, icon: ImageVector?, textAlign: TextAlign?) {
     if (icon != null) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
     }
-    Text(text = text, style = RevealTheme.typography.uiMedium)
+    Text(text = text, style = RevealTheme.typography.uiMedium, textAlign = textAlign)
 }

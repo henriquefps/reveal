@@ -132,6 +132,19 @@ class LibraryGesturesTest {
         assertThat(opened).isNull()
     }
 
+    /** The release must not count as a tap, which would toggle the photo off again. */
+    @Test
+    fun aLongPressWithoutMovingStaysSelectedAfterTheFingerLifts() {
+        start()
+        val p = at(1)
+        touch {
+            longPress(p)
+            up()
+        }
+        assertThat(state.selected).containsExactly(order[1])
+        assertThat(opened).isNull()
+    }
+
     @Test
     fun aSidewaysDragSelectsOrClearsOnlyWhileSelecting() {
         start()

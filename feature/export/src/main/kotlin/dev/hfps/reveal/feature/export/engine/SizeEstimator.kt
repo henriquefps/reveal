@@ -50,6 +50,8 @@ class SizeEstimator private constructor(
     private val lens: LensProfile?,
     /** Bytes of the original file (the original copy's size), or 0 when unknown. */
     private val originalBytes: Long = 0,
+    /** When the photo was taken (`yyyy:MM:dd HH:mm:ss`), for the date file name. */
+    val captureTime: String? = null,
 ) {
     /** Full-resolution size of the picture (the geometry operator's output: cropped, turned). */
     val pictureSize: PixelSize
@@ -213,6 +215,7 @@ class SizeEstimator private constructor(
                     recipe,
                     pipelineInput.lens,
                     originalBytes.coerceAtLeast(0),
+                    metadata?.captureTime,
                 )
             }
         }

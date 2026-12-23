@@ -169,8 +169,12 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   too, in the accent colour. Every page fits a phone without
   scrolling, except folders and licences, which grow. From 840 dp the list and the page are side by side, the first page
   selected.
-- Export: a bottom sheet on phones (format, size, quality, metadata, destination, export preset) with
-  a live estimated file size; progress in the sheet and a notification for batches.
+- Export (ADR 0028 D): a bottom sheet on phones, a centred dialog on tablets. The first page has the presets, then a row
+  per option with its value (format, size, colour space, output sharpening, metadata, destination, file name) and fits a
+  phone without scrolling. A row opens its options in the same sheet, with back; they apply as they change, and what an
+  option means is next to it. "Export", with the number of photos and the live estimated size, stays at the bottom.
+  The first page says only what is wrong. Progress and the result (each failed photo with its reason) take the sheet's
+  place; a notification follows batches.
 
 ## Accessibility and polish
 

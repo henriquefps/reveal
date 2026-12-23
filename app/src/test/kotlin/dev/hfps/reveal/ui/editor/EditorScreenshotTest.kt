@@ -1,7 +1,6 @@
 package dev.hfps.reveal.ui.editor
 
 import android.graphics.Bitmap
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.geometry.Offset
@@ -38,7 +37,6 @@ import dev.hfps.reveal.data.preset.LibraryPreset
 import dev.hfps.reveal.data.preset.PackInfo
 import dev.hfps.reveal.data.preset.PresetLibrary
 import dev.hfps.reveal.data.preset.PresetOrigin
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
 import dev.hfps.reveal.designsystem.components.slider.NumericInputSheet
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.feature.editor.EditState
@@ -76,8 +74,8 @@ import dev.hfps.reveal.feature.export.encode.EncoderSupport
 import dev.hfps.reveal.feature.export.model.ExportColour
 import dev.hfps.reveal.feature.export.model.ExportOptions
 import dev.hfps.reveal.feature.export.ui.ExportRequest
+import dev.hfps.reveal.feature.export.ui.ExportSheet
 import dev.hfps.reveal.feature.export.ui.ExportSheetActions
-import dev.hfps.reveal.feature.export.ui.ExportSheetContent
 import dev.hfps.reveal.feature.export.ui.ExportUiState
 import dev.hfps.reveal.pipeline.PipelineInput
 import dev.hfps.reveal.pipeline.cpu.CpuDevelop
@@ -631,13 +629,12 @@ class EditorTabletScreenshotTest : EditorScreenshotBase("tablet") {
     }
 
     /** The export sheet opens as a centred dialog on a tablet. */
-    @OptIn(ExperimentalMaterial3Api::class)
     @Test
     fun exportSheet() {
         composeRule.setContent {
             Editor()
             EditorTheme {
-                RevealBottomSheet(onDismissRequest = {}) { ExportSheetContent(Strip.export, ExportSheetActions()) }
+                ExportSheet(Strip.export, ExportSheetActions(), onDismiss = {})
             }
         }
         composeRule.waitForIdle()

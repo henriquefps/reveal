@@ -255,7 +255,8 @@ counts over `CELLS_FROM`), the library's `selected` holds **version ids** (`sele
 stays per photo (XMP sidecars). Names in dialogs: `RevealTextDialog` (`:core:designsystem`).
 Export presets: `:feature:export/model/ExportPresets.kt` (`BuiltInExportPreset` instagram/web/full, `ExportPreset.User`,
 `ExportPresets.resolve` = this device's fallbacks), stored by `:core:data` `export/ExportPresetRepository`
-(`export_presets`, options = `ExportOptions` JSON); the sheet's Presets row (`ExportTags.preset(key)`, `PRESET_*`).
+(`export_presets`, options = `ExportOptions` JSON); the sheet's preset chips and the preset row's
+pages (`ExportTags.preset(key)`, `PRESET_*`).
 Sync: snapshots ride in `version.data.snapshots`; export presets are `setting` records `export-preset.<uuid>`
 (`SyncTriggers.EXPORT_PRESET_PREFIX`, `engine/ExportPresetSync`); triggers v4.
 
@@ -545,7 +546,21 @@ file's ICC). HEIF P3/10-bit and AVIF: `encode/TileCodecEncoder` (512 px tiles, B
 falls back. Output sharpening: `cpu/OutputSharpenOp` = `ExportShaders.SHARPEN_FRAG`, after the Lanczos passes, tiles
 grown by `ExportPlan(outputMargin = OutputSharpenOp.radius(..))`. Original copy: `copyOriginal` + `OriginalCopy`, sidecar
 from `LibraryRepository.exportSidecar` (`SidecarSync.exportSidecar`; folders and share only). A new format: an
-`ExportFormat` entry, a `Route`, its writer, its chip and strings, and a case in `ExportFormatsTest`.
+`ExportFormat` entry, a `Route`, its writer, its detail in `formatDetail` and strings, and a case in
+`ExportFormatsTest`.
+
+The sheet (ADR 0028 D): `ui/ExportSheet.kt` (`ExportSheetHost`; the stateless `ExportSheet`: presets, one row per option,
+the problems, the Export button, progress and result), `ui/ExportPage.kt` (`ExportPage` with its `parent`; a row opens its
+page **in the same sheet**, never a second sheet or a dialog: a slider there passes `onTypeValue`), `ui/ExportValues.kt`
+(each row's value, `NumberOption` behind the sliders, the problems, the button's label). A new option goes on a page and
+shows in that row's value; the first page has no explanations, only problems, and fits 384 x 832 dp in pt-BR. What a
+picked preset could not get here is `ExportUiState.lostFormat/lostFolder`. Author and copyright are set in Settings
+(`SettingsLink.AUTHOR`); `ExportSheetHost` keeps the sheet open across that trip and across recreation.
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*ExportSheetPagesTest*'        # rows, pages, back, fit
+./gradlew :app:recordRoborazziDebug --tests 'dev.hfps.reveal.ui.export.*'
+```
 
 ```sh
 ./gradlew :core:image:testDebugUnitTest --tests '*write*' && ./gradlew :core:pipeline:testDebugUnitTest --tests '*OutputSharpenOpTest*' --tests '*ExportPlanTest*'

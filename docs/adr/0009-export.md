@@ -199,10 +199,10 @@ not touched); the editor passes the recipe on screen.
 
 ## The sheet
 
-`:feature:export` `ExportSheetHost`: a bottom sheet on phones, a dialog on tablets (window >= 600dp); format, colour
-(JPEG), quality, size (with the output size and the 4:5 note), metadata, destination, file name (with an example)
-and the **live estimate**: a 768 px proxy developed once on the CPU (`SizeEstimator`), encoded with the sheet's
-format, quality and colour on every change (debounced, a few hundred ms), bytes per pixel times the export's pixels,
+`:feature:export` `ExportSheetHost` -> `ExportSheet`: a bottom sheet on phones, a centred dialog from 840 dp (ADR 0028
+D). Presets, a row per option with its value, and the options of each as a page of the same sheet (`ExportPage`); the
+Export button carries the number of photos and the **live estimate**: a 768 px proxy developed once on the CPU
+(`SizeEstimator`), encoded with the sheet's format, quality and colour on every change (debounced, a few hundred ms), bytes per pixel times the export's pixels,
 times 0.6 when the export is more than twice the proxy's pixels (fine detail compresses better at full resolution;
 measured on the ZV-E10 sample, 9.1 MB actual). For a selection the estimate is the first photo's, "per photo".
 Progress and the result (with each failure's reason) replace the options; the job goes on when the sheet closes.

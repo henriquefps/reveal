@@ -55,7 +55,7 @@ fun RevealChip(
         border = if (selected) null else BorderStroke(1.dp, c.input),
     ) {
         Row(
-            modifier = Modifier.defaultMinSize(minHeight = 36.dp).padding(horizontal = 14.dp),
+            modifier = Modifier.defaultMinSize(minHeight = 36.dp).padding(horizontal = 14.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {

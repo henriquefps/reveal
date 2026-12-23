@@ -27,8 +27,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 
 /**
- * The library home with combinable filters (FIX/L) on a device: two folders, every photo in one grid; "Manage folders"
- * narrows to a folder; filters combine OR within a group and AND across; a chip's × removes one; the last
+ * The library home with combinable filters (FIX/L) on a device: two folders, every photo in one grid; Folders narrows to a folder; filters combine OR within a group and AND across; a chip's × removes one; the last
  * combination comes back after a restart. Synthetic photos only; nodes by test tag (any locale).
  */
 @OptIn(ExperimentalTestApi::class)
@@ -84,7 +83,7 @@ class LibraryFilterFlowTest {
             compose.showOnly(PhotoFilters.folder(cardId).toggle(SourceFilter.Folder(phoneId)))
             waitForCells(photos, *photos.keys.toTypedArray())
 
-            // Manage folders → a folder: the home narrowed to it.
+            // Folders → a folder: Photos narrowed to it.
             compose.openFolder(phoneId, TIMEOUT_MS)
             waitForCells(photos, "PXL${run}B.JPG")
 

@@ -1,6 +1,5 @@
 package dev.hfps.reveal.feature.editor
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -64,6 +63,7 @@ import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealMotion
+import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.canvas.PhotoController
 import dev.hfps.reveal.feature.editor.canvas.PhotoSlot
@@ -120,6 +120,7 @@ fun EditorScreen(
     }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val toaster = LocalToaster.current
     val actions = remember(viewModel, strip, onBack, onSwitch, context, resources) {
         EditorActions(
             onBack = onBack,
@@ -146,7 +147,7 @@ fun EditorScreen(
                 scope.launch {
                     val id = viewModel.createCopy { n -> resources.getString(R.string.editor_copy_name, n) }
                         ?: return@launch
-                    Toast.makeText(context, R.string.editor_copy_created, Toast.LENGTH_SHORT).show()
+                    toaster?.show(resources.getString(R.string.editor_copy_created))
                     onSwitch(viewModel.routeFor(id, viewModel.initialTool))
                 }
             },
@@ -159,7 +160,7 @@ fun EditorScreen(
             onGoTo = viewModel::goTo,
             onCopy = {
                 viewModel.copy()
-                Toast.makeText(context, R.string.editor_copied, Toast.LENGTH_SHORT).show()
+                toaster?.show(resources.getString(R.string.editor_copied))
             },
             onPaste = viewModel::openPaste,
             onPasteGroups = viewModel::setPasteGroups,
@@ -230,7 +231,7 @@ fun EditorScreen(
     }
     LaunchedEffect(viewModel, context) {
         viewModel.presetEvents.collect { event ->
-            PresetMessages.text(context, event)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            PresetMessages.text(context, event)?.let { toaster?.show(it, long = true) }
         }
     }
     val filmstrip = remember(photos, strip) {

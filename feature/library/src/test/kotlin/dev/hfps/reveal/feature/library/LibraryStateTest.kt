@@ -56,9 +56,9 @@ class LibraryStateTest {
         val rows = listOf(row(1, 20, "Culling"), row(2, 20, "Culling"), row(3, 10, null))
         val entries = buildGridEntries(rows, PhotoQuery.FROM_APPS)
         assertThat(entries.map { it::class.simpleName })
-            .containsExactly("Group", "Photo", "Photo", "Group", "Photo").inOrder()
-        assertThat((entries[0] as GridEntry.Group).title).isEqualTo("Culling")
-        assertThat((entries[3] as GridEntry.Group).title).isNull()
+            .containsExactly("Filters", "Group", "Photo", "Photo", "Group", "Photo").inOrder()
+        assertThat((entries[1] as GridEntry.Group).title).isEqualTo("Culling")
+        assertThat((entries[4] as GridEntry.Group).title).isNull()
         // Combined with a folder they are ordinary photos with date headers.
         val combined =
             buildGridEntries(rows, PhotoQuery(filters = PhotoFilters.FROM_APPS.toggle(SourceFilter.Folder(1))))
@@ -75,12 +75,38 @@ class LibraryStateTest {
     }
 
     @Test
+    fun `the filters' chips are a row of the grid and the months count it`() {
+        val rows = listOf(row(40, null, null), row(1, null, null))
+        val filtered = buildGrid(rows, PhotoQuery(filters = PhotoFilters.folder(1)))
+        assertThat(filtered.entries.first()).isEqualTo(GridEntry.Filters)
+        val index = checkNotNull(filtered.dateIndex)
+        // "Go to date" and the scroller jump to these entries.
+        assertThat(index.starts.map { filtered.entries[it]::class.simpleName }).containsExactly("Month", "Month")
+        assertThat(index.monthAt(0)).isNull()
+        assertThat(buildGrid(rows, PhotoQuery()).entries).doesNotContain(GridEntry.Filters)
+    }
+
+    @Test
+    fun `a format is said only where photos with and without a RAW mix`() {
+        val jpeg = row(1, null, null)
+        val raw = row(2, null, null).copy(format = PhotoFormat.RAW_PAIR)
+        assertThat(buildGrid(listOf(jpeg, raw), PhotoQuery()).mixed).isTrue()
+        assertThat(buildGrid(listOf(jpeg), PhotoQuery()).mixed).isFalse()
+        assertThat(buildGrid(listOf(raw), PhotoQuery()).mixed).isFalse()
+        assertThat(formatMark(PhotoFormat.RAW_PAIR)).isNull()
+        assertThat(formatMark(PhotoFormat.JPEG)).isEqualTo(R.string.library_badge_jpg)
+        // An ordinary cell composes no layer of marks.
+        assertThat(hasMarks(raw.copy(cloudOriginal = true), null)).isFalse()
+        assertThat(hasMarks(raw.copy(editTime = 1), null)).isTrue()
+    }
+
+    @Test
     fun `the grid query is the home's, or Recent without filters`() {
         val filtered = LibraryUiState(query = PhotoQuery(filters = PhotoFilters.folder(1)))
         assertThat(filtered.gridQuery).isEqualTo(filtered.query)
         assertThat(filtered.filtered).isTrue()
-        assertThat(filtered.copy(recent = true).gridQuery).isEqualTo(PhotoQuery(scope = LibraryScope.Recent))
-        assertThat(filtered.copy(recent = true).filtered).isFalse()
+        assertThat(filtered.copy(tab = LibraryTab.Recent).gridQuery).isEqualTo(PhotoQuery(scope = LibraryScope.Recent))
+        assertThat(filtered.copy(tab = LibraryTab.Recent).filtered).isFalse()
     }
 
     @Test

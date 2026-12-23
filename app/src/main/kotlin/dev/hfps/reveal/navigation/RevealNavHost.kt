@@ -23,7 +23,6 @@ fun RevealNavHost(navController: NavHostController, onEditorBack: () -> Unit, mo
             navController = navController,
             onEdit = { versionId, strip -> navController.navigateToEditor(versionId, strip) },
             onOpenFile = { uri -> navController.navigateToEditor(uri.toString()) },
-            onAbout = { navController.navigate(AboutRoute) },
             onSettings = { navController.navigate(SettingsRoute) },
             onSync = { navController.navigateToSettings(SettingsLink.SYNC_STATUS) },
         )

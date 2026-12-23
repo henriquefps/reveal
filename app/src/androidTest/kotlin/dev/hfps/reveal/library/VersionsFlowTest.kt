@@ -20,6 +20,7 @@ import dev.hfps.reveal.data.db.PhotoRow
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.debug.DebugAccess
 import dev.hfps.reveal.designsystem.components.RevealTextDialogTags
+import dev.hfps.reveal.designsystem.components.SelectionTags
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.R
 import dev.hfps.reveal.feature.library.viewer.VersionsTags
@@ -63,10 +64,10 @@ class VersionsFlowTest {
             compose.openFolder(sourceId, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.cell(photo.id)), TIMEOUT_MS)
 
-            // Select the photo, then "Create virtual copy" from the selection menu.
+            // Select the photo, then "Create virtual copy" from More.
             compose.onNodeWithTag(LibraryTags.cell(photo.id)).performSemanticsAction(SemanticsActions.OnLongClick)
-            compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SELECTION_MENU), TIMEOUT_MS)
-            compose.onNodeWithTag(LibraryTags.SELECTION_MENU).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(SelectionTags.MORE), TIMEOUT_MS)
+            compose.onNodeWithTag(SelectionTags.MORE).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.CREATE_COPY), TIMEOUT_MS)
             compose.onNodeWithTag(LibraryTags.CREATE_COPY).performClick()
             compose.waitUntil(TIMEOUT_MS) { rows(sourceId).count { it.id == photo.id } == 2 }
@@ -83,14 +84,14 @@ class VersionsFlowTest {
 
             // Rating the copy alone rates its photo (culling is per photo).
             compose.onNodeWithTag(LibraryTags.copy(copy.versionId)).performSemanticsAction(SemanticsActions.OnLongClick)
-            compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SELECTION_MENU), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(SelectionTags.MORE), TIMEOUT_MS)
             runBlocking { folder.library.setRating(listOf(photo.id), 3) }
             compose.waitUntil(TIMEOUT_MS) { rows(sourceId).filter { it.id == photo.id }.all { it.rating == 3 } }
 
             // The viewer opens on the copy.
             compose.onNodeWithTag(LibraryTags.copy(copy.versionId)).performClick() // deselect
             compose.waitUntil(TIMEOUT_MS) {
-                compose.onAllNodes(hasTestTag(LibraryTags.SELECTION_BAR)).fetchSemanticsNodes().isEmpty()
+                compose.onAllNodes(hasTestTag(SelectionTags.BAR)).fetchSemanticsNodes().isEmpty()
             }
             compose.onNodeWithTag(LibraryTags.copy(copy.versionId)).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(ViewerTags.VERSIONS), TIMEOUT_MS)

@@ -20,8 +20,10 @@ import dev.hfps.reveal.feature.settings.SettingsTags
 object SettingsSteps {
     private const val MAX_BACKS = 6
 
-    /** From the library: Settings, then [entry]'s screen. */
+    /** From the library: ⋯, Settings, then [entry]'s screen. */
     fun ComposeTestRule.openSettings(entry: SettingsEntry? = null, timeoutMs: Long = 20_000L) {
+        waitUntilAtLeastOneExists(hasTestTag(LibraryTags.MENU), timeoutMs)
+        onNodeWithTag(LibraryTags.MENU).performClick()
         waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SETTINGS), timeoutMs)
         onNodeWithTag(LibraryTags.SETTINGS).performClick()
         waitUntilAtLeastOneExists(hasTestTag(SettingsTags.SCREEN), timeoutMs)
@@ -35,8 +37,8 @@ object SettingsSteps {
         waitUntilDoesNotExist(hasTestTag(SettingsTags.SCREEN), timeoutMs)
     }
 
-    /** Presses Back until the node tagged [tag] shows (the library's settings button by default). */
-    fun ComposeTestRule.backTo(tag: String = LibraryTags.SETTINGS, timeoutMs: Long = 20_000L) {
+    /** Presses Back until the node tagged [tag] shows (the library's ⋯ by default). */
+    fun ComposeTestRule.backTo(tag: String = LibraryTags.MENU, timeoutMs: Long = 20_000L) {
         repeat(MAX_BACKS) {
             waitForIdle()
             if (onAllNodes(hasTestTag(tag)).fetchSemanticsNodes().isNotEmpty()) return

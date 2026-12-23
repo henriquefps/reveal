@@ -4,7 +4,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -25,6 +24,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.data.db.PhotoRow
 import dev.hfps.reveal.data.handoff.GalleryAccess
 import dev.hfps.reveal.data.library.XmpDestination
@@ -78,7 +78,6 @@ fun NavGraphBuilder.libraryScreens(
     navController: NavController,
     onEdit: (versionId: Long, strip: String?) -> Unit,
     onOpenFile: (Uri) -> Unit,
-    onAbout: () -> Unit,
     onSettings: () -> Unit = {},
     onSync: () -> Unit = {},
 ) {
@@ -94,7 +93,6 @@ fun NavGraphBuilder.libraryScreens(
                 )
             },
             onOpenFile = onOpenFile,
-            onAbout = onAbout,
             onSettings = onSettings,
             onSync = onSync,
         )
@@ -110,7 +108,6 @@ fun NavGraphBuilder.libraryScreens(
 fun LibraryScreen(
     onOpen: (PhotoRow, LibraryUiState) -> Unit,
     onOpenFile: (Uri) -> Unit,
-    onAbout: () -> Unit,
     modifier: Modifier = Modifier,
     onSettings: () -> Unit = {},
     onSync: () -> Unit = {},
@@ -124,8 +121,7 @@ fun LibraryScreen(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpenFile(uri)
     }
-    val snackbar = remember { SnackbarHostState() }
-    LibraryMessages(viewModel.events, snackbar)
+    LibraryMessages(viewModel.events)
     val thumbnails = remember(viewModel) { RepositoryThumbnails(viewModel.thumbnails) }
     var exportRequest by remember { mutableStateOf<ExportRequest?>(null) }
     var choosingPreset by remember { mutableStateOf(false) }
@@ -138,9 +134,8 @@ fun LibraryScreen(
             onGrouping = viewModel::setGrouping,
             onDateJumpOpen = viewModel::setDateJumpOpen,
             onDateRangeOpen = viewModel::setDateRangeOpen,
-            onFoldersOpen = viewModel::setFoldersOpen,
-            onRecent = viewModel::setRecent,
-            onShowFolder = viewModel::showFolder,
+            onTab = viewModel::setTab,
+            onShowSource = viewModel::showSource,
             onFolderBackup = viewModel::setFolderBackup,
             onSync = onSync,
             onAddFolder = { folderPicker.launch(null) },
@@ -191,7 +186,6 @@ fun LibraryScreen(
             onDeleteFromServerConfirm = viewModel::confirmDeleteFromServer,
             onDeleteFromServerDismiss = viewModel::dismissDeleteFromServer,
             onSettings = onSettings,
-            onAbout = onAbout,
         )
     }
     ExportSheetHost(request = exportRequest, onDismiss = { exportRequest = null })
@@ -267,13 +261,13 @@ fun LibraryScreen(
         )
     }
     BackHandler(enabled = state.selecting) { viewModel.setSelected(emptySet()) }
-    BackHandler(enabled = !state.selecting && state.searchOpen) { viewModel.setSearchOpen(false) }
-    BackHandler(enabled = !state.selecting && !state.searchOpen && state.recent) { viewModel.setRecent(false) }
+    val photos = state.tab == LibraryTab.Photos
+    BackHandler(enabled = !state.selecting && photos && state.searchOpen) { viewModel.setSearchOpen(false) }
+    BackHandler(enabled = !state.selecting && !photos) { viewModel.setTab(LibraryTab.Photos) }
     LibraryContent(
         state = state,
         actions = actions,
         thumbnails = thumbnails,
-        snackbar = snackbar,
         onGridDraw = viewModel::onGridDraw,
         modifier = modifier,
     )
@@ -315,12 +309,13 @@ fun XmpExportHost(sheet: XmpExportSheetState?, onRun: (XmpDestination) -> Unit, 
     }
 }
 
-/** Shows the ViewModel's one-off messages in the snackbar. */
+/** Shows the ViewModel's one-off messages in the app's message host. */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
-private fun LibraryMessages(events: Flow<LibraryMessage>, snackbar: SnackbarHostState) {
+private fun LibraryMessages(events: Flow<LibraryMessage>) {
+    val toaster = LocalToaster.current
     val resources = LocalResources.current
-    LaunchedEffect(events, resources) {
+    LaunchedEffect(events, resources, toaster) {
         events.collect { message ->
             val text = when (message) {
                 is LibraryMessage.Removed -> resources.getQuantityString(
@@ -398,7 +393,7 @@ private fun LibraryMessages(events: Flow<LibraryMessage>, snackbar: SnackbarHost
                     message.count,
                 )
             }
-            snackbar.showSnackbar(text)
+            toaster?.show(text)
         }
     }
 }

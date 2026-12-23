@@ -26,7 +26,9 @@ import dev.hfps.reveal.feature.library.R as LibraryR
 import dev.hfps.reveal.feature.settings.sync.SyncTags
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceTags
 import dev.hfps.reveal.library.SyntheticFolder
+import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.settings.SettingsSteps.backTo
+import dev.hfps.reveal.settings.SettingsSteps.openSettings
 import dev.hfps.reveal.sync.account.PairingLink
 import dev.hfps.reveal.sync.api.CullingChange
 import dev.hfps.reveal.sync.api.PairRequest
@@ -105,8 +107,7 @@ class CullingFlowTest {
         val photoId = waitForFingerprint(fingerprint)
 
         ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SYNC_STATUS), TIMEOUT_MS)
-            compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
+            compose.openSettings(SettingsEntry.SERVER, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.LINK), TIMEOUT_MS)
             compose.onNodeWithTag(SyncTags.LINK).performTextInput(links[0])
             compose.onNodeWithTag(SyncTags.PAIR).performClick()

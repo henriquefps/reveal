@@ -57,11 +57,13 @@ class LibraryScrollBenchmark(private val compilation: CompilationMode, private v
         flingLibrary(FLINGS)
     }
 
-    /** The sort menu's item for [grouping] (the grouping persists across processes, the sort does not). */
+    /** The sort sheet's choice for [grouping] (the grouping persists across processes, the sort does not). */
     private fun chooseGrouping() {
         val device = BenchApp.device
-        device.wait(Until.findObject(By.desc(Pattern.compile("Sort|Ordenar"))), MENU_WAIT_MS)?.click()
-            ?: error("no sort menu")
+        device.wait(Until.findObject(By.desc(Pattern.compile("More options|Mais opções"))), MENU_WAIT_MS)?.click()
+            ?: error("no menu")
+        device.wait(Until.findObject(By.text(Pattern.compile("Sort and group|Ordenar e agrupar"))), MENU_WAIT_MS)
+            ?.click() ?: error("no sort sheet")
         device.wait(Until.findObject(By.text(grouping.menuLabel.toPattern())), MENU_WAIT_MS)?.click()
             ?: error("no '${grouping.menuLabel}'")
         Thread.sleep(SETTLE_MS)

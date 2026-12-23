@@ -270,33 +270,19 @@ private fun FilterOption.textWithCount(): String {
 
 private fun formatCount(count: Int): String = NumberFormat.getIntegerInstance().format(count)
 
-/**
- * The row above the home grid: the Filters button (with how many choices are on), a removable chip per active choice
- * and "Clear all". Scrolls sideways when the chips do not fit.
- */
+/** The chips of the active filters, each removes its choice, and "Clear all"; scrolls sideways when they do not fit. */
 @Composable
-internal fun FilterBar(state: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
+internal fun FilterChips(state: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
     val filters = state.filters
     val active = activeOptions(filters, state.sources, state.paired)
     Row(
         modifier = modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 12.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RevealChip(
-            label = if (filters.isEmpty) {
-                stringResource(R.string.library_filters)
-            } else {
-                stringResource(R.string.library_filters_count, filters.count)
-            },
-            selected = false,
-            onClick = { actions.onFiltersOpen(true) },
-            icon = PhosphorRegular.FunnelSimple,
-            modifier = Modifier.testTag(LibraryTags.FILTERS),
-        )
         active.forEach { choice ->
             RevealChip(
                 label = choice.text(),

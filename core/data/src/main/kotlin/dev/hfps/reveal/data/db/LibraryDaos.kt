@@ -51,6 +51,8 @@ data class PhotoRow(
     val remote: Boolean = false,
     /** This device still owes the server an upload of it (original or smart preview): the pending badge. */
     val uploading: Boolean = false,
+    /** An upload of it was given up (`sync_uploads.state` = failed). */
+    @ColumnInfo(name = "upload_failed") val uploadFailed: Boolean = false,
     /**
      * Reveal can no longer read one of its files (a hand-off whose temporary grant ended, ADR 0011): it shows and edits
      * its local preview ("preview only").

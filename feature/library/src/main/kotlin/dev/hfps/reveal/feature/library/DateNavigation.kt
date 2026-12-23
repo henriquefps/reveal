@@ -183,7 +183,7 @@ internal fun MonthHeader(title: String, countText: String, modifier: Modifier = 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(RevealTheme.colors.card)
+            .background(RevealTheme.colors.background)
             .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {

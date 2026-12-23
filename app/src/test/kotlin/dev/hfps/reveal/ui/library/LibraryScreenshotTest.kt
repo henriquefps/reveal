@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -56,6 +55,7 @@ import dev.hfps.reveal.data.model.SourceFilter
 import dev.hfps.reveal.data.model.SourceState
 import dev.hfps.reveal.data.model.SyncFilter
 import dev.hfps.reveal.data.model.TypeFilter
+import dev.hfps.reveal.designsystem.components.SelectionTags
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.AddFolderBackupContent
@@ -64,12 +64,13 @@ import dev.hfps.reveal.feature.library.FilterSheetContent
 import dev.hfps.reveal.feature.library.GalleryAccessContent
 import dev.hfps.reveal.feature.library.GalleryOffer
 import dev.hfps.reveal.feature.library.GoToDateContent
+import dev.hfps.reveal.feature.library.GridEntry
 import dev.hfps.reveal.feature.library.HandoffServerContent
 import dev.hfps.reveal.feature.library.LibraryActions
 import dev.hfps.reveal.feature.library.LibraryContent
+import dev.hfps.reveal.feature.library.LibraryTab
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.LibraryUiState
-import dev.hfps.reveal.feature.library.ManageFoldersContent
 import dev.hfps.reveal.feature.library.PasteEditsContent
 import dev.hfps.reveal.feature.library.SyncBadge
 import dev.hfps.reveal.feature.library.ThumbnailSource
@@ -320,6 +321,7 @@ internal object LibrarySamples {
             dateIndex = buildGrid(rows, query).dateIndex,
             photoCount = rows.size,
             photosLoaded = true,
+            mixed = true,
             selected = versionsOf(selected),
         )
 
@@ -522,8 +524,20 @@ abstract class LibraryScreenshotBase(private val device: String) {
         composeRule.mainClock.autoAdvance = true
     }
 
-    protected fun manageFolders(name: String, dark: Boolean, wide: Boolean) = sheet(name, dark, wide) {
-        ManageFoldersContent(LibrarySamples.sources, paired = true, actions = LibraryActions())
+    protected fun folders(name: String, dark: Boolean, fontScale: Float = 1f) =
+        shoot(name, dark, LibrarySamples.grid(paired = true).copy(tab = LibraryTab.Folders), fontScale)
+
+    /** A sheet that [taps] open over [state]: the whole screen (the sheet is its own window). */
+    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
+    protected fun opened(name: String, dark: Boolean, state: LibraryUiState, vararg taps: String) {
+        composeRule.setContent {
+            RevealTheme(darkTheme = dark) { LibraryContent(state, LibraryActions(), LibrarySamples.thumbnails) }
+        }
+        taps.forEach {
+            composeRule.onNodeWithTag(it).performClick()
+            composeRule.waitForIdle()
+        }
+        captureScreenRoboImage("src/test/screenshots/library/${device}_$name.png")
     }
 
     @Composable
@@ -545,7 +559,7 @@ abstract class LibraryScreenshotBase(private val device: String) {
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w390dp-h844dp-xhdpi")
 class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
     @Test fun homeLight() = shoot("home_light", dark = false, state = LibrarySamples.grid())
 
@@ -575,7 +589,46 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
 
     @Test fun filterSheetDark() = filterSheet("filter_sheet_dark", dark = true, wide = false, paired = false)
 
-    @Test fun manageFolders() = manageFolders("manage_folders_light", dark = false, wide = false)
+    @Test fun folders() = folders("folders_light", dark = false)
+
+    @Test fun foldersDark() = folders("folders_dark", dark = true)
+
+    @Test fun foldersFontScale200() = folders("folders_light_font200", dark = false, fontScale = 2f)
+
+    @Test fun menu() = opened("menu_light", dark = false, LibrarySamples.dated(), LibraryTags.MENU)
+
+    @Test fun sort() = opened("sort_dark", dark = true, LibrarySamples.dated(), LibraryTags.MENU, LibraryTags.SORT)
+
+    @Test fun selectingDark() = shoot(
+        "home_selecting_dark",
+        dark = true,
+        state = LibrarySamples.grid(selected = setOf(2L)).copy(clipboard = Recipe()),
+    )
+
+    @Test fun selectingFontScale200() = shoot(
+        "home_selecting_light_font200",
+        dark = false,
+        state = LibrarySamples.grid(selected = setOf(2L, 3L)).copy(clipboard = Recipe()),
+        fontScale = 2f,
+    )
+
+    @Test fun rate() = opened(
+        "rate_light",
+        dark = false,
+        LibrarySamples.grid(selected = setOf(2L, 3L)),
+        LibraryTags.RATE,
+    )
+
+    /** Every group of More: something copied, an unavailable photo and copies among the selected. */
+    @Test fun more() = opened(
+        "more_dark",
+        dark = true,
+        LibrarySamples.copies(selected = setOf(900L)).copy(clipboard = Recipe()),
+        SelectionTags.MORE,
+    )
+
+    @Test fun moreUnavailable() =
+        opened("more_light", dark = false, LibrarySamples.unavailable(selected = setOf(2L, 3L)), SelectionTags.MORE)
 
     @Test fun emptyLibraryLight() = shoot(
         "empty_light",
@@ -587,7 +640,10 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
     @Test fun onlyHandOffs() = shoot(
         "only_handoffs_dark",
         dark = true,
-        state = LibrarySamples.fromApps().copy(sources = emptyList(), query = PhotoQuery()),
+        state = LibrarySamples.fromApps().let {
+            // Without a filter there is no row of chips.
+            it.copy(sources = emptyList(), query = PhotoQuery(), entries = it.entries - GridEntry.Filters)
+        },
     )
 
     @Test fun emptyLibraryFontScale200() = shoot(
@@ -605,7 +661,7 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
         ).copy(entries = emptyList(), photoCount = 0),
     )
 
-    /** "Manage folders" → an unplugged folder: the home narrowed to it, with its banner. */
+    /** Folders → an unplugged folder: the home narrowed to it, with its banner. */
     @Test fun unplugged() = shoot(
         "unplugged_light",
         dark = false,
@@ -615,7 +671,7 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
     @Test fun recentEmpty() = shoot(
         "recent_empty_light",
         dark = false,
-        state = LibrarySamples.grid().copy(recent = true, entries = emptyList(), photoCount = 0),
+        state = LibrarySamples.grid().copy(tab = LibraryTab.Recent, entries = emptyList(), photoCount = 0),
     )
 
     @Test fun pasteChooser() {
@@ -792,33 +848,24 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
                 }
             }
         }
-        composeRule.onNodeWithText("In Hoard's trash", substring = true).performScrollTo()
+        composeRule.onNodeWithTag(LibraryTags.filterChoice("s:IN_TRASH")).performScrollTo()
         composeRule.onRoot().captureRoboImage("src/test/screenshots/library/phone_hoard_trash_filters_dark.png")
     }
 
     @Test fun hoardTrashGrid() = shoot("hoard_trash_light", dark = false, state = LibrarySamples.inTrash())
 
-    /** "Manage folders" while Hoard backs up a folder: its menu says so instead of offering the backup choice. */
-    @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
-    @Test
-    fun manageFoldersHoard() {
-        composeRule.setContent {
-            RevealTheme(darkTheme = true) {
-                Surface(color = RevealTheme.colors.card, modifier = Modifier.fillMaxSize()) {
-                    Box(Modifier.padding(top = 24.dp)) {
-                        ManageFoldersContent(
-                            LibrarySamples.sources.map { if (it.id == 2L) it.copy(coveredByHoard = true) else it },
-                            paired = true,
-                            actions = LibraryActions(),
-                        )
-                    }
-                }
-            }
-        }
-        composeRule.onNodeWithTag(LibraryTags.folderMenu(2)).performClick()
-        composeRule.onNodeWithTag(LibraryTags.FOLDER_BACKED_UP_BY_HOARD).assertExists()
-        captureScreenRoboImage("src/test/screenshots/library/phone_manage_folders_hoard_dark.png")
-    }
+    /** A folder Hoard backs up: its menu says so instead of offering the backup choice. */
+    @Test fun foldersHoard() = opened(
+        "folders_hoard_dark",
+        dark = true,
+        LibrarySamples.grid(paired = true).let { state ->
+            state.copy(
+                tab = LibraryTab.Folders,
+                sources = state.sources.map { if (it.id == 2L) it.copy(coveredByHoard = true) else it },
+            )
+        },
+        LibraryTags.folderMenu(2),
+    )
 
     @Test fun handoffServerNotPaired() =
         handoffServer("handoff_server_not_paired_dark", true, false, ServerIssue.NotPaired(12))
@@ -875,7 +922,7 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
 
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1280dp-h800dp-hdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w1280dp-h800dp-hdpi")
 class TabletLibraryScreenshotTest : LibraryScreenshotBase("tablet") {
     @Test fun copies() = shoot("home_copies_light", dark = false, state = LibrarySamples.copies())
 
@@ -904,7 +951,7 @@ class TabletLibraryScreenshotTest : LibraryScreenshotBase("tablet") {
 
     @Test fun filterSheet() = filterSheet("filter_sheet_dark", dark = true, wide = true)
 
-    @Test fun manageFolders() = manageFolders("manage_folders_light", dark = false, wide = true)
+    @Test fun folders() = folders("folders_light", dark = false)
 
     @Test fun datesDay() = shoot("library_dates_light", dark = false, state = LibrarySamples.dated())
 
@@ -931,14 +978,14 @@ class TabletLibraryScreenshotTest : LibraryScreenshotBase("tablet") {
     @Test fun recentEmpty() = shoot(
         "recent_empty_light",
         dark = false,
-        state = LibrarySamples.grid().copy(recent = true, entries = emptyList(), photoCount = 0),
+        state = LibrarySamples.grid().copy(tab = LibraryTab.Recent, entries = emptyList(), photoCount = 0),
     )
 }
 
 /** The library on a Galaxy Tab S9 (M2/E): selection with its actions inline, 200 % font. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1495dp-h934dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w1495dp-h934dp-mdpi")
 class TabletS9LibraryScreenshotTest : LibraryScreenshotBase("tablet_s9") {
     @Test fun homeDark() = shoot("home_dark", dark = true, state = LibrarySamples.grid(paired = true))
 
@@ -981,7 +1028,7 @@ class TabletS9LibraryScreenshotTest : LibraryScreenshotBase("tablet_s9") {
 /** Tablet portrait (934 dp wide). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w934dp-h1495dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w934dp-h1495dp-mdpi")
 class TabletPortraitLibraryScreenshotTest : LibraryScreenshotBase("tablet_portrait") {
     @Test fun homeLight() = shoot("home_light", dark = false, state = LibrarySamples.grid())
 
@@ -993,13 +1040,13 @@ class TabletPortraitLibraryScreenshotTest : LibraryScreenshotBase("tablet_portra
 
     @Test fun filterSheet() = filterSheet("filter_sheet_light", dark = false, wide = true)
 
-    @Test fun manageFolders() = manageFolders("manage_folders_dark", dark = true, wide = true)
+    @Test fun folders() = folders("folders_dark", dark = true)
 }
 
 /** A foldable's inner screen (852 dp). */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w852dp-h883dp-mdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w852dp-h883dp-mdpi")
 class FoldableLibraryScreenshotTest : LibraryScreenshotBase("foldable") {
     @Test fun homeDark() = shoot("home_dark", dark = true, state = LibrarySamples.grid())
 
@@ -1014,7 +1061,7 @@ class FoldableLibraryScreenshotTest : LibraryScreenshotBase("foldable") {
 /** A landscape phone (docs/adr/0025): the grid with copies and the viewer's Versions sheet. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w844dp-h390dp-xhdpi")
+@Config(sdk = [35], qualifiers = "pt-rBR-w844dp-h390dp-xhdpi")
 class LandscapeLibraryScreenshotTest : LibraryScreenshotBase("landscape") {
     @Test fun copies() = shoot("home_copies_dark", dark = true, state = LibrarySamples.copies())
 

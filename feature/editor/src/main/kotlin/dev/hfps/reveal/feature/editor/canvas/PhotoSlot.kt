@@ -25,6 +25,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -68,6 +71,7 @@ import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.RevealMotion
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorActions
@@ -204,6 +208,11 @@ fun PhotoSlot(
             }
             EyedropperLoupe(controller)
         }
+        // Under the top bar, or the status bar while the chrome is hidden (ADR 0028 A).
+        MessagePill(
+            Modifier.align(Alignment.TopCenter)
+                .then(if (chromeVisible) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
+        )
     }
 }
 

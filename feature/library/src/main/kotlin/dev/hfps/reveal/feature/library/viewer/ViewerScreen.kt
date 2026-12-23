@@ -68,6 +68,7 @@ import dev.hfps.reveal.designsystem.components.UnavailablePlaceholder
 import dev.hfps.reveal.designsystem.icons.PhosphorFill
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.EditorTheme
+import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.ConflictSheet
 import dev.hfps.reveal.feature.library.ConflictTags
@@ -148,6 +149,7 @@ fun ViewerScreen(
                     val photo by remember(currentId) { currentId?.let(viewModel::photo) ?: flowOf(null) }
                         .collectAsStateWithLifecycle(null)
                     val copyName = version?.takeIf { it.position > 0 }?.label()
+                    Column(Modifier.align(Alignment.TopCenter)) {
                     ViewerTopChrome(
                         visible = chrome,
                         title = listOfNotNull(photo?.name, copyName).joinToString(" · "),
@@ -157,8 +159,10 @@ fun ViewerScreen(
                         onVersions = {
                             currentPage?.let { viewModel.openVersions(it, photo?.name.orEmpty()) }
                         },
-                        modifier = Modifier.align(Alignment.TopCenter),
                     )
+                    // Under the top bar, or under the status bar while the controls are hidden.
+                    MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
+                    }
                     androidx.compose.animation.AnimatedVisibility(
                         chrome,
                         enter = fadeIn(),

@@ -94,9 +94,7 @@ class SyncFlowTest {
         val link = checkNotNull(args.getString("syncLink"))
         val nasName = checkNotNull(args.getString("nasName"))
         ActivityScenario.launch(MainActivity::class.java).use {
-            // The library's compact sync status ("Not paired") opens the Sync screen (FIX/L).
-            compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SYNC_STATUS), TIMEOUT_MS)
-            compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
+            compose.openSettings(SettingsEntry.SERVER, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.LINK), TIMEOUT_MS)
             shot("sync-unpaired")
             compose.onNodeWithTag(SyncTags.LINK).performTextInput(link)

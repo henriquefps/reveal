@@ -39,6 +39,9 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  * [subtitle], then the [content]: [HfpsGroup]s of rows (a destructive one last, alone) or an [HfpsIntro] and
  * [HfpsSheetActions]. Material's sheet tracks the finger and flings with velocity; dismiss by drag, scrim tap or back.
  *
+ * The sheet itself does not scroll: content that can be taller than the window scrolls in a
+ * `Modifier.weight(1f, fill = false).verticalScroll(...)` (or a lazy list), with [HfpsSheetActions] under it.
+ *
  * It opens fully expanded, with no half-height stop (`skipPartiallyExpanded`), so **one back always closes it**.
  * With a half-height stop, Material's sheet takes back from the expanded state as "collapse to half" whenever the
  * content is taller than half the window: a sheet whose content grows after it opened (details that load after it
@@ -61,8 +64,7 @@ fun HfpsBottomSheet(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val body: @Composable ColumnScope.() -> Unit = {
-        // Scrolls when it is taller than the window (a pairing form on a short phone, a large font).
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             if (title != null) {
                 Text(
                     title,
@@ -87,7 +89,7 @@ fun HfpsBottomSheet(
     if (wide) {
         Dialog(onDismissRequest = onDismissRequest, properties = DialogProperties(usePlatformDefaultWidth = false)) {
             Surface(
-                shape = RevealTheme.shapes.sheet,
+                shape = RevealTheme.shapes.card,
                 color = RevealTheme.colors.background,
                 contentColor = RevealTheme.colors.cardForeground,
                 modifier = modifier
@@ -127,6 +129,43 @@ fun HfpsSheetActions(modifier: Modifier = Modifier, content: @Composable RowScop
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
         content = content,
     )
+}
+
+/**
+ * A question as a sheet: [title], the [body] that says what happens, [cancelLabel] and the [confirmLabel] button, red
+ * when [destructive]. Confirming does not dismiss: [onConfirm] closes it. The cancel button
+ * calls [onCancel], for a "no" that is an answer of its own. [extra] goes under the body.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HfpsConfirmSheet(
+    title: String,
+    body: String,
+    confirmLabel: String,
+    cancelLabel: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    confirmModifier: Modifier = Modifier,
+    cancelModifier: Modifier = Modifier,
+    destructive: Boolean = false,
+    onCancel: () -> Unit = onDismiss,
+    extra: @Composable ColumnScope.() -> Unit = {},
+) {
+    HfpsBottomSheet(onDismissRequest = onDismiss, title = title, modifier = modifier) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+            HfpsIntro(body)
+            extra()
+        }
+        HfpsSheetActions {
+            SecondaryButton(cancelLabel, onCancel, cancelModifier)
+            if (destructive) {
+                DestructiveButton(confirmLabel, onConfirm, confirmModifier)
+            } else {
+                PrimaryButton(confirmLabel, onConfirm, confirmModifier)
+            }
+        }
+    }
 }
 
 /** The handle's colour: between the card and the muted text (the switch's off track too). */

@@ -4,11 +4,15 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 
-/** Adds the editor destination; [onBack] leaves it. Moving along the filmstrip replaces the editor's entry. */
-fun NavGraphBuilder.editorScreen(navController: NavController, onBack: () -> Unit) {
+/**
+ * Adds the editor destination; [onBack] leaves it, [onAuthorSettings] opens the export's author and copyright. Moving
+ * along the filmstrip replaces the editor's entry.
+ */
+fun NavGraphBuilder.editorScreen(navController: NavController, onBack: () -> Unit, onAuthorSettings: () -> Unit = {}) {
     composable<EditorRoute> {
         EditorScreen(
             onBack = onBack,
+            onAuthorSettings = onAuthorSettings,
             onSwitch = { route ->
                 navController.navigate(route) {
                     popUpTo<EditorRoute> { inclusive = true }

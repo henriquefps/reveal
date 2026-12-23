@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 
@@ -157,5 +158,5 @@ private fun RowScope.ButtonContent(text: String, icon: ImageVector?) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
     }
-    Text(text = text, style = RevealTheme.typography.uiMedium)
+    Text(text = text, style = RevealTheme.typography.uiMedium, textAlign = TextAlign.Center)
 }

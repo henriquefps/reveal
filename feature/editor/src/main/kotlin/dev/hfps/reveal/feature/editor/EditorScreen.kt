@@ -105,6 +105,7 @@ fun EditorScreen(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     onSwitch: (EditorRoute) -> Unit = {},
+    onAuthorSettings: () -> Unit = {},
     viewModel: EditorViewModel = hiltViewModel(),
     strip: FilmstripViewModel = hiltViewModel(),
     presetLink: PresetLinkViewModel = hiltViewModel(),
@@ -245,7 +246,7 @@ fun EditorScreen(
             filmstrip = filmstrip,
             layout = layout,
         )
-        ExportSheetHost(request = exportRequest, onDismiss = { exportRequest = null })
+        ExportSheetHost(exportRequest, onDismiss = { exportRequest = null }, onAuthorSettings = onAuthorSettings)
         // The same ViewModel as `presetLink` (scoped to this screen's back stack entry).
         PresetLinkHost()
     }

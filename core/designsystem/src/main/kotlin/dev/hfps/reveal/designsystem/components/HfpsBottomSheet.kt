@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 
 /**
@@ -48,6 +50,9 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  * opens)
  * gains that stop while expanded, and on a shorter window (a phone at 450 dpi, a larger font) back only collapsed it.
  *
+ * A sheet whose rows open their options inside it (Export) passes [onBack] while one is open: an arrow named
+ * [backContentDescription] before the [title]. The system's back is the caller's `BackHandler` in the [content].
+ *
  * On wide windows (tablets, unfolded foldables, >= [DialogMinWidth]) the same content opens as a centred dialog
  * (docs/plan/ux.md: "dialogs/side sheets on tablets"), like [RevealBottomSheet]: a bottom drawer across a 1280dp
  * screen is far from the hand
@@ -60,19 +65,14 @@ fun HfpsBottomSheet(
     modifier: Modifier = Modifier,
     title: String? = null,
     subtitle: String? = null,
+    onBack: (() -> Unit)? = null,
+    backContentDescription: String = "",
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
-            if (title != null) {
-                Text(
-                    title,
-                    style = RevealTheme.typography.sheetTitle,
-                    color = RevealTheme.colors.foreground,
-                    modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 4.dp).semantics { heading() },
-                )
-            }
+            if (title != null) SheetTitle(title, onBack, backContentDescription)
             if (subtitle != null) {
                 Text(
                     subtitle,
@@ -119,6 +119,30 @@ fun HfpsBottomSheet(
         },
         content = body,
     )
+}
+
+@Composable
+private fun SheetTitle(title: String, onBack: (() -> Unit)?, backContentDescription: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        if (onBack != null) {
+            // The arrow's 24dp icon, not its 48dp target, lines up with the groups.
+            RevealIconButton(
+                icon = PhosphorRegular.ArrowLeft,
+                contentDescription = backContentDescription,
+                onClick = onBack,
+                modifier = Modifier.offset(x = (-10).dp),
+            )
+        }
+        Text(
+            title,
+            style = RevealTheme.typography.sheetTitle,
+            color = RevealTheme.colors.foreground,
+            modifier = Modifier
+                .then(if (onBack != null) Modifier.offset(x = (-8).dp) else Modifier.padding(top = 4.dp))
+                .padding(horizontal = 2.dp)
+                .semantics { heading() },
+        )
+    }
 }
 
 /** A sheet's buttons, at its end: the cancel ([SecondaryButton]) first, the confirm last. */

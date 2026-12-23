@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="export_title">Export</string>
-    <plurals name="export_photos">
-        <item quantity="one">%1$d photo</item>
-        <item quantity="other">%1$d photos</item>
-    </plurals>
     <string name="export_format">Format</string>
     <string name="export_heif_unsupported">This device has no HEIF encoder.</string>
     <string name="export_colour">Colour space</string>
-    <string name="export_colour_p3_note">Display P3 keeps more saturated colours; apps without colour management may show them duller.</string>
+    <string name="export_colour_p3_note">More saturated colours; apps without colour management may show them duller</string>
     <string name="export_quality">Quality</string>
     <string name="export_size">Size</string>
     <string name="export_size_full">Full</string>
@@ -27,24 +23,21 @@
     <string name="export_metadata_none">None</string>
     <string name="export_metadata_remove_location">Remove location</string>
     <string name="export_metadata_capture_time">Keep capture time</string>
-    <string name="export_metadata_author">Author: %1$s · Copyright: %2$s (from Settings)</string>
-    <string name="export_metadata_author_unset">Set the author and copyright in Settings.</string>
+    <string name="export_metadata_author">Author</string>
     <string name="export_destination">Destination</string>
     <string name="export_destination_pictures">Gallery</string>
     <string name="export_destination_folder">Folder</string>
     <string name="export_destination_share">Share</string>
-    <string name="export_destination_pictures_note">Saved to Pictures/Reveal.</string>
-    <string name="export_destination_share_note">Sent to another app; no copy stays on the device.</string>
-    <string name="export_destination_change">Change</string>
+    <string name="export_destination_pictures_note">Saved to Pictures/Reveal</string>
+    <string name="export_destination_share_note">Sent to another app; no copy stays on the device</string>
+    <string name="export_destination_change">Choose another folder</string>
     <string name="export_name">File name</string>
     <string name="export_name_original">Original</string>
     <string name="export_name_date">Date</string>
     <string name="export_name_sequence">Sequence</string>
     <string name="export_name_suffix">Suffix</string>
-    <string name="export_name_example">For example %1$s</string>
-    <string name="export_estimate">About %1$s</string>
-    <string name="export_estimate_each">About %1$s per photo</string>
-    <string name="export_estimate_pending">Estimating the file size…</string>
+    <string name="export_estimate">%1$s · about %2$s</string>
+    <string name="export_estimate_each">%1$s · about %2$s each</string>
     <string name="export_start">Export</string>
     <string name="export_progress">Exporting %1$d of %2$d</string>
     <string name="export_progress_background">You can close this sheet: the export goes on in the background.</string>
@@ -59,13 +52,13 @@
         <item quantity="one">Cancelled: %1$d photo exported</item>
         <item quantity="other">Cancelled: %1$d photos exported</item>
     </plurals>
-    <string name="export_failure_source">the original is no longer readable</string>
-    <string name="export_failure_unsupported">this file or camera is not supported</string>
-    <string name="export_failure_destination">the destination is unavailable (folder or SD card removed?)</string>
-    <string name="export_failure_storage">not enough free storage</string>
-    <string name="export_failure_memory">not enough memory</string>
-    <string name="export_failure_gpu">this device\'s GPU cannot run the export</string>
-    <string name="export_failure_other">the export failed</string>
+    <string name="export_failure_source">The original can no longer be read</string>
+    <string name="export_failure_unsupported">This file or camera is not supported</string>
+    <string name="export_failure_destination">The destination is unavailable (folder or SD card removed?)</string>
+    <string name="export_failure_storage">Not enough free storage</string>
+    <string name="export_failure_memory">Not enough memory</string>
+    <string name="export_failure_gpu">This device\'s GPU cannot run the export</string>
+    <string name="export_failure_other">The export failed</string>
     <string name="export_channel">Exports</string>
     <string name="export_notification_progress">Exporting %1$d of %2$d</string>
     <plurals name="export_notification_done">
@@ -74,7 +67,7 @@
     </plurals>
     <string name="export_notification_failed">Some photos could not be exported: %1$d/%2$d</string>
     <string name="export_notification_cancelled">Export cancelled</string>
-    <string name="export_failure_elsewhere">the original is only on another device and never reached your sync server</string>
+    <string name="export_failure_elsewhere">The original is only on another device and never reached your sync server</string>
     <string name="export_notification_downloading">Downloading the original from your sync server</string>
     <plurals name="export_notification_waiting">
         <item quantity="one">%d photo waits for its original</item>
@@ -98,18 +91,15 @@
     <string name="export_preset_web">Web 2048</string>
     <string name="export_preset_full">Full quality</string>
     <string name="export_preset_save">Save as preset</string>
-    <string name="export_preset_save_title">Save export preset</string>
     <string name="export_preset_save_confirm">Save</string>
     <string name="export_preset_name">Name</string>
     <string name="export_preset_rename">Rename</string>
     <string name="export_preset_rename_title">Rename preset</string>
-    <string name="export_preset_rename_confirm">Rename</string>
     <string name="export_preset_update">Update preset</string>
     <string name="export_preset_delete">Delete</string>
-    <string name="export_preset_modified">Changed since you picked “%1$s”.</string>
+    <string name="export_preset_modified">%1$s, changed</string>
     <string name="export_format_original">Original file</string>
-    <string name="export_avif_note">AVIF takes longer to encode than JPEG or HEIF.</string>
-    <string name="export_lossless_note">Lossless: large files, for further editing in other apps.</string>
+    <string name="export_avif_note">Takes longer to encode than JPEG or HEIF</string>
     <string name="export_depth">Bit depth</string>
     <string name="export_depth_bits">%1$d-bit</string>
     <string name="export_depth_unsupported">This device\'s encoder cannot write %1$d-bit files in this format.</string>
@@ -122,7 +112,40 @@
     <string name="export_sharpening_standard">Standard</string>
     <string name="export_sharpening_high">High</string>
     <string name="export_sharpening_note">Applied at the export\'s size, after resizing. The editor does not show it.</string>
-    <string name="export_original_note">The original file as it is: no edit, no resizing, its own name and metadata.</string>
+    <string name="export_original_note">As it is: no edit, no resizing, its own name and metadata</string>
     <string name="export_original_sidecar">Include an XMP sidecar with the edit</string>
     <string name="export_original_sidecar_gallery">The gallery holds images only: choose a folder or Share to take the sidecar too.</string>
+    <!-- The sheet's rows and pages (docs/adr/0028 D). -->
+    <string name="export_back">Back</string>
+    <string name="export_colour_srgb_note">What most apps, screens and social networks expect</string>
+    <string name="export_png_note">Lossless, large files</string>
+    <string name="export_tiff_note">Lossless, for further editing in other apps</string>
+    <string name="export_value_quality">%1$s, quality %2$d</string>
+    <string name="export_value_sidecar">Original file, with XMP</string>
+    <string name="export_value_no_location">without location</string>
+    <string name="export_value_no_time">without date</string>
+    <string name="export_value_copyright_time">Copyright and date</string>
+    <string name="export_value_only_time">Date only</string>
+    <string name="export_size_pixels">%1$d × %2$d px</string>
+    <string name="export_size_web_note">2048 px on the long edge</string>
+    <string name="export_size_instagram_note">Fits inside 1080 × 1350 px, without cropping</string>
+    <string name="export_size_instagram_fit_batch">Photos that are not 4:5 fit inside 1080 × 1350 without cropping.</string>
+    <string name="export_metadata_all_note">Camera, exposure, lens, location, author, copyright and rating</string>
+    <string name="export_metadata_none_note">Only the colour profile</string>
+    <string name="export_metadata_rights">Copyright</string>
+    <string name="export_metadata_unset">Not set</string>
+    <string name="export_metadata_author_settings">Change in Settings › Editing and XMP</string>
+    <string name="export_result_none">Nothing was exported</string>
+    <string name="export_result_failed">Not exported</string>
+    <string name="export_lost_format">This device cannot write %1$s: exporting as %2$s.</string>
+    <string name="export_lost_folder">Reveal cannot write to the folder “%1$s”: exporting to the gallery.</string>
+    <string name="export_sharpening_amount">Amount</string>
+    <string name="export_preset">Preset</string>
+    <string name="export_preset_update_note">Keeps the options as they are now</string>
+    <string name="export_preset_delete_title">Delete “%1$s”?</string>
+    <string name="export_preset_delete_body">The options set now stay as they are.</string>
+    <plurals name="export_start_photos">
+        <item quantity="one">Export %1$d photo</item>
+        <item quantity="other">Export %1$d photos</item>
+    </plurals>
 </resources>

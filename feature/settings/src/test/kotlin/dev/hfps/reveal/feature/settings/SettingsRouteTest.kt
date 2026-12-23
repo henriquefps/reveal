@@ -10,6 +10,7 @@ class SettingsRouteTest {
         assertThat(SettingsLink.SYNC_STATUS.route).isEqualTo(SettingsRoute("SERVER"))
         assertThat(SettingsLink.PAIR.route).isEqualTo(SettingsRoute("SERVER"))
         assertThat(SettingsLink.ABOUT.route).isEqualTo(SettingsRoute("ABOUT"))
+        assertThat(SettingsLink.AUTHOR.route).isEqualTo(SettingsRoute("EDITING"))
     }
 }
 

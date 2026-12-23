@@ -98,6 +98,10 @@ data class ExportUiState(
      * the options; null = none. [presetModified]: the options changed since it was picked (offers "Update").
      */
     val activePreset: String? = null,
+    /** The picked preset's format this device cannot write: another one took its place. Until the format is changed. */
+    val lostFormat: ExportFormat? = null,
+    /** The preset's or the remembered folder that cannot be written to: the gallery took its place. Until changed. */
+    val lostFolder: String? = null,
 ) {
     val active: ExportPreset? get() = presets.firstOrNull { it.key == activePreset }
     val presetModified: Boolean get() = active?.let { it.options != options } ?: false
@@ -115,9 +119,11 @@ class ExportViewModel @Inject constructor(
     private val edits: EditRepository,
     private val presetStore: ExportPresetRepository,
 ) : ViewModel() {
+    private val remembered = ExportOptions.decode(preferences.lastOptionsJson)
     private val _state = MutableStateFlow(
         ExportUiState(
-            options = rememberedOptions(),
+            options = remembered.usable(),
+            lostFolder = remembered.lostFolder(),
             authorship = preferences.authorship.value,
         ),
     )
@@ -154,6 +160,14 @@ class ExportViewModel @Inject constructor(
         val options = ExportPresets.resolve(preset, _state.value.support, ::folderGranted)
         _state.update { it.copy(activePreset = preset.key) }
         setOptions(options)
+        val wanted = preset.options
+        _state.update { s ->
+            s.copy(
+                lostFormat = wanted.format.takeIf { it != options.format },
+                lostFolder = (wanted.destination as? ExportDestination.Folder)?.name
+                    .takeIf { options.destination !is ExportDestination.Folder },
+            )
+        }
     }
 
     /** Saves the sheet's current options as a new preset named [name]; it becomes the active one. */
@@ -212,7 +226,12 @@ class ExportViewModel @Inject constructor(
             // The picked preset stays active while it is being adjusted; otherwise a preset the options match is.
             val keep = s.active?.let { it is ExportPreset.User || it.options == options } == true
             val active = if (keep) s.activePreset else ExportPresets.matching(options, s.presets)?.key
-            s.copy(options = options, activePreset = active)
+            s.copy(
+                options = options,
+                activePreset = active,
+                lostFormat = s.lostFormat.takeIf { options.format == s.options.format },
+                lostFolder = s.lostFolder.takeIf { options.destination == s.options.destination },
+            )
         }
         preferences.lastOptionsJson = options.encode()
         refreshEstimate()
@@ -231,7 +250,7 @@ class ExportViewModel @Inject constructor(
         setOptions(_state.value.options.copy(destination = ExportDestination.Folder(treeUri.toString(), name)))
     }
 
-    /** The remembered folder, if any (offered by the Folder chip before picking again). */
+    /** The remembered folder, if any (offered by the Folder choice before picking again). */
     fun rememberedFolder(): ExportDestination.Folder? {
         val uri = preferences.folderUri ?: return null
         val granted = context.contentResolver.persistedUriPermissions.any {
@@ -286,7 +305,7 @@ class ExportViewModel @Inject constructor(
                     val job = withContext(Dispatchers.IO) { ExportJobStore(context).job(jobId) }
                     val failures = states.withIndex().filter { it.value.status == ItemStatus.FAILED }.map { (i, s) ->
                         val item = job?.items?.getOrNull(i)
-                        (item?.name ?: item?.uri ?: "#${i + 1}") to
+                        (item?.name ?: item?.versionId?.let { library.exportTarget(it)?.name } ?: "#${i + 1}") to
                             (
                                 runCatching {
                                     ExportFailure.valueOf(s.failure.orEmpty())
@@ -343,13 +362,14 @@ class ExportViewModel @Inject constructor(
         }
     }
 
-    private fun rememberedOptions(): ExportOptions {
-        val options = ExportOptions.decode(preferences.lastOptionsJson)
-        // A remembered folder whose grant is gone falls back to the gallery.
-        val folder = options.destination as? ExportDestination.Folder ?: return options
-        val granted = context.contentResolver.persistedUriPermissions.any { it.uri.toString() == folder.treeUri }
-        return if (granted) options else options.copy(destination = ExportDestination.Pictures)
-    }
+    /** The folder these options write to when its grant is gone, else null. */
+    private fun ExportOptions.lostFolder(): String? = (destination as? ExportDestination.Folder)?.takeUnless { folder ->
+        context.contentResolver.persistedUriPermissions.any { it.uri.toString() == folder.treeUri }
+    }?.name
+
+    /** A remembered folder whose grant is gone falls back to the gallery. */
+    private fun ExportOptions.usable(): ExportOptions =
+        if (lostFolder() == null) this else copy(destination = ExportDestination.Pictures)
 
     private companion object {
         const val ESTIMATE_DEBOUNCE_MS = 150L

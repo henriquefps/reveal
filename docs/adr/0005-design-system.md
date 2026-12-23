@@ -100,7 +100,8 @@ same names, on Reveal's theme objects:
 - `HfpsBottomSheet(title, subtitle)`: a 36 x 4 handle, 16 dp radius, its body on `background` with 16 dp sides. It opens
   fully expanded; from `DialogMinWidth` (840 dp) it is a centred dialog. **It does not scroll by itself**: content that
   can be taller than the window goes in a `Column(Modifier.weight(1f, fill = false).verticalScroll(...))` or a lazy
-  list, with `HfpsSheetActions` (cancel first, confirm last) under it.
+  list, with `HfpsSheetActions` (cancel first, confirm last) under it. A sheet whose rows open their options inside it
+  (Export) passes `onBack` while one is open: an arrow before the title; the system's back is the caller's `BackHandler`.
 - `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
   `ConfirmDialog`), its button red when `destructive`.
 
@@ -122,7 +123,8 @@ the emitted value snaps to `step` (or `fineStep` in fine mode, anchored at neutr
 neutral inside an 8 dp snap zone. Fine control (`FineControl`) depends only on how far the finger is vertically from
 where the drag started: full speed within 40 dp, then the speed halves every 80 dp, never below 1/20; velocity plays
 no part. Haptics: `SegmentTick` crossing neutral, `SegmentFrequentTick` at the ends. Double-tap resets, a tap on the
-value opens `NumericInputSheet` (locale decimal separator, tolerant `NumericInput.parse`, ± by `step`). TalkBack:
+value opens `NumericInputSheet` (locale decimal separator, tolerant `NumericInput.parse`, ± by `step`), or calls
+`onTypeValue` where the slider is itself in a sheet, which then shows `NumericInputContent`. TalkBack:
 label, "value, range" state, `setProgress`, custom actions for step / fine step / reset / type a value. Gradient
 tracks: `SliderGradients` (content colours, like `HistogramColors`).
 

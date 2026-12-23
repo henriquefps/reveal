@@ -74,6 +74,8 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  *
  * @param onValueChange every new value while dragging (one per frame at most); [onValueChangeFinished] once the
  *   gesture, the numeric input or an accessibility action is done (commit point for history).
+ * @param onTypeValue opens the caller's own numeric input ([NumericInputContent]) instead of [NumericInputSheet]: a
+ *   slider inside a sheet passes it, so that no sheet opens over another.
  * @param onDragStateChange `true` when a drag starts, `false` when it ends (the panel fades the other rows).
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -91,6 +93,7 @@ fun RevealSlider(
     testTag: String? = null,
     onDragStateChange: (Boolean) -> Unit = {},
     onValueChangeFinished: () -> Unit = {},
+    onTypeValue: (() -> Unit)? = null,
 ) {
     val colors = RevealTheme.colors
     val density = LocalDensity.current
@@ -103,6 +106,7 @@ fun RevealSlider(
     var trackWidth by remember { mutableFloatStateOf(1f) }
     var dragging by remember { mutableStateOf(false) }
     var showInput by rememberSaveable { mutableStateOf(false) }
+    val typeValueAction by rememberUpdatedState(onTypeValue ?: { showInput = true })
     val geometry = remember { RowGeometry() }
     val valueSlop = with(density) { VALUE_SLOP.toPx() }
     val drag = remember(spec, trackWidth, density) {
@@ -161,7 +165,7 @@ fun RevealSlider(
                             true
                         },
                         CustomAccessibilityAction(typeValue) {
-                            showInput = true
+                            typeValueAction()
                             true
                         },
                     )
@@ -204,7 +208,7 @@ fun RevealSlider(
                 if (!enabled) return@pointerInput
                 detectTapGestures(
                     onDoubleTap = { currentOnReset() },
-                    onTap = { offset -> if (geometry.valueBounds?.contains(offset) == true) showInput = true },
+                    onTap = { offset -> if (geometry.valueBounds?.contains(offset) == true) typeValueAction() },
                 )
             }
             .padding(horizontal = 16.dp, vertical = 6.dp),

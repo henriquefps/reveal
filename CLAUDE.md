@@ -20,7 +20,9 @@ Start with `docs/plan/README.md` (the brief), then `docs/plan/` and `docs/adr/`.
   `adb install` adds a second icon there), and uninstall `dev.hfps.reveal.debug` after a test run.
 - Code, identifiers, comments and ADRs in English.
 - Design system (`:core:designsystem`, ADR 0005): wrap screens in `RevealTheme` (the editor in `EditorTheme`), build
-  them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`/`RevealListRow`.
+  them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`; lists, settings
+  pages and sheets with the grouped components (`HfpsGroupedScaffold`/`HfpsGroup`/`HfpsListRow`/`HfpsSwitchRow`/
+  `HfpsChoiceRow`/`HfpsBottomSheet`/`HfpsConfirmSheet`, ADR 0005 "Grouped structure"; `RevealListRow` only where ADR 0028 has not moved yet).
   Colours only via `RevealTheme.colors` (no raw `Color(0x..)`, no `Color.White` in screens), text only via
   `RevealTheme.typography` (nothing under 12sp, uppercase only through `Eyebrow`), icons only Phosphor
   (`PhosphorRegular`/`PhosphorFill`, never `androidx.compose.material.icons`). New icon: add it to
@@ -1026,33 +1028,48 @@ screenshot): JVM `REVEAL_ARW_DIR=<dir of copies> ./gradlew :core:image:testDebug
 device: push the copies to `files/private` with `run-as`, run with `-e dir /data/user/0/dev.hfps.image.test/files/private
 -e anonymize true` (logs `file#N`), then `run-as dev.hfps.image.test rm -rf files/private`.
 
-## Settings (`:feature:settings`)
+## Settings (`:feature:settings`, ADR 0028 E)
 
-A hub of short entries (the structure of Hoard's Configurações): `SettingsScreen` lists `SettingsEntry` (Photo server,
-Backup and sync, Folders and photo access, Cache and storage, Appearance and language, Editing and XMP, About), each a
-`NavigationRow` opening its own route (`SettingsRoute.kt`: `PhotoServerRoute` (+ `ThisDeviceRoute`), `BackupSyncRoute`,
-`FoldersAccessRoute`, `StorageRoute`, `AppearanceRoute`, `EditingRoute`; About is the app's `AboutRoute`), all added by
-`settingsScreens(navController, onAbout)`. Screens: `sync/PhotoServerScreen` (pairing, status, Sync now, This device,
-Unpair; `SyncTags`), `sync/BackupSyncScreen` (the `SyncOptions` switches, hand-offs, the upload summary; not paired ->
-a row to Photo server), `folders/FoldersAccessScreen` (each folder's mode through `LibraryRepository.setBackup`, the
-same state as the library's Manage folders; gallery access), `storage/StorageScreen`, `appearance/` (`ThemeModeStore`:
+One destination, `SettingsRoute(page)`, holds the list and its pages: `SettingsPanes` (`SettingsScreen.kt`) keeps the
+stack of open pages (on a wide window the default page is in it too, so narrowing keeps it); a phone shows the list or one page, from `DialogMinWidth` (840 dp) both, Photo server first. The list
+and the page have one call site each whatever the width, so nothing typed or scrolled is lost when the window changes
+(keep it that way). `HfpsBottomSheet` is another composition on a wide window: keep what is typed in a sheet outside it. Pages are `SettingsEntry` constants (`parent` = opened from another page: This phone, Privacy,
+Licences); a new page = a constant + a branch in `settingsScreens`. About, Privacy and the licences are drawn by the app
+(`ui/about/AboutPages`). A door from outside is a `SettingsLink` (its `page`) opened with
+`navController.navigateToSettings(link)`; back from it leaves Settings. All pages share the destination's view model
+store: a view model lives as long as the visit to Settings.
+
+Rows (`SettingsRows.kt`): `SettingsPage(title, onBack, tag)`, `HfpsGroup`s of `HfpsListRow` (title, value, `RowMark
+.Screen` when it opens something), `HfpsSwitchRow`, `ChoiceRow` (one row + a sheet of options, applied on tap, `hint` and
+per-option `detail`), `InfoSheet`, `TextRow` (a sheet with a field and Save), `SettingsWarning`. **No intros and no subtitles**: a
+sentence stays on a page only for a loss (Unpair), an exposure (plain HTTP) or something broken or needed now; what is
+worth explaining goes in the sheet where the user decides. Group headings only where two groups need telling apart. A
+destructive action is alone in the last group and confirmed with `HfpsConfirmSheet`. A setting that does not apply or a
+busy action is `enabled = false`, never `onClick = null`. Every page fits 384 x 832 dp (`GroupedSettingsTest`), except
+lists that grow. A new setting goes into the page it belongs to, never onto the list.
+
+Pages: `sync/PhotoServerScreen` (server sheet: version asked with `GET /v1/server` when it opens, what waits;
+`PairSheet` for the first pairing and for a new code, shown by itself when a pairing fails; `SyncTags`), `sync/ThisDeviceScreen` (This phone; what syncs with
+Hoard is in the sheet of the phone's name, `ThisDeviceTags.CULLING`), `sync/BackupSyncScreen` (the `SyncOptions`;
+"What goes to the server" explains the switches), `folders/FoldersAccessScreen` (each folder's mode through
+`LibraryRepository.setBackup`, the same state as the library's Manage folders; `BackupModeRow` also for hand-offs; gallery
+access), `storage/StorageScreen` (the list's size is `AppStorage.lastUsage`, measured once per visit),
+`appearance/` (`ThemeModeStore`:
 SharedPreferences read when made, so the first frame has it, and `UiModeManager.setApplicationNightMode` on 12+;
 `ThemeModeStore.applyNightMode` at every app start; below 12 `MainActivity.attachBaseContext` overrides its night mode
 from `ThemeModeStore.stored` (no flash) and a new choice recreates it; `AppLanguage`: `LocaleManager` per-app
 language on 13+ (covers the application context), below it own preference + `AppLanguage.wrap` in `MainActivity
 .attachBaseContext` + `recreate()`, and `AppLanguage.applyToApp` on the application's resources (`RevealApplication
-.onCreate`/`onConfigurationChanged` and every choice: mask/preset names and notifications use the app context); `res/xml/locales_config.xml` in the app; `AppearanceSection` is the list of
-dropdowns: a palette is one more entry), `editing/EditingScreen` (XMP, author, copyright). Shared pieces in
-`SettingsRows.kt` (`SettingsBody` = one column, max 720 dp; `SectionTitle`, `Hint`, `NavigationRow`, `SwitchRow`).
-A new setting goes into the screen of the entry it belongs to (never back onto the hub); a new door from elsewhere is
-a `SettingsLink` (its `route`) opened with `navController.navigateToSettings(link)`. Tests: `SettingsRouteTest`,
-`LanguageChoiceTest`, `AppearanceStoresTest` (app, Robolectric), goldens `app/src/test/screenshots/settings/`
-(`SettingsScreenshotTest`: every screen light + dark in pt-BR, the hub in English) and `sync/` (Photo server states);
-instrumented `SettingsHubFlowTest` with `settings/SettingsSteps` (`openSettings`, `openEntry`, `backTo`: never press
-Back a fixed number of times).
+.onCreate`/`onConfigurationChanged` and every choice: mask/preset names and notifications use the app context); `res/xml/locales_config.xml` in the app), `editing/EditingScreen` (reading XMP edits, author, copyright).
+
+Tests: `GroupedSettingsTest` (app, Robolectric: values, sheets, panes, doors, fit), `SettingsRouteTest`,
+`LanguageChoiceTest`, `AppearanceStoresTest`, goldens `app/src/test/screenshots/settings/` (`SettingsScreenshotTest`: every
+page and sheet, phone and tablet, light and dark, pt-BR; the list in English; four at 200 % font) and `sync/`;
+instrumented `SettingsHubFlowTest` with `settings/SettingsSteps` (`openSettings`, `openEntry`, `backTo`: never press Back a
+fixed number of times).
 
 ```sh
-./gradlew :feature:settings:testDebugUnitTest && ./gradlew :app:testDebugUnitTest --tests '*AppearanceStoresTest*'
+./gradlew :feature:settings:testDebugUnitTest && ./gradlew :app:testDebugUnitTest --tests '*AppearanceStoresTest*' --tests '*GroupedSettingsTest*'
 ./gradlew :app:recordRoborazziDebug --tests 'dev.hfps.reveal.ui.settings.*' --tests 'dev.hfps.reveal.ui.sync.*'
 adb -s emulator-<port> shell am instrument -w -e class dev.hfps.reveal.settings.SettingsHubFlowTest dev.hfps.reveal.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
@@ -1158,7 +1175,7 @@ dated by a file/sidecar/hand-off time, pushed with `baseRev` 0; `invalid` = refu
 rating/flag/label are ignored then (`SyncStore.cullingInRecords`). Device identity (Hoard ADR 0017):
 `account/ClientDevice` (app id with variant from the package), `PATCH /v1/device` with `features: ["culling"]` before
 any photo record push (`SyncEngine.report`), pairing candidates -> `SyncRepository.pairCandidates` (the "same phone?"
-question), `thisDevice()` / `claim()`, Settings -> Photo server -> This device (`feature/settings/sync/ThisDeviceScreen.kt`,
+question), `thisDevice()` / `claim()`, Settings -> Photo server -> This phone (`feature/settings/sync/ThisDeviceScreen.kt`,
 goldens `phone_this_device*`, `phone_same_phone_dark`). Hand-off values equal to the server's cached value are not
 pushed; `EXTRA_CULLING` may carry `ratingModifiedAt`/`flagModifiedAt`/`labelModifiedAt`.
 Edited previews (Hoard ADR 0020, `features` `edits`, hoard-server 0.9.0): `engine/EditPreviews` in the blob job

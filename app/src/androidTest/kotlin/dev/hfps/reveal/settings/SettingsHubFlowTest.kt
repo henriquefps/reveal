@@ -4,15 +4,15 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.LocaleList
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.google.common.truth.Truth.assertThat
@@ -87,7 +87,7 @@ class SettingsHubFlowTest {
             SettingsEntry.EDITING to EditingTags.SCREEN,
             SettingsEntry.ABOUT to AboutTags.SCREEN,
         )
-        assertThat(screens.keys).containsExactlyElementsIn(SettingsEntry.entries)
+        assertThat(screens.keys).containsExactlyElementsIn(SettingsEntry.entries.filter { it.parent == null })
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.openSettings()
             for ((entry, screen) in screens) {
@@ -99,7 +99,14 @@ class SettingsHubFlowTest {
             compose.openEntry(SettingsEntry.BACKUP, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(BackupTags.PAIR), TIMEOUT_MS)
             compose.onNodeWithTag(BackupTags.PAIR).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.PAIR_OPEN), TIMEOUT_MS)
+            compose.onNodeWithTag(SyncTags.PAIR_OPEN).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.LINK), TIMEOUT_MS)
+            // Back closes the sheet, then returns to Backup and sync, then to the list.
+            Espresso.pressBack()
+            compose.waitUntilDoesNotExist(hasTestTag(SyncTags.PAIR_SHEET), TIMEOUT_MS)
+            Espresso.pressBack()
+            compose.waitUntilAtLeastOneExists(hasTestTag(BackupTags.PAIR), TIMEOUT_MS)
             compose.backTo(SettingsTags.SCREEN)
             compose.openEntry(SettingsEntry.FOLDERS, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(FoldersTags.GALLERY), TIMEOUT_MS)
@@ -113,7 +120,7 @@ class SettingsHubFlowTest {
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SYNC_STATUS), TIMEOUT_MS)
             compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.SCREEN), TIMEOUT_MS)
-            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.SCAN), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.PAIR_OPEN), TIMEOUT_MS)
             // Back returns to the library, not to the hub (it was never opened).
             compose.backTo()
         }
@@ -123,18 +130,19 @@ class SettingsHubFlowTest {
     fun themeAppliesAtOnceAndSurvivesRecreation() {
         ActivityScenario.launch(MainActivity::class.java).use { scenario ->
             compose.openSettings(SettingsEntry.APPEARANCE, TIMEOUT_MS)
-            choose(AppearanceTags.THEME, AppearanceTags.theme(ThemeMode.Dark))
+            chooseTheme(AppearanceTags.theme(ThemeMode.Dark))
             compose.waitUntil(TIMEOUT_MS) { backgroundIsDark() == true }
             assertThat(access.themeModes().mode.value).isEqualTo(ThemeMode.Dark)
 
             scenario.recreate()
             compose.waitUntilAtLeastOneExists(hasTestTag(AppearanceTags.SCREEN), TIMEOUT_MS)
-            var dark = ""
-            scenario.onActivity { dark = it.getString(R.string.appearance_theme_dark) }
-            compose.waitUntilAtLeastOneExists(hasTestTag(AppearanceTags.THEME) and hasState(dark), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(
+                hasTestTag(AppearanceTags.theme(ThemeMode.Dark)) and isSelected(),
+                TIMEOUT_MS,
+            )
             assertThat(backgroundIsDark()).isTrue()
 
-            choose(AppearanceTags.THEME, AppearanceTags.theme(ThemeMode.Light))
+            chooseTheme(AppearanceTags.theme(ThemeMode.Light))
             compose.waitUntil(TIMEOUT_MS) { backgroundIsDark() == false }
             assertThat(access.themeModes().mode.value).isEqualTo(ThemeMode.Light)
         }
@@ -169,15 +177,18 @@ class SettingsHubFlowTest {
         }
     }
 
-    /** Opens the dropdown tagged [field] and picks the option tagged [option]. */
+    private fun chooseTheme(option: String) {
+        compose.waitUntilAtLeastOneExists(hasTestTag(option), TIMEOUT_MS)
+        compose.onNodeWithTag(option).performClick()
+    }
+
+    /** Opens the row tagged [field] and picks [option] in its sheet. */
     private fun choose(field: String, option: String) {
         compose.waitUntilAtLeastOneExists(hasTestTag(field), TIMEOUT_MS)
         compose.onNodeWithTag(field).performClick()
         compose.waitUntilAtLeastOneExists(hasTestTag(option), TIMEOUT_MS)
         compose.onNodeWithTag(option).performClick()
     }
-
-    private fun hasState(value: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, value)
 
     /** A string resolved through the application context, as the app's singletons and workers do. */
     private fun appString(id: Int): String {

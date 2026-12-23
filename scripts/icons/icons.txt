@@ -119,3 +119,5 @@ push-pin
 lock
 upload
 shield-check
+link-break
+arrow-up-right

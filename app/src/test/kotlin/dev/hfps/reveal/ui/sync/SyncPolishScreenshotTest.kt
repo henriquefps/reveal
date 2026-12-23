@@ -26,7 +26,6 @@ import dev.hfps.reveal.data.storage.StorageUsage
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.ConflictChoice
 import dev.hfps.reveal.feature.library.ConflictContent
-import dev.hfps.reveal.feature.settings.storage.StorageContent
 import dev.hfps.reveal.feature.settings.storage.StorageUiState
 import dev.hfps.reveal.sync.engine.ConflictPair
 import dev.hfps.reveal.sync.engine.ConflictSide
@@ -36,7 +35,10 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** FIX/W goldens: the conflict chooser and Settings -> Storage. Fictional device names, synthetic pictures. */
+/**
+ * FIX/W goldens: the conflict chooser (Settings -> Storage is in `SettingsScreenshotTest`). Fictional device names,
+ * synthetic pictures.
+ */
 internal object PolishSamples {
     private const val NOW = 1_762_851_600_000L
 
@@ -120,10 +122,6 @@ abstract class PolishScreenshotBase(private val device: String) {
             }
         }
     }
-
-    protected fun storage(name: String, dark: Boolean, state: StorageUiState = PolishSamples.storage) = shoot(name) {
-        RevealTheme(darkTheme = dark) { StorageContent(state, onBack = {}, onMaxBytes = {}, onClear = {}) }
-    }
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -133,16 +131,6 @@ class PhonePolishScreenshotTest : PolishScreenshotBase("phone") {
     @Test fun conflictChooserDark() = chooser("conflict_chooser_dark", dark = true, dialog = false)
 
     @Test fun conflictChooserLight() = chooser("conflict_chooser_light", dark = false, dialog = false)
-
-    @Test fun storageLight() = storage("storage_light", dark = false)
-
-    @Test fun storageDark() = storage("storage_dark", dark = true)
-
-    @Test fun storageFreed() = storage(
-        "storage_freed_dark",
-        dark = true,
-        PolishSamples.storage.copy(freed = 1_336_000_000),
-    )
 }
 
 @RunWith(AndroidJUnit4::class)
@@ -150,6 +138,4 @@ class PhonePolishScreenshotTest : PolishScreenshotBase("phone") {
 @Config(sdk = [35], qualifiers = "w1280dp-h800dp-hdpi")
 class TabletPolishScreenshotTest : PolishScreenshotBase("tablet") {
     @Test fun conflictChooserDark() = chooser("conflict_chooser_dark", dark = true, dialog = true)
-
-    @Test fun storageDark() = storage("storage_dark", dark = true)
 }

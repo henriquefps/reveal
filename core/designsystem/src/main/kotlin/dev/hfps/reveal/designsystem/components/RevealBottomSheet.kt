@@ -71,4 +71,4 @@ fun RevealBottomSheet(
 
 /** From this window width the sheet is a dialog (the editor's and library's tablet layouts start here too). */
 val DialogMinWidth = 840.dp
-private val DialogMaxWidth = 560.dp
+internal val DialogMaxWidth = 560.dp

@@ -53,14 +53,14 @@ example `#1c1c1e` has a blue offset, so it is not zero chroma and is not used.
 
 Inter 4.1 variable font (SIL OFL; licence file in `core/designsystem/fonts`, row in `docs/licences.md`) bundled as
 `res/font/inter_variable.ttf` (880 KB), weights through `FontVariation.weight`. Scale in sp: eyebrow 12 medium +0.08em,
-UI 14, body 15, body-large 16, title 18 semibold, numbers 20/24 semibold, values 14; all numeric styles use
+UI 14, small 13/18 (a row's second line, footnotes, a sheet's subtitle), body 15, body-large 16, title 18 semibold, numbers 20/24 semibold, values 14; all numeric styles use
 `fontFeatureSettings = "tnum"`; mono is the system monospace at 13/12. Every Material 3 style is mapped onto the
 scale so stock components never fall under 12sp (M3's default `labelSmall` is 11sp). Uppercase happens only in the
 `Eyebrow` composable.
 
 ## Shapes
 
-Cards 16 dp (0.75rem base, rounded-xl), controls 10 dp, chips fully round, sheets 16 dp top corners.
+Cards 16 dp (0.75rem base, rounded-xl), groups of rows 12 dp, controls 10 dp, chips fully round, sheets 16 dp top corners.
 
 ## Icons: generator, not a Compose port
 
@@ -79,10 +79,39 @@ in two weights. Decision: `scripts/icons/generate_icons.py` (Python 3, no depend
 `RevealScaffold` (top bar on `background` + ONE card, 8 dp side/bottom margins, 16 dp radius, hairline border,
 edge-to-edge insets via `safeDrawing`), `RevealTopBar` (56 dp, no bottom border), `RevealIconButton` (48 dp target,
 content description + long-press tooltip), `PrimaryButton`/`SecondaryButton`/`GhostButton` (44 dp min, 10 dp radius),
-`RevealChip`, `RevealListRow` (56 dp min), `Eyebrow`, `RevealBottomSheet` (Material modal sheet with drag handle and
-hfps radius), `RevealDropdown` (a single choice as an outlined field that opens a Material `DropdownMenu` in `card`
-colours: label above, help line below, the chosen option ticked; TalkBack reads one node, "label, value, drop-down
-list"; used by Settings › Appearance and language). Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `tween`s, so every change is interruptible).
+`RevealChip`, `RevealListRow` (56 dp min), `Eyebrow` (`maxLines`), `RevealBottomSheet` (Material modal sheet with drag
+handle and hfps radius). Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `tween`s, so every change is interruptible).
+
+## Grouped structure (lists, settings, sheets)
+
+Lists, settings pages and bottom sheets use Hoard's grouped components (`android/core/designsystem` there) under the
+same names, on Reveal's theme objects:
+
+- `HfpsGroupedScaffold(topBar)`: one scrolling column on `background` (16 dp sides, at most 640 dp wide, centred).
+- `HfpsGroup(title, footnote, action, cardModifier)`: an optional eyebrow heading, one `card` of rows with a hairline
+  border and the `group` radius (12 dp), an optional `HfpsFootnote` (13/18, muted). The group draws the dividers, inset
+  to where each row's text starts (`DividerInset`).
+- Rows, at least 48 dp: `HfpsListRow` (leading icon or `leading`, title, `value` muted at the end, `RowMark.Screen`
+  chevron or `RowMark.External`, `RowTone.Action` in the accent, `RowTone.Danger` in red, `trailing`, `supporting`
+  content under the title); `HfpsSwitchRow` (the whole row toggles); `HfpsChoiceRow` (a check mark on the chosen one,
+  in a group with `cardModifier = Modifier.selectableGroup()`). Above 130 % font (`LARGE_FONT_SCALE`) a row's value goes
+  under its title, uncut. Reveal adds `enabled` to `HfpsListRow` (false mutes the row and announces it disabled: a busy
+  action, a setting that does not apply), and a row without `onClick` is one TalkBack item.
+- `HfpsBottomSheet(title, subtitle)`: a 36 x 4 handle, 16 dp radius, its body on `background` with 16 dp sides. It opens
+  fully expanded; from `DialogMinWidth` (840 dp) it is a centred dialog. **It does not scroll by itself**: content that
+  can be taller than the window goes in a `Column(Modifier.weight(1f, fill = false).verticalScroll(...))` or a lazy
+  list, with `HfpsSheetActions` (cancel first, confirm last) under it.
+- `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
+  `ConfirmDialog`), its button red when `destructive`.
+
+What the rows say: a title and its value. A choice is one row that opens a sheet with its options, applied on tap. No
+intros and no subtitles on a page; a sentence stays only for a loss, an exposure or something broken, and what is worth
+explaining is in the sheet where the user decides (ADR 0028 E). A destructive action is alone in the last group and is
+confirmed in a sheet.
+
+The library's and the editor's sheets move to these components with ADR 0028 B and C; the last of them removes
+`RevealBottomSheet`, `RevealListRow`, `RevealRowDivider` and the other old pieces once nothing calls them. Component
+goldens: `:core:designsystem` `gallery/GroupedScreenshots.kt` (`phone_grouped*`, `tablet_grouped*`).
 
 ## RevealSlider (M1)
 

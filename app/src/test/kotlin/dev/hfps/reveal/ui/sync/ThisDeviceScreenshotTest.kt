@@ -6,15 +6,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.hfps.reveal.designsystem.theme.RevealTheme
-import dev.hfps.reveal.feature.settings.sync.PhotoServerContent
-import dev.hfps.reveal.feature.settings.sync.SyncActions
-import dev.hfps.reveal.feature.settings.sync.SyncUiState
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceActions
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceContent
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceState
-import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.ThisDevice
-import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.api.DeviceCandidate
 import dev.hfps.reveal.sync.api.DeviceEntry
 import dev.hfps.reveal.sync.api.PhysicalDevice
@@ -50,7 +45,13 @@ internal object DeviceSamples {
     )
 
     val olderServer =
-        ThisDevice(supported = false, deviceId = "d1", name = "Galaxy S24 Ultra", app = null, model = null)
+        ThisDevice(
+            supported = false,
+            deviceId = "d1",
+            name = "Galaxy S24 Ultra",
+            app = "reveal",
+            model = "samsung SM-S928B",
+        )
 
     val samePhone = listOf(DeviceCandidate("h1", "Galaxy S24 Ultra", "model", listOf(hoard)))
 }
@@ -73,7 +74,6 @@ abstract class ThisDeviceScreenshotBase(private val device: String) {
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [35], qualifiers = "w390dp-h844dp-xhdpi")
 class PhoneThisDeviceScreenshotTest : ThisDeviceScreenshotBase("phone") {
-    @Test fun groupedDark() = device("this_device_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.grouped))
 
     @Test fun aloneLight() = device("this_device_light", dark = false, ThisDeviceState.Loaded(DeviceSamples.alone))
 
@@ -81,26 +81,4 @@ class PhoneThisDeviceScreenshotTest : ThisDeviceScreenshotBase("phone") {
         device("this_device_older_server_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.olderServer))
 
     @Test fun unreachable() = device("this_device_unreachable_dark", dark = true, ThisDeviceState.Unreachable)
-
-    @Test fun samePhoneQuestion() = shoot("same_phone_dark") {
-        val now = 1_762_851_600_000L
-        RevealTheme(darkTheme = true) {
-            PhotoServerContent(
-                SyncUiState(
-                    account = SyncAccount("https://photos.example.org", "858e1b9d", "Home server", "d1", now),
-                    status = SyncStatus(lastSyncAt = null),
-                    samePhone = DeviceSamples.samePhone,
-                ),
-                SyncActions(),
-                now = now,
-            )
-        }
-    }
-}
-
-@RunWith(AndroidJUnit4::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [35], qualifiers = "w1280dp-h800dp-hdpi")
-class TabletThisDeviceScreenshotTest : ThisDeviceScreenshotBase("tablet") {
-    @Test fun groupedDark() = device("this_device_dark", dark = true, ThisDeviceState.Loaded(DeviceSamples.grouped))
 }

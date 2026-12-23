@@ -10,6 +10,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -25,16 +28,14 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.hfps.reveal.data.handoff.GalleryAccess
 import dev.hfps.reveal.data.handoff.GalleryAccessState
 import dev.hfps.reveal.data.library.LibraryRepository
-import dev.hfps.reveal.designsystem.components.RevealListRow
-import dev.hfps.reveal.designsystem.components.RevealScaffold
-import dev.hfps.reveal.designsystem.components.RevealTopBar
-import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.feature.settings.Hint
-import dev.hfps.reveal.feature.settings.NavigationRow
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.RowMark
+import dev.hfps.reveal.feature.settings.ChoiceRow
+import dev.hfps.reveal.feature.settings.InfoSheet
 import dev.hfps.reveal.feature.settings.R
-import dev.hfps.reveal.feature.settings.SectionTitle
-import dev.hfps.reveal.feature.settings.SettingsBody
-import dev.hfps.reveal.feature.settings.SwitchRow
+import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.work.SyncScheduler
 import javax.inject.Inject
@@ -54,7 +55,7 @@ data class BackupFolder(
     val coveredByHoard: Boolean = false,
 )
 
-/** Everything "Folders and photo access" shows. */
+/** Everything "Folders and access" shows. */
 @Immutable
 data class FoldersUiState(
     val paired: Boolean = false,
@@ -64,10 +65,10 @@ data class FoldersUiState(
     val gallery: GalleryAccessState = GalleryAccessState.NONE,
 )
 
-/** What "Folders and photo access" can ask for. */
+/** What "Folders and access" can ask for. */
 @Immutable
 data class FoldersActions(
-    val onBack: () -> Unit = {},
+    val onBack: (() -> Unit)? = {},
     val onFolderBackup: (Long, Boolean) -> Unit = { _, _ -> },
     val onGallery: () -> Unit = {},
     /** Not paired: opens "Photo server". */
@@ -76,15 +77,19 @@ data class FoldersActions(
     val onBackup: () -> Unit = {},
 )
 
-/** Test tags of "Folders and photo access". */
+/** Test tags of "Folders and access". */
 object FoldersTags {
     const val SCREEN = "folders_screen"
     const val GALLERY = "folders_gallery"
+    const val GALLERY_OPEN = "folders_gallery_open"
     const val PAIR = "folders_pair"
     const val BACKUP = "folders_backup"
     const val NONE = "folders_none"
 
     fun folder(id: Long) = "sync_folder_$id"
+
+    /** An option of a folder's sheet: everything, or only the photos you edit. */
+    fun mode(everything: Boolean) = "sync_folder_mode_$everything"
 }
 
 @HiltViewModel
@@ -112,7 +117,7 @@ class FoldersAccessViewModel @Inject constructor(
         FoldersUiState(paired = sync.account.value != null, gallery = gallery.state.value),
     )
 
-    /** The same switch as the library's Manage folders sheet: one source of truth, [LibraryRepository.setBackup]. */
+    /** The same choice as the library's Manage folders sheet: one source of truth, [LibraryRepository.setBackup]. */
     fun setFolderBackup(id: Long, backup: Boolean) {
         viewModelScope.launch {
             library.setBackup(id, backup)
@@ -139,7 +144,7 @@ class FoldersAccessViewModel @Inject constructor(
 
 @Composable
 fun FoldersAccessScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onServer: () -> Unit,
     onBackup: () -> Unit,
     modifier: Modifier = Modifier,
@@ -181,97 +186,148 @@ private fun appSettings(context: Context) = Intent(
     Uri.fromParts("package", context.packageName, null),
 ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-/** Stateless "Folders and photo access" (screenshots, tests). */
+/** Stateless "Folders and access" (screenshots, tests). */
 @Composable
 fun FoldersAccessContent(state: FoldersUiState, actions: FoldersActions, modifier: Modifier = Modifier) {
-    RevealScaffold(
-        modifier = modifier.testTag(FoldersTags.SCREEN),
-        topBar = {
-            RevealTopBar(
-                title = stringResource(R.string.folders_title),
-                onBack = actions.onBack,
-                backContentDescription = stringResource(R.string.settings_back),
-            )
-        },
+    SettingsPage(
+        title = stringResource(R.string.folders_title),
+        onBack = actions.onBack,
+        tag = FoldersTags.SCREEN,
+        modifier = modifier,
     ) {
-        SettingsBody {
-            SectionTitle(stringResource(R.string.sync_section_folders), first = true)
+        // Not paired, or originals off: a single row that names itself.
+        val modes = state.paired && state.originals
+        HfpsGroup(title = if (modes) stringResource(R.string.sync_section_folders) else null) {
             FolderModes(state, actions)
-
-            SectionTitle(stringResource(R.string.settings_gallery))
-            Hint(stringResource(R.string.folders_gallery_hint))
-            NavigationRow(
-                title = stringResource(R.string.settings_gallery),
-                subtitle = stringResource(
-                    when (state.gallery) {
-                        GalleryAccessState.FULL -> R.string.settings_gallery_full
-                        GalleryAccessState.PARTIAL -> R.string.settings_gallery_partial
-                        GalleryAccessState.NONE -> R.string.settings_gallery_off
-                    },
-                ),
-                icon = PhosphorRegular.Image,
-                onClick = actions.onGallery,
-                tag = FoldersTags.GALLERY,
-            )
         }
+        HfpsGroup { GalleryRow(state.gallery, actions.onGallery) }
     }
 }
 
-/** Each folder's mode, or why there is no choice yet (not paired, originals off, no folders). */
+/** Whether Reveal may read the gallery; its sheet says what for and opens Android's screen. */
+@Composable
+private fun GalleryRow(access: GalleryAccessState, onOpen: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    HfpsListRow(
+        title = stringResource(R.string.settings_gallery),
+        value = stringResource(
+            when (access) {
+                GalleryAccessState.FULL -> R.string.settings_gallery_full
+                GalleryAccessState.PARTIAL -> R.string.settings_gallery_partial
+                GalleryAccessState.NONE -> R.string.settings_gallery_off
+            },
+        ),
+        mark = RowMark.Screen,
+        onClick = { open = true },
+        modifier = Modifier.testTag(FoldersTags.GALLERY),
+    )
+    if (open) {
+        GallerySheet(
+            access,
+            onConfirm = {
+                open = false
+                onOpen()
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** What the access is for, before Android's screen. */
+@Composable
+private fun GallerySheet(access: GalleryAccessState, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = stringResource(R.string.settings_gallery),
+        body = stringResource(R.string.folders_gallery_hint),
+        confirmLabel = stringResource(
+            if (access ==
+                GalleryAccessState.FULL
+            ) {
+                R.string.folders_gallery_settings
+            } else {
+                R.string.folders_gallery_allow
+            },
+        ),
+        cancelLabel = stringResource(R.string.sync_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmModifier = Modifier.testTag(FoldersTags.GALLERY_OPEN),
+    )
+}
+
+/** A row per folder with its mode, or what is off that makes the modes pointless (not paired, originals off). */
 @Composable
 private fun FolderModes(state: FoldersUiState, actions: FoldersActions) {
     when {
-        !state.paired -> {
-            Hint(stringResource(R.string.folders_not_paired))
-            NavigationRow(
-                title = stringResource(R.string.server_title),
-                subtitle = stringResource(R.string.hub_server_off),
-                icon = PhosphorRegular.Lock,
-                onClick = actions.onServer,
-                tag = FoldersTags.PAIR,
-            )
-        }
+        !state.paired -> HfpsListRow(
+            title = stringResource(R.string.server_title),
+            value = stringResource(R.string.hub_server_off),
+            mark = RowMark.Screen,
+            onClick = actions.onServer,
+            modifier = Modifier.testTag(FoldersTags.PAIR),
+        )
 
-        !state.originals -> {
-            Hint(stringResource(R.string.folders_originals_off))
-            NavigationRow(
-                title = stringResource(R.string.backup_title),
-                subtitle = stringResource(R.string.hub_backup_subtitle),
-                icon = PhosphorRegular.Upload,
-                onClick = actions.onBackup,
-                tag = FoldersTags.BACKUP,
-            )
-        }
+        !state.originals -> HfpsListRow(
+            title = stringResource(R.string.sync_originals),
+            value = stringResource(R.string.settings_off),
+            mark = RowMark.Screen,
+            onClick = actions.onBackup,
+            modifier = Modifier.testTag(FoldersTags.BACKUP),
+        )
 
-        else -> {
-            Hint(stringResource(R.string.sync_folders_hint))
-            if (state.folders.isEmpty()) {
-                Hint(stringResource(R.string.folders_none), Modifier.testTag(FoldersTags.NONE))
-            }
-            for (folder in state.folders) FolderBackupRow(folder, actions)
-        }
+        state.folders.isEmpty() -> HfpsListRow(
+            title = stringResource(R.string.folders_none),
+            modifier = Modifier.testTag(FoldersTags.NONE),
+        )
+
+        else -> for (folder in state.folders) FolderBackupRow(folder, actions)
     }
 }
 
-/** One folder's backup mode: a switch, or "Backed up by Hoard" (read only) when Hoard's phone backup covers it. */
+/** One folder's backup mode; "By Hoard" (its sheet says what that means) when Hoard's phone backup covers it (R1). */
 @Composable
 private fun FolderBackupRow(folder: BackupFolder, actions: FoldersActions) {
     if (folder.coveredByHoard) {
-        // Hoard's phone backup covers it (R1): its originals are left to Hoard, no choice to make here.
-        RevealListRow(
+        var open by rememberSaveable(folder.id) { mutableStateOf(false) }
+        HfpsListRow(
             title = folder.name,
-            subtitle = stringResource(R.string.sync_folder_hoard),
-            icon = PhosphorRegular.CloudCheck,
+            value = stringResource(R.string.sync_folder_hoard),
+            mark = RowMark.Screen,
+            onClick = { open = true },
             modifier = Modifier.testTag(FoldersTags.folder(folder.id)),
         )
+        if (open) InfoSheet(folder.name, stringResource(R.string.sync_folder_hoard_note), onDismiss = { open = false })
         return
     }
-    // On = "Everything", off = "Only photos you edit" (the default for new folders, FIX/V).
-    SwitchRow(
+    BackupModeRow(
         title = folder.name,
-        subtitle = stringResource(if (folder.backup) R.string.sync_folder_everything else R.string.sync_folder_edited),
-        checked = folder.backup,
+        everything = folder.backup,
         onChange = { actions.onFolderBackup(folder.id, it) },
         tag = FoldersTags.folder(folder.id),
     )
 }
+
+/** Which originals of a folder (or of other apps' photos) are backed up: the edited photos', or every photo's. */
+@Composable
+internal fun BackupModeRow(
+    title: String,
+    everything: Boolean,
+    onChange: (Boolean) -> Unit,
+    tag: String,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) = ChoiceRow(
+    title = title,
+    options = listOf(false, true),
+    selected = everything,
+    label = { stringResource(if (it) R.string.sync_folder_everything else R.string.sync_folder_edited) },
+    detail = {
+        stringResource(if (it) R.string.sync_folder_everything_detail else R.string.sync_folder_edited_detail)
+    },
+    hint = stringResource(R.string.sync_folders_hint),
+    onSelect = onChange,
+    tag = tag,
+    optionTag = FoldersTags::mode,
+    enabled = enabled,
+    modifier = modifier,
+)

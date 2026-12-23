@@ -148,6 +148,9 @@ class DeviceIdentityTest {
         val device = runBlocking { reveal.thisDevice() }!!
         assertThat(device.supported).isFalse()
         assertThat(device.deviceId).isEqualTo(account.deviceId)
+        // The app and the model are what this installation knows of itself.
+        assertThat(device.app).isEqualTo("reveal")
+        assertThat(device.model).isNotEmpty()
     }
 
     @Test

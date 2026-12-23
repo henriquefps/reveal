@@ -128,14 +128,15 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   and, while paired, Sync (Synced, Not synced), each choice with its count. OR within a group, AND across groups. The
   last combination is remembered. Unreadable photos keep their in-place "Unavailable" placeholder (no filter).
 - Empty states with a single clear action ("Add a folder", "Open from Hoard").
-- Settings: a hub of short entries inside the card, the structure of Hoard's Configurações. Each row (Phosphor icon,
-  title, one-line subtitle, caret) opens its own screen; Back returns to the hub. Entries, top to bottom: Photo server
-  (pairing, status, Sync now, This device, Unpair; subtitle "Paired with <server> · last sync"), Backup and sync (what
-  goes to the server, and when), Folders and photo access (each folder's backup mode, gallery access), Cache and
-  storage, Appearance and language (dropdowns: theme System / Light / Dark, applied at once, the editor stays dark;
-  language System / English / Português (Brasil), the app's own language), Editing and XMP (XMP sidecars, author and
-  copyright), About (version, privacy, licences). Screens are one column, at most 720 dp wide, centred on tablets.
-  Doors from elsewhere land on the screen directly: the sync badge and the hand-off sheet's Pair on Photo server.
+- Settings (ADR 0028 E): a list of pages (Photo server, Backup and sync, Folders and access, Cache and storage;
+  Appearance and language, Editing and XMP; About), each a row with its icon and, where one value sums the page up, that
+  value. A row on a page is a title and its value; a choice or a text is one row that opens a sheet, applied on tap (a
+  text with Save); on/off is a switch; the theme is a segmented control. No intros and no subtitles: a sentence stays
+  only for a loss (Unpair), an exposure (plain HTTP) or something broken (a failed sync); the rest is in the sheet where
+  the user decides. A destructive action (Unpair) is alone at the end, in red, and confirmed in a sheet; Clear cache asks
+  too, in the accent colour. Every page fits a phone without
+  scrolling, except folders and licences, which grow. From 840 dp the list and the page are side by side, the first page
+  selected.
 - Export: a bottom sheet on phones (format, size, quality, metadata, destination, export preset) with
   a live estimated file size; progress in the sheet and a notification for batches.
 

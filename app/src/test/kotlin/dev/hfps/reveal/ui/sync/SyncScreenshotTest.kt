@@ -4,9 +4,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.reveal.data.db.PhotoRow
-import dev.hfps.reveal.data.model.PhotoFormat
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.LibraryActions
@@ -53,11 +54,7 @@ class SyncScreenshotTest {
         ),
     )
 
-    @Test fun unpaired() = shoot("phone_unpaired_light") {
-        RevealTheme(darkTheme = false) { PhotoServerContent(SyncUiState(), SyncActions(), now = now) }
-    }
-
-    @Test fun pairFailed() = shoot("phone_pair_failed_dark") {
+    @Test fun pairFailed() = shootScreen("phone_pair_failed_dark") {
         RevealTheme(darkTheme = true) {
             PhotoServerContent(
                 SyncUiState(pairing = PairingState.Failed(PairProblem.INVALID_TOKEN)),
@@ -65,10 +62,6 @@ class SyncScreenshotTest {
                 now = now,
             )
         }
-    }
-
-    @Test fun pairedLight() = shoot("phone_paired_light") {
-        RevealTheme(darkTheme = false) { PhotoServerContent(paired, SyncActions(), now = now) }
     }
 
     @Test fun pairedProblemDark() = shoot("phone_paired_problem_dark") {
@@ -81,27 +74,7 @@ class SyncScreenshotTest {
         }
     }
 
-    @Test fun keyReuseDark() = shoot("phone_key_reuse_dark") {
-        RevealTheme(darkTheme = true) {
-            PhotoServerContent(
-                paired.copy(pairing = PairingState.ConfirmKeyReuse("203.0.113.7", protected = false)),
-                SyncActions(),
-                now = now,
-            )
-        }
-    }
-
-    @Test fun switchServerDark() = shoot("phone_switch_server_dark") {
-        RevealTheme(darkTheme = true) {
-            PhotoServerContent(
-                paired.copy(pairing = PairingState.ConfirmSwitch("Studio NAS", "Pixel 8")),
-                SyncActions(),
-                now = now,
-            )
-        }
-    }
-
-    @Test fun pairedElsewhereLight() = shoot("phone_paired_elsewhere_light") {
+    @Test fun pairedElsewhereLight() = shootScreen("phone_paired_elsewhere_light") {
         RevealTheme(darkTheme = false) {
             PhotoServerContent(
                 paired.copy(pairing = PairingState.Failed(PairProblem.PAIRED_ELSEWHERE)),
@@ -138,6 +111,14 @@ class SyncScreenshotTest {
             photoCount = rows.size,
         )
         RevealTheme(darkTheme = true) { LibraryContent(state, LibraryActions(), LibrarySamples.thumbnails) }
+    }
+
+    /** With a sheet open: the whole screen (the sheet is its own window). */
+    @OptIn(ExperimentalRoborazziApi::class)
+    private fun shootScreen(name: String, content: @Composable () -> Unit) {
+        composeRule.setContent(content)
+        composeRule.waitForIdle()
+        captureScreenRoboImage("src/test/screenshots/sync/$name.png")
     }
 
     private fun shoot(name: String, content: @Composable () -> Unit) {

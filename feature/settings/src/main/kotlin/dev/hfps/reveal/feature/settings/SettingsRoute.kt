@@ -2,52 +2,27 @@ package dev.hfps.reveal.feature.settings
 
 import kotlinx.serialization.Serializable
 
-/** Settings: the hub of short entries, each opening its own screen (see [SettingsEntry]). */
+/**
+ * Settings: the list of its pages ([SettingsEntry]), or [page] (an entry's name) opened directly. One destination holds
+ * the list and the pages, so that a wide window shows them side by side and turning the device loses nothing.
+ */
 @Serializable
-data object SettingsRoute
-
-/** "Photo server": pairing, status, Sync now, This device, Unpair (ADR 0018). */
-@Serializable
-data object PhotoServerRoute
-
-/** "Backup and sync": what goes to the server, and when (ADR 0018). */
-@Serializable
-data object BackupSyncRoute
-
-/** "Folders and photo access": what each folder backs up, gallery access (ADR 0011, ADR 0018). */
-@Serializable
-data object FoldersAccessRoute
-
-/** "Cache and storage" (ADR 0018 amendment FIX/W). */
-@Serializable
-data object StorageRoute
-
-/** "Appearance and language": theme and app language. */
-@Serializable
-data object AppearanceRoute
-
-/** "Editing and XMP": edits from XMP sidecars (ADR 0026), author and copyright in exports (ADR 0009). */
-@Serializable
-data object EditingRoute
-
-/** "This device" inside Photo server (Hoard ADR 0017, Reveal ADR 0027). */
-@Serializable
-data object ThisDeviceRoute
+data class SettingsRoute(val page: String? = null)
 
 /**
- * The places outside Settings that open one of its screens directly. [route] is where each lands; a new door names
- * the screen here, never a route of its own.
+ * The places outside Settings that open one of its pages directly. [page] is where each lands; a new door names the
+ * page here, never a route of its own.
  */
-enum class SettingsLink {
+enum class SettingsLink(val page: SettingsEntry) {
     /** The library's sync status badge. */
-    SYNC_STATUS,
+    SYNC_STATUS(SettingsEntry.SERVER),
 
     /** "Pair" in the hand-off sheet for server photos (ADR 0011 "Amendment W3/H"). */
-    PAIR,
+    PAIR(SettingsEntry.SERVER),
+
+    /** About in the library's menu. */
+    ABOUT(SettingsEntry.ABOUT),
     ;
 
-    val route: Any
-        get() = when (this) {
-            SYNC_STATUS, PAIR -> PhotoServerRoute
-        }
+    val route: SettingsRoute get() = SettingsRoute(page.name)
 }

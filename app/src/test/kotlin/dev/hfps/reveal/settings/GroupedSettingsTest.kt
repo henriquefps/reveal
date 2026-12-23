@@ -1,6 +1,20 @@
 package dev.hfps.reveal.settings
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
@@ -8,24 +22,37 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
+import dev.hfps.reveal.data.storage.StorageKind
+import dev.hfps.reveal.data.storage.StorageUsage
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.designsystem.theme.ThemeMode
 import dev.hfps.reveal.feature.settings.SettingsContent
 import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.SettingsHubState
+import dev.hfps.reveal.feature.settings.SettingsLink
+import dev.hfps.reveal.feature.settings.SettingsPanes
+import dev.hfps.reveal.feature.settings.SettingsTags
 import dev.hfps.reveal.feature.settings.appearance.AppearanceActions
 import dev.hfps.reveal.feature.settings.appearance.AppearanceContent
 import dev.hfps.reveal.feature.settings.appearance.AppearanceTags
 import dev.hfps.reveal.feature.settings.appearance.AppearanceUiState
 import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
+import dev.hfps.reveal.feature.settings.editing.EditingContent
+import dev.hfps.reveal.feature.settings.editing.EditingTags
 import dev.hfps.reveal.feature.settings.storage.StorageContent
 import dev.hfps.reveal.feature.settings.storage.StorageTags
 import dev.hfps.reveal.feature.settings.storage.StorageUiState
@@ -38,19 +65,25 @@ import dev.hfps.reveal.feature.settings.sync.SyncActions
 import dev.hfps.reveal.feature.settings.sync.SyncTags
 import dev.hfps.reveal.feature.settings.sync.SyncUiState
 import dev.hfps.reveal.sync.PairProblem
+import dev.hfps.reveal.sync.SyncProblem
+import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.account.SyncOptions
+import dev.hfps.reveal.ui.about.AboutContent
+import dev.hfps.reveal.ui.about.PrivacyContent
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
- * The grouped Settings pages keep every behaviour of the old ones: the hub's values, choice rows instead of dropdowns,
- * switch rows, and the destructive actions confirmed in sheets (ADR 0005 "Grouped structure").
+ * Settings (ADR 0028 E): the list's values and pages, side by side on a wide window; choices and texts applied from
+ * their sheets; destructive actions confirmed in theirs; every page whole on the phone.
  */
 @RunWith(AndroidJUnit4::class)
-@Config(sdk = [35], qualifiers = "en-w384dp-h1200dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = "en-w384dp-h832dp")
 class GroupedSettingsTest {
     @get:Rule
     val compose = createComposeRule()
@@ -69,6 +102,8 @@ class GroupedSettingsTest {
                 SettingsHubState(
                     server = "Home server",
                     storageBytes = 2_000_000,
+                    theme = ThemeMode.Dark,
+                    version = "1.2.3",
                 ),
                 onBack = {},
                 onEntry = { opened += it },
@@ -76,8 +111,11 @@ class GroupedSettingsTest {
         }
         compose.onNodeWithTag(SettingsEntry.SERVER.tag).assertExistsWithText("Home server")
         compose.onNodeWithTag(SettingsEntry.STORAGE.tag).assertExistsWithText("2.0 MB")
-        for (entry in SettingsEntry.entries) compose.onNodeWithTag(entry.tag).performScrollTo().performClick()
-        assertThat(opened).containsExactlyElementsIn(SettingsEntry.entries).inOrder()
+        compose.onNodeWithTag(SettingsEntry.APPEARANCE.tag).assertExistsWithText("Dark")
+        compose.onNodeWithTag(SettingsEntry.ABOUT.tag).assertExistsWithText("1.2.3")
+        val listed = SettingsEntry.entries.filter { it.parent == null }
+        for (entry in listed) compose.onNodeWithTag(entry.tag).performScrollTo().performClick()
+        assertThat(opened).containsExactlyElementsIn(listed).inOrder()
     }
 
     @Test
@@ -87,7 +125,7 @@ class GroupedSettingsTest {
     }
 
     @Test
-    fun themeAndLanguageArePickedFromChoiceRows() {
+    fun themeAndLanguageApplyOnTap() {
         val themes = mutableListOf<ThemeMode>()
         val languages = mutableListOf<LanguageChoice>()
         show {
@@ -98,13 +136,13 @@ class GroupedSettingsTest {
         }
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Dark)).assertIsSelected()
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Light)).assertIsNotSelected()
-        compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.SYSTEM)).assertIsSelected()
-        // The chosen row again changes nothing (a language change recreates the activity).
+        // The chosen one again changes nothing (a language change recreates the activity).
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Dark)).performClick()
         compose.onNodeWithTag(AppearanceTags.theme(ThemeMode.Light)).performClick()
-        compose.onNodeWithTag(
-            AppearanceTags.language(LanguageChoice.PORTUGUESE_BRAZIL),
-        ).performScrollTo().performClick()
+        compose.onNodeWithTag(AppearanceTags.LANGUAGE).assertExistsWithText("System language").performClick()
+        compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.SYSTEM)).assertIsSelected()
+        compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.PORTUGUESE_BRAZIL)).performClick()
+        compose.onNodeWithTag(AppearanceTags.language(LanguageChoice.SYSTEM)).assertDoesNotExist()
         assertThat(themes).containsExactly(ThemeMode.Light)
         assertThat(languages).containsExactly(LanguageChoice.PORTUGUESE_BRAZIL)
     }
@@ -142,13 +180,13 @@ class GroupedSettingsTest {
             PhotoServerContent(
                 SyncUiState(account = account, pairing = PairingState.Failed(PairProblem.PAIRED_ELSEWHERE)),
                 SyncActions(onSwitchServer = { switched++ }, onUnpair = { unpaired++ }),
-                pairAgainOpen = true,
             )
         }
-        compose.onNodeWithTag(SyncTags.PAIR_AGAIN_SHEET).assertExists()
+        compose.onNodeWithTag(SyncTags.PAIR_AGAIN).performClick()
+        compose.onNodeWithTag(SyncTags.PAIR_SHEET).assertExists()
         compose.onNodeWithTag(SyncTags.SWITCH_SERVER).performScrollTo().performClick()
         compose.waitUntil { compose.onAllNodes(hasTestTag(SyncTags.UNPAIR_SHEET)).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithTag(SyncTags.PAIR_AGAIN_SHEET).assertDoesNotExist()
+        compose.onNodeWithTag(SyncTags.PAIR_SHEET).assertDoesNotExist()
         compose.onNodeWithTag(SyncTags.UNPAIR_CONFIRM).performClick()
         compose.waitForIdle()
         assertThat(switched).isEqualTo(1)
@@ -193,6 +231,112 @@ class GroupedSettingsTest {
         compose.onNodeWithTag(SyncTags.ORIGINALS).assertIsEnabled()
         assertThat(changes).isEmpty()
     }
+
+    @Test
+    fun theAuthorIsSavedFromItsSheetAndCancelKeepsIt() {
+        val authors = mutableListOf<String>()
+        show { EditingContent(true, author = "Ana", copyright = "", onBack = {}, onAuthor = { authors += it }) }
+        compose.onNodeWithTag(EditingTags.COPYRIGHT).assertExistsWithText("Not set")
+        compose.onNodeWithTag(EditingTags.AUTHOR).performClick()
+        compose.onNodeWithTag(SettingsTags.FIELD).performTextReplacement("Bia")
+        compose.onNodeWithText("Cancel").performClick()
+        assertThat(authors).isEmpty()
+        compose.onNodeWithTag(EditingTags.AUTHOR).performClick()
+        compose.onNodeWithTag(SettingsTags.FIELD).performTextReplacement("Bia Example ")
+        compose.onNodeWithTag(SettingsTags.SAVE).performClick()
+        assertThat(authors).containsExactly("Bia Example")
+    }
+
+    @Test
+    fun emptyStoresAreNotListedAndAStoreSaysWhatItHolds() {
+        val usage = StorageUsage(mapOf(StorageKind.LIBRARY to 38_000_000L), keptPreviews = 0)
+        show { StorageContent(StorageUiState(usage = usage), {}, {}, {}) }
+        compose.onNodeWithTag(StorageTags.kind(StorageKind.THUMBNAILS)).assertDoesNotExist()
+        compose.onNodeWithTag(StorageTags.kind(StorageKind.LIBRARY)).performClick()
+        compose.onNodeWithText("Never cleared", substring = true).assertExists()
+    }
+
+    /** Settings in a window [width] wide; its pages are their names and a count that a tap raises. */
+    private fun panes(width: State<Dp>, start: SettingsEntry?, onClose: () -> Unit) = show {
+        Box(Modifier.requiredWidth(width.value)) {
+            SettingsPanes(SettingsHubState(), onClose, start = start) { page, back, open ->
+                var count by rememberSaveable { mutableIntStateOf(0) }
+                Column {
+                    Text("${page.name} $count", Modifier.clickable { count++ })
+                    if (back != null) Text("back", Modifier.clickable { back() })
+                    Text("open phone", Modifier.clickable { open(SettingsEntry.THIS_PHONE) })
+                }
+            }
+        }
+    }
+
+    @Test
+    fun aWideWindowShowsTheListNextToThePageAndNarrowingItLosesNothing() {
+        val width = mutableStateOf(1000.dp)
+        var closed = 0
+        panes(width, start = null) { closed++ }
+        compose.onNodeWithText("SERVER 0").assertExists()
+        compose.onNodeWithText("back").assertDoesNotExist()
+        compose.onNodeWithTag(SettingsEntry.SERVER.tag).assertIsSelected()
+        // A page under another one: its parent stays selected, back returns to it.
+        compose.onNodeWithText("open phone").performClick()
+        compose.onNodeWithTag(SettingsEntry.SERVER.tag).assertIsSelected()
+        compose.onNodeWithText("back").performClick()
+        compose.onNodeWithTag(SettingsEntry.STORAGE.tag).performClick()
+        compose.onNodeWithText("STORAGE 0").performClick()
+
+        width.value = 400.dp
+        compose.onNodeWithText("STORAGE 1").assertExists()
+        compose.onNodeWithTag(SettingsTags.SCREEN).assertDoesNotExist()
+        width.value = 1000.dp
+        compose.onNodeWithText("STORAGE 1").assertExists()
+        width.value = 400.dp
+        compose.onNodeWithText("back").performClick()
+        compose.onNodeWithTag(SettingsTags.SCREEN).assertExists()
+        assertThat(closed).isEqualTo(0)
+    }
+
+    @Test
+    fun aPageOpenedByADoorGoesBackOutOfSettings() {
+        var closed = 0
+        panes(mutableStateOf(384.dp), start = SettingsLink.PAIR.page) { closed++ }
+        compose.onNodeWithText("open phone").performClick()
+        compose.onNodeWithText("back").performClick()
+        compose.onNodeWithText("SERVER 0").assertExists()
+        assertThat(closed).isEqualTo(0)
+        compose.onNodeWithText("back").performClick()
+        assertThat(closed).isEqualTo(1)
+    }
+
+    /** Every page at its fullest, in the longer language, in what the bars of a 384 x 832 dp phone leave. */
+    @Config(qualifiers = "pt-rBR-w384dp-h780dp-xhdpi")
+    @Test
+    fun everyPageFitsThePhoneWithoutScrolling() {
+        val http = account.copy(url = "http://192.0.2.20:3471")
+        val syncing = SyncStatus(problem = SyncProblem.UNAUTHORIZED, uploadsPending = 4, uploadBytesPending = 9_000_000)
+        val pages = listOf<@Composable () -> Unit>(
+            { SettingsContent(SettingsHubState(server = "Home server", storageBytes = 1), {}, {}) },
+            { PhotoServerContent(SyncUiState(http, syncing), SyncActions()) },
+            { PhotoServerContent(SyncUiState(), SyncActions()) },
+            { BackupSyncContent(BackupUiState(paired = true, status = syncing), BackupActions()) },
+            { StorageContent(StorageUiState(usage = everyStore, freed = 1), {}, {}, {}) },
+            { AppearanceContent(AppearanceUiState(), AppearanceActions()) },
+            { EditingContent(true, author = "Ana Example", copyright = "© Ana Example", onBack = {}) },
+            { AboutContent("0.11.0 (1100)", {}, {}) },
+            { PrivacyContent({}) },
+        )
+        val shown = mutableIntStateOf(0)
+        show { key(shown.intValue) { pages[shown.intValue]() } }
+        for (i in pages.indices) {
+            shown.intValue = i
+            compose.waitForIdle()
+            val scroll = compose.onNode(hasScrollAction()).fetchSemanticsNode()
+                .config[SemanticsProperties.VerticalScrollAxisRange]
+            assertWithMessage("page $i scrolls by").that(scroll.maxValue()).isEqualTo(0f)
+        }
+    }
+
+    private val everyStore = StorageUsage(StorageKind.entries.associateWith { 5_000_000L }, keptPreviews = 0)
 
     private fun SemanticsNodeInteraction.assertExistsWithText(text: String) = assert(hasText(text, substring = true))
 }

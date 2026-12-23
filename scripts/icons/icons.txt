@@ -121,3 +121,4 @@ upload
 shield-check
 link-break
 funnel
+arrow-up-right

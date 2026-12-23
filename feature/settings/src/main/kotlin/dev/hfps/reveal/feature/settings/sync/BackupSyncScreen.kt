@@ -1,9 +1,16 @@
 package dev.hfps.reveal.feature.settings.sync
 
 import android.content.Context
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -16,13 +23,14 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.hfps.reveal.data.library.LibraryRepository
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.HfpsSwitchRow
 import dev.hfps.reveal.designsystem.components.RowMark
-import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
+import dev.hfps.reveal.feature.settings.folders.BackupModeRow
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.account.SyncOptions
@@ -47,21 +55,19 @@ data class BackupUiState(
 /** What "Backup and sync" can ask for. */
 @Immutable
 data class BackupActions(
-    val onBack: () -> Unit = {},
+    val onBack: (() -> Unit)? = {},
     val onOptions: (SyncOptions) -> Unit = {},
     val onHandoffBackup: (Boolean) -> Unit = {},
     /** Not paired: opens "Photo server". */
     val onServer: () -> Unit = {},
-    /** "What each folder backs up": opens "Folders and photo access". */
-    val onFolders: () -> Unit = {},
 )
 
 /** Test tags of "Backup and sync" (the switches keep their [SyncTags]). */
 object BackupTags {
     const val SCREEN = "backup_screen"
     const val PAIR = "backup_pair"
-    const val FOLDERS = "backup_folders"
-    const val STORAGE = "backup_storage"
+    const val WAITING = "backup_waiting"
+    const val WHAT = "backup_what"
 }
 
 @HiltViewModel
@@ -102,9 +108,8 @@ class BackupSyncViewModel @Inject constructor(
 
 @Composable
 fun BackupSyncScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onServer: () -> Unit,
-    onFolders: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: BackupSyncViewModel = hiltViewModel(),
 ) {
@@ -116,7 +121,6 @@ fun BackupSyncScreen(
             onOptions = viewModel::setOptions,
             onHandoffBackup = viewModel::setHandoffBackup,
             onServer = onServer,
-            onFolders = onFolders,
         ),
         modifier = modifier,
     )
@@ -127,123 +131,110 @@ fun BackupSyncScreen(
 fun BackupSyncContent(state: BackupUiState, actions: BackupActions, modifier: Modifier = Modifier) {
     SettingsPage(
         title = stringResource(R.string.backup_title),
-        intro = stringResource(R.string.backup_intro),
         onBack = actions.onBack,
         tag = BackupTags.SCREEN,
         modifier = modifier,
     ) {
-        if (state.paired) Paired(state, actions) else NotPaired(actions)
+        if (state.paired) {
+            Paired(state, actions)
+        } else {
+            HfpsGroup(footnote = stringResource(R.string.backup_not_paired)) {
+                HfpsListRow(
+                    title = stringResource(R.string.server_title),
+                    value = stringResource(R.string.hub_server_off),
+                    mark = RowMark.Screen,
+                    onClick = actions.onServer,
+                    modifier = Modifier.testTag(BackupTags.PAIR),
+                )
+            }
+        }
     }
 }
 
-@Composable
-private fun NotPaired(actions: BackupActions) {
-    HfpsGroup(
-        title = stringResource(R.string.sync_section_what),
-        footnote = stringResource(R.string.backup_not_paired),
-    ) {
-        HfpsListRow(
-            title = stringResource(R.string.server_title),
-            icon = PhosphorRegular.Lock,
-            value = stringResource(R.string.hub_server_off),
-            mark = RowMark.Screen,
-            onClick = actions.onServer,
-            modifier = Modifier.testTag(BackupTags.PAIR),
-        )
-    }
-}
-
-@Suppress("LongMethod")
 @Composable
 private fun Paired(state: BackupUiState, actions: BackupActions) {
     val options = state.options
-    HfpsGroup(title = stringResource(R.string.sync_section_what)) {
-        HfpsListRow(
-            title = stringResource(R.string.backup_edits),
-            subtitle = stringResource(R.string.sync_edits_always),
-        )
-    }
-    HfpsGroup(title = stringResource(R.string.backup_section_originals)) {
+    HfpsGroup {
         HfpsSwitchRow(
             title = stringResource(R.string.sync_originals),
-            subtitle = stringResource(R.string.sync_originals_subtitle),
             checked = options.originals,
             onCheckedChange = { actions.onOptions(options.copy(originals = it)) },
             modifier = Modifier.testTag(SyncTags.ORIGINALS),
         )
         HfpsSwitchRow(
             title = stringResource(R.string.sync_wifi_only),
-            subtitle = stringResource(R.string.sync_wifi_only_subtitle),
             checked = options.originalsWifiOnly,
             enabled = options.originals,
             onCheckedChange = { actions.onOptions(options.copy(originalsWifiOnly = it)) },
             modifier = Modifier.testTag(SyncTags.WIFI_ONLY),
         )
-        // Hand-offs: the folders' two modes, "Only photos you edit" by default (FIX/W); a choice only with originals
-        // on.
-        HfpsSwitchRow(
+        // Hand-offs: the folders' two modes; a choice only with originals on.
+        BackupModeRow(
             title = stringResource(R.string.sync_handoff_backup),
-            subtitle = stringResource(
-                if (state.handoffBackup) R.string.sync_folder_everything else R.string.sync_folder_edited,
-            ),
-            checked = state.handoffBackup,
+            everything = state.handoffBackup,
             enabled = options.originals,
-            onCheckedChange = actions.onHandoffBackup,
-            modifier = Modifier.testTag(SyncTags.HANDOFF_BACKUP),
+            onChange = actions.onHandoffBackup,
+            tag = SyncTags.HANDOFF_BACKUP,
         )
-    }
-    HfpsGroup(footnote = stringResource(R.string.backup_folders_note)) {
-        HfpsListRow(
-            title = stringResource(R.string.sync_section_folders),
-            icon = PhosphorRegular.Folder,
-            value = stringResource(R.string.backup_folders_value),
-            mark = RowMark.Screen,
-            onClick = actions.onFolders,
-            modifier = Modifier.testTag(BackupTags.FOLDERS),
-        )
-    }
-    HfpsGroup(title = stringResource(R.string.backup_section_previews)) {
         HfpsSwitchRow(
             title = stringResource(R.string.sync_previews),
-            subtitle = stringResource(R.string.sync_previews_subtitle),
             checked = options.previews,
             onCheckedChange = { actions.onOptions(options.copy(previews = it)) },
             modifier = Modifier.testTag(SyncTags.PREVIEWS),
         )
         HfpsSwitchRow(
             title = stringResource(R.string.sync_edited_previews),
-            subtitle = stringResource(R.string.sync_edited_previews_subtitle),
             checked = options.editedPreviews,
             onCheckedChange = { actions.onOptions(options.copy(editedPreviews = it)) },
             modifier = Modifier.testTag(SyncTags.EDITED_PREVIEWS),
         )
     }
-    StorageSummary(state.status)
-}
-
-/** Uploaded, waiting and server-only counts (the Sync screen's former "Storage" block). */
-@Composable
-private fun StorageSummary(status: SyncStatus) {
-    val context = LocalContext.current
-    HfpsGroup(
-        title = stringResource(R.string.backup_section_server),
-        modifier = Modifier.testTag(BackupTags.STORAGE),
-    ) {
-        HfpsListRow(title = stringResource(R.string.backup_uploaded), value = size(context, status.uploadedBytes))
-        if (status.uploadsPending > 0) {
+    HfpsGroup {
+        val waiting = state.status.uploadsPending
+        if (waiting > 0) {
             HfpsListRow(
                 title = stringResource(R.string.backup_waiting),
                 value = pluralStringResource(
                     R.plurals.backup_waiting_files,
-                    status.uploadsPending,
-                    size(context, status.uploadBytesPending),
-                    status.uploadsPending,
+                    waiting,
+                    size(LocalContext.current, state.status.uploadBytesPending),
+                    waiting,
                 ),
+                modifier = Modifier.testTag(BackupTags.WAITING),
             )
         }
-        HfpsListRow(
-            title = stringResource(R.string.backup_server_only),
-            value = pluralStringResource(R.plurals.backup_photos, status.serverPhotos, status.serverPhotos),
-        )
+        WhatSyncsRow()
     }
 }
+
+/** What each switch above sends, in a sheet: their names alone do not say it. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WhatSyncsRow() {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val title = stringResource(R.string.sync_section_what)
+    HfpsListRow(
+        title = title,
+        mark = RowMark.Screen,
+        onClick = { open = true },
+        modifier = Modifier.testTag(BackupTags.WHAT),
+    )
+    if (open) {
+        HfpsBottomSheet(onDismissRequest = { open = false }, title = title) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                HfpsGroup {
+                    for ((name, what) in WHAT_SYNCS) {
+                        HfpsListRow(title = stringResource(name), subtitle = stringResource(what))
+                    }
+                }
+            }
+        }
+    }
+}
+
+private val WHAT_SYNCS = listOf(
+    R.string.backup_edits to R.string.sync_edits_always,
+    R.string.backup_section_originals to R.string.sync_originals_subtitle,
+    R.string.sync_previews to R.string.sync_previews_subtitle,
+    R.string.sync_edited_previews to R.string.sync_edited_previews_subtitle,
+)

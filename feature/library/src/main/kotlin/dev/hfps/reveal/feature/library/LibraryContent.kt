@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.DropdownMenu
@@ -362,7 +364,7 @@ private fun sortValue(state: LibraryUiState): String {
 @Composable
 private fun SortSheet(state: LibraryUiState, actions: LibraryActions, onDismiss: () -> Unit) {
     HfpsBottomSheet(onDismiss, title = stringResource(R.string.library_sort_and_group)) {
-        SortChoices(state, actions, onDismiss)
+        SortChoices(state, actions, onDismiss, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
     }
 }
 

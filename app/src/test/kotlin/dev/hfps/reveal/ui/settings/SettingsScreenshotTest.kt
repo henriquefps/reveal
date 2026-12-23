@@ -2,34 +2,46 @@ package dev.hfps.reveal.ui.settings
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.reveal.data.handoff.GalleryAccessState
+import dev.hfps.reveal.data.storage.StorageKind
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.designsystem.theme.ThemeMode
-import dev.hfps.reveal.feature.settings.SettingsContent
+import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.SettingsHubState
+import dev.hfps.reveal.feature.settings.SettingsPanes
 import dev.hfps.reveal.feature.settings.appearance.AppearanceActions
 import dev.hfps.reveal.feature.settings.appearance.AppearanceContent
+import dev.hfps.reveal.feature.settings.appearance.AppearanceTags
 import dev.hfps.reveal.feature.settings.appearance.AppearanceUiState
 import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
 import dev.hfps.reveal.feature.settings.editing.EditingContent
+import dev.hfps.reveal.feature.settings.editing.EditingTags
 import dev.hfps.reveal.feature.settings.folders.BackupFolder
 import dev.hfps.reveal.feature.settings.folders.FoldersAccessContent
 import dev.hfps.reveal.feature.settings.folders.FoldersActions
+import dev.hfps.reveal.feature.settings.folders.FoldersTags
 import dev.hfps.reveal.feature.settings.folders.FoldersUiState
 import dev.hfps.reveal.feature.settings.storage.StorageContent
+import dev.hfps.reveal.feature.settings.storage.StorageTags
 import dev.hfps.reveal.feature.settings.sync.BackupActions
 import dev.hfps.reveal.feature.settings.sync.BackupSyncContent
+import dev.hfps.reveal.feature.settings.sync.BackupTags
 import dev.hfps.reveal.feature.settings.sync.BackupUiState
 import dev.hfps.reveal.feature.settings.sync.PairingState
 import dev.hfps.reveal.feature.settings.sync.PhotoServerContent
 import dev.hfps.reveal.feature.settings.sync.SyncActions
+import dev.hfps.reveal.feature.settings.sync.SyncTags
 import dev.hfps.reveal.feature.settings.sync.SyncUiState
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceActions
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceContent
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceState
+import dev.hfps.reveal.feature.settings.sync.ThisDeviceTags
 import dev.hfps.reveal.sync.ClaimProblem
 import dev.hfps.reveal.sync.SyncProblem
 import dev.hfps.reveal.sync.SyncStatus
@@ -37,11 +49,14 @@ import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.account.SyncOptions
 import dev.hfps.reveal.ui.about.AboutContent
 import dev.hfps.reveal.ui.about.LicenceEntry
+import dev.hfps.reveal.ui.about.LicencesContent
+import dev.hfps.reveal.ui.about.PrivacyContent
 import dev.hfps.reveal.ui.sync.DeviceSamples
 import dev.hfps.reveal.ui.sync.PolishSamples
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -60,8 +75,9 @@ internal object SettingsSamples {
         server = "Home server",
         status = status,
         storageBytes = 2_278_000_000,
+        version = "0.11.0",
     )
-    val server = SyncUiState(account = account, status = status)
+    val server = SyncUiState(account = account, status = status, serverVersion = "0.15.0")
     val backup = BackupUiState(paired = true, options = SyncOptions(), status = status, handoffBackup = false)
     val folders = FoldersUiState(
         paired = true,
@@ -83,10 +99,10 @@ internal object SettingsSamples {
 }
 
 /**
- * Settings goldens under `screenshots/settings/`: the hub, every screen and every confirmation sheet in pt-BR (the
- * owner's language), `<phone|tablet>_<screen>_<light|dark>.png`. The phone is the owner's S24 Ultra in dp (384 dp
- * wide), taller than the screen so a whole page fits; the tablet is a Galaxy Tab S9 (1495 x 934 dp), where sheets are
- * centred dialogs. The whole screen is captured, so sheets and dialogs show over their page.
+ * Settings goldens under `screenshots/settings/`: the list, every page and every sheet in pt-BR (the owner's language),
+ * `<phone|tablet>_<page>_<light|dark>.png`. The phone is the owner's S24 Ultra in dp (384 x 832); the tablet is a
+ * Galaxy Tab S9 (1495 x 934 dp), where the list is next to the page and sheets are centred dialogs. The whole screen is
+ * captured, so sheets show over their page.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -96,137 +112,218 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     private val now = SettingsSamples.NOW
 
-    @Test fun hub() = shot("settings") { SettingsContent(SettingsSamples.hub, {}, {}) }
+    @Test fun hub() = page("settings", null) {}
 
-    @Test fun hubNotPaired() = shot("settings_unpaired") { SettingsContent(SettingsHubState(), {}, {}) }
+    @Test fun hubNotPaired() = page("settings_unpaired", null, hub = SettingsHubState(version = "0.11.0")) {}
 
-    @Test fun server() = shot("server") { PhotoServerContent(SettingsSamples.server, SyncActions(), now = now) }
+    private fun server(name: String, state: SyncUiState = SettingsSamples.server, tap: String? = null) =
+        page(name, SettingsEntry.SERVER, tap) { PhotoServerContent(state, SyncActions(onBack = it), now = now) }
 
-    @Test fun serverNotPaired() = shot("server_unpaired") {
-        PhotoServerContent(SyncUiState(), SyncActions(), now = now)
+    @Test fun server() = server("server")
+
+    @Test fun serverDetails() = server("server_details", tap = SyncTags.SERVER)
+
+    @Test fun serverNotPaired() = server("server_unpaired", SyncUiState())
+
+    @Test fun pairSheet() = server("server_pair", SyncUiState(), tap = SyncTags.PAIR_OPEN)
+
+    @Test fun unpairSheet() = server("server_unpair", tap = SyncTags.UNPAIR)
+
+    @Test fun pairAgainSheet() = server("server_pair_again", tap = SyncTags.PAIR_AGAIN)
+
+    @Test fun keyReuseSheet() = server(
+        "server_key_reuse",
+        SettingsSamples.server.copy(pairing = PairingState.ConfirmKeyReuse("203.0.113.7")),
+    )
+
+    @Test fun switchSheet() = server(
+        "server_switch",
+        SettingsSamples.server.copy(pairing = PairingState.ConfirmSwitch("Studio NAS", "Pixel 8")),
+    )
+
+    @Test fun samePhoneSheet() = server(
+        "server_same_phone",
+        SettingsSamples.server.copy(samePhone = DeviceSamples.samePhone),
+    )
+
+    private fun thisPhone(name: String, problem: ClaimProblem? = null, tap: String? = null) =
+        page(name, SettingsEntry.THIS_PHONE, tap) {
+            ThisDeviceContent(
+                ThisDeviceState.Loaded(DeviceSamples.grouped, problem = problem),
+                ThisDeviceActions(onBack = it),
+            )
+        }
+
+    @Test fun thisDevice() = thisPhone("this_device")
+
+    @Test fun thisDeviceDetails() = thisPhone("this_device_details", tap = ThisDeviceTags.DEVICE)
+
+    @Test fun claimFailedSheet() = thisPhone("this_device_claim_failed", ClaimProblem.SAME_APP)
+
+    private fun backup(name: String, state: BackupUiState = SettingsSamples.backup, tap: String? = null) =
+        page(name, SettingsEntry.BACKUP, tap) { BackupSyncContent(state, BackupActions(onBack = it)) }
+
+    @Test fun backup() = backup("backup")
+
+    @Test fun backupWhat() = backup("backup_what", tap = BackupTags.WHAT)
+
+    @Test fun backupNotPaired() = backup("backup_unpaired", BackupUiState())
+
+    private fun folders(name: String, tap: String? = null) = page(name, SettingsEntry.FOLDERS, tap) {
+        FoldersAccessContent(SettingsSamples.folders, FoldersActions(onBack = it))
     }
 
-    @Test fun unpairSheet() = shot("server_unpair") {
-        PhotoServerContent(SettingsSamples.server, SyncActions(), now = now, confirmUnpair = true)
+    @Test fun folders() = folders("folders")
+
+    @Test fun folderMode() = folders("folders_mode", tap = FoldersTags.folder(2))
+
+    @Test fun galleryAccess() = folders("folders_gallery", tap = FoldersTags.GALLERY)
+
+    private fun storage(name: String, tap: String? = null) = page(name, SettingsEntry.STORAGE, tap) {
+        StorageContent(PolishSamples.storage, it, {}, {})
     }
 
-    @Test fun pairAgainSheet() = shot("server_pair_again") {
-        PhotoServerContent(SettingsSamples.server, SyncActions(), now = now, pairAgainOpen = true)
-    }
+    @Test fun storage() = storage("storage")
 
-    @Test fun keyReuseSheet() = shot("server_key_reuse") {
-        PhotoServerContent(
-            SettingsSamples.server.copy(pairing = PairingState.ConfirmKeyReuse("203.0.113.7")),
-            SyncActions(),
-            now = now,
+    @Test fun storageStore() = storage("storage_library_thumbs", tap = StorageTags.kind(StorageKind.LIBRARY_THUMBNAILS))
+
+    @Test fun clearCacheSheet() = storage("storage_clear", tap = StorageTags.CLEAR)
+
+    private fun appearance(name: String, tap: String? = null) = page(name, SettingsEntry.APPEARANCE, tap) {
+        AppearanceContent(
+            AppearanceUiState(ThemeMode.Dark, LanguageChoice.SYSTEM),
+            AppearanceActions(onBack = it),
         )
     }
 
-    @Test fun switchSheet() = shot("server_switch") {
-        PhotoServerContent(
-            SettingsSamples.server.copy(pairing = PairingState.ConfirmSwitch("Studio NAS", "Pixel 8")),
-            SyncActions(),
-            now = now,
-        )
+    @Test fun appearance() = appearance("appearance")
+
+    @Test fun languageSheet() = appearance("appearance_language", tap = AppearanceTags.LANGUAGE)
+
+    private fun editing(name: String, tap: String? = null) = page(name, SettingsEntry.EDITING, tap) {
+        EditingContent(readEdits = true, author = "Ana Example", copyright = "", onBack = it)
     }
 
-    @Test fun samePhoneSheet() = shot("server_same_phone") {
-        PhotoServerContent(SettingsSamples.server.copy(samePhone = DeviceSamples.samePhone), SyncActions(), now = now)
+    @Test fun editing() = editing("editing")
+
+    @Test fun readEditsSheet() = editing("editing_xmp", tap = EditingTags.XMP_READ)
+
+    @Test fun authorSheet() = editing("editing_author", tap = EditingTags.AUTHOR)
+
+    @Test fun about() = page("about", SettingsEntry.ABOUT) { AboutContent("0.11.0 (1100)", it, {}) }
+
+    @Test fun privacy() = page("about_privacy", SettingsEntry.PRIVACY) { PrivacyContent(it) }
+
+    @Test fun licences() = page(
+        "about_licences",
+        SettingsEntry.LICENCES,
+    ) { LicencesContent(SettingsSamples.licences, it) }
+
+    /** [entry]'s [content] (with its back) as Settings shows it on this window, after a tap on [tap]. */
+    protected fun page(
+        name: String,
+        entry: SettingsEntry?,
+        tap: String? = null,
+        hub: SettingsHubState = SettingsSamples.hub,
+        file: String = "${device}_${name}_${if (dark) "dark" else "light"}",
+        fontScale: Float = 1f,
+        content: @Composable ((() -> Unit)?) -> Unit,
+    ) {
+        RuntimeEnvironment.setFontScale(fontScale)
+        composeRule.setContent {
+            RevealTheme(darkTheme = dark) {
+                SettingsPanes(hub, onClose = {}, start = entry) { shown, back, _ ->
+                    if (entry == null) {
+                        PhotoServerContent(
+                            if (hub.server == null) SyncUiState() else SettingsSamples.server,
+                            SyncActions(onBack = back),
+                            now = now,
+                        )
+                    } else {
+                        check(shown == entry)
+                        content(back)
+                    }
+                }
+            }
+        }
+        if (tap != null) composeRule.onNodeWithTag(tap).performScrollTo().performClick()
+        composeRule.waitForIdle()
+        shoot(file)
     }
-
-    @Test fun thisDevice() = shot("this_device") {
-        ThisDeviceContent(ThisDeviceState.Loaded(DeviceSamples.grouped), ThisDeviceActions())
-    }
-
-    @Test fun claimFailedSheet() = shot("this_device_claim_failed") {
-        ThisDeviceContent(
-            ThisDeviceState.Loaded(DeviceSamples.grouped, problem = ClaimProblem.SAME_APP),
-            ThisDeviceActions(),
-        )
-    }
-
-    @Test fun backup() = shot("backup") { BackupSyncContent(SettingsSamples.backup, BackupActions()) }
-
-    @Test fun backupNotPaired() = shot("backup_unpaired") { BackupSyncContent(BackupUiState(), BackupActions()) }
-
-    @Test fun folders() = shot("folders") { FoldersAccessContent(SettingsSamples.folders, FoldersActions()) }
-
-    @Test fun storage() = shot("storage") { StorageContent(PolishSamples.storage, {}, {}, {}) }
-
-    @Test fun clearCacheSheet() = shot("storage_clear") {
-        StorageContent(PolishSamples.storage, {}, {}, {}, confirmClear = true)
-    }
-
-    @Test fun appearance() = shot("appearance") {
-        AppearanceContent(AppearanceUiState(ThemeMode.Dark, LanguageChoice.SYSTEM), AppearanceActions())
-    }
-
-    @Test fun editing() = shot("editing") {
-        EditingContent(readEdits = true, author = "Ana Example", copyright = "© 2026 Ana Example", onBack = {})
-    }
-
-    @Test fun about() = shot("about") {
-        AboutContent(version = "0.11.0 (1100)", licences = SettingsSamples.licences, onBack = {})
-    }
-
-    protected fun shot(name: String, content: @Composable () -> Unit) =
-        shoot("${device}_${name}_${if (dark) "dark" else "light"}", content)
 
     @OptIn(ExperimentalRoborazziApi::class)
-    protected fun shoot(file: String, content: @Composable () -> Unit) {
-        composeRule.setContent { RevealTheme(darkTheme = dark) { content() } }
-        composeRule.waitForIdle()
-        captureScreenRoboImage("src/test/screenshots/settings/$file.png")
-    }
+    private fun shoot(file: String) = captureScreenRoboImage("src/test/screenshots/settings/$file.png")
 }
 
-private const val PHONE = "pt-rBR-w384dp-h1200dp-xhdpi"
+private const val PHONE = "pt-rBR-w384dp-h832dp-xhdpi"
 private const val TABLET = "pt-rBR-w1495dp-h934dp-mdpi"
 
 @Config(sdk = [35], qualifiers = PHONE)
 class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = false) {
-    /** Back up originals off: the switches that depend on it are disabled. */
+    /** Back up originals off: what depends on it is disabled. */
     @Test
-    fun backupOriginalsOff() = shoot("phone_backup_originals_off_light") {
+    fun backupOriginalsOff() = page("backup_originals_off", SettingsEntry.BACKUP) {
         BackupSyncContent(
             SettingsSamples.backup.copy(options = SyncOptions(originals = false)),
-            BackupActions(),
+            BackupActions(onBack = it),
         )
     }
 
-    /** The hub in English (the other locale). */
-    @Config(qualifiers = "en-w384dp-h1200dp-xhdpi")
+    /** The list in English (the other locale). */
+    @Config(qualifiers = "en-w384dp-h832dp-xhdpi")
     @Test
-    fun hubEnglish() = shoot("phone_settings_en_light") {
-        SettingsContent(SettingsSamples.hub, {}, {})
+    fun hubEnglish() = page("settings_en", null) {}
+
+    @Test fun foldersNotPaired() = page("folders_unpaired", SettingsEntry.FOLDERS) {
+        FoldersAccessContent(FoldersUiState(gallery = GalleryAccessState.FULL), FoldersActions(onBack = it))
     }
 
-    @Test fun foldersNotPaired() = shoot("phone_folders_unpaired_light") {
-        FoldersAccessContent(FoldersUiState(gallery = GalleryAccessState.FULL), FoldersActions())
+    @Test fun hubFont200() = page("settings", null, file = "phone_settings_light_font200", fontScale = 2f) {}
+
+    @Test fun serverFont200() = page(
+        "server",
+        SettingsEntry.SERVER,
+        file = "phone_server_light_font200",
+        fontScale = 2f,
+    ) {
+        PhotoServerContent(SettingsSamples.server, SyncActions(onBack = it), now = SettingsSamples.NOW)
     }
+
+    @Test fun appearanceFont200() =
+        page("appearance", SettingsEntry.APPEARANCE, file = "phone_appearance_light_font200", fontScale = 2f) {
+            AppearanceContent(AppearanceUiState(), AppearanceActions(onBack = it))
+        }
+
+    @Test fun clearCacheFont200() = page(
+        "storage_clear",
+        SettingsEntry.STORAGE,
+        tap = StorageTags.CLEAR,
+        file = "phone_storage_clear_light_font200",
+        fontScale = 2f,
+    ) { StorageContent(PolishSamples.storage, it, {}, {}) }
 }
 
 @Config(sdk = [35], qualifiers = PHONE)
 class SettingsPhoneDarkScreenshotTest : SettingsScreenshotBase("phone", dark = true) {
-    /** A sync running (Sync now disabled) after a problem (the status row's warning icon). */
+    /** A sync running (Sync now disabled) after a problem, over plain HTTP: both sentences. */
     @Test
-    fun serverSyncingWithProblem() = shoot("phone_server_problem_dark") {
+    fun serverSyncingWithProblem() = page("server_problem", SettingsEntry.SERVER) {
         PhotoServerContent(
             SettingsSamples.server.copy(
-                account = SettingsSamples.account.copy(url = "http://192.168.1.20:3471"),
+                account = SettingsSamples.account.copy(url = "http://192.0.2.20:3471"),
                 status = SettingsSamples.status.copy(running = true, problem = SyncProblem.OFFLINE),
             ),
-            SyncActions(),
+            SyncActions(onBack = it),
             now = SettingsSamples.NOW,
         )
     }
 
-    @Test fun foldersOriginalsOff() = shoot("phone_folders_originals_off_dark") {
-        FoldersAccessContent(SettingsSamples.folders.copy(originals = false), FoldersActions())
+    @Test fun foldersOriginalsOff() = page("folders_originals_off", SettingsEntry.FOLDERS) {
+        FoldersAccessContent(SettingsSamples.folders.copy(originals = false), FoldersActions(onBack = it))
     }
 
-    @Test fun storageFreed() = shoot("phone_storage_freed_dark") {
-        StorageContent(PolishSamples.storage.copy(freed = 1_336_000_000), {}, {}, {})
+    @Test fun storageFreed() = page("storage_freed", SettingsEntry.STORAGE) {
+        StorageContent(PolishSamples.storage.copy(freed = 1_336_000_000), it, {}, {})
     }
 }
 

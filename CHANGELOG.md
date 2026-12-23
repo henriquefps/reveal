@@ -21,12 +21,20 @@ All notable changes to Reveal are documented here. The format follows
 - Messages show above the bar at the bottom, or in one line under the top bar in the viewer and the editor, and no longer
   cover controls.
 - Sort and group have their own sheet, in ⋯. About is in Settings.
-- Settings pages in the grouped layout: each page opens with a line saying what it is for, then groups of rows with
-  a heading and a note under them. The hub shows the paired server and the space Reveal uses
-  next to their entries.
-- Theme and language are picked from a list, the chosen one ticked, instead of a drop-down menu.
-- Unpair, Clear cache and the Photo server's other questions (same server at a new address, switch server, same phone,
-  pair with a new code) open as sheets, with Unpair and Clear cache alone at the end of their page.
+- Settings say what is set and nothing else: each row is a name and its value, and a choice opens in a sheet, applied on
+  tap, with its explanation next to it. A sentence stays on a page only where something could be lost, travels
+  unencrypted or is broken. Every page fits a phone without scrolling.
+- Settings on a tablet or an unfolded foldable: the list and the open page side by side.
+- With large fonts, a row's value goes under its name instead of being cut.
+- Theme is a three-part control; language, cache size, each folder's backup, photos from other apps and reading edits from
+  XMP are one row each. Author and Copyright are edited in a sheet, with Save.
+- Settings › Photo server: the server's address and version, what waits to sync, what this device uploaded and what only
+  the server has are in the sheet of the server's name. Pairing opens in a sheet.
+- Settings › Cache and storage lists only what takes space; a tap says what it holds. Clearing the library's thumbnails is
+  in their sheet.
+- Settings › About: Privacy and the open source licences have their own pages.
+- Unpair, Clear cache and the Photo server's other questions (same server at a new address, switch server, same phone)
+  open as sheets, with Unpair and Clear cache alone at the end of their page.
 
 ## [0.11.0] - 2026-11-26
 

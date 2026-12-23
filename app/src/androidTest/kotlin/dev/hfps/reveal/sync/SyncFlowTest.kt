@@ -2,12 +2,9 @@ package dev.hfps.reveal.sync
 
 import android.graphics.Bitmap
 import androidx.compose.ui.test.ExperimentalTestApi
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
@@ -19,7 +16,6 @@ import androidx.work.WorkManager
 import com.google.common.truth.Truth.assertThat
 import dagger.hilt.android.EntryPointAccessors
 import dev.hfps.reveal.MainActivity
-import dev.hfps.reveal.data.model.LibraryScope
 import dev.hfps.reveal.data.model.PhotoFilters
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.debug.DebugAccess
@@ -30,7 +26,6 @@ import dev.hfps.reveal.feature.export.work.ExportJobStore
 import dev.hfps.reveal.feature.export.work.ExportWorker
 import dev.hfps.reveal.feature.export.work.ItemStatus
 import dev.hfps.reveal.feature.library.LibraryTags
-import dev.hfps.reveal.feature.library.R as LibraryR
 import dev.hfps.reveal.feature.library.viewer.ViewerTags
 import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.sync.SyncTags
@@ -95,6 +90,8 @@ class SyncFlowTest {
         val nasName = checkNotNull(args.getString("nasName"))
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.openSettings(SettingsEntry.SERVER, TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.PAIR_OPEN), TIMEOUT_MS)
+            compose.onNodeWithTag(SyncTags.PAIR_OPEN).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.LINK), TIMEOUT_MS)
             shot("sync-unpaired")
             compose.onNodeWithTag(SyncTags.LINK).performTextInput(link)
@@ -138,9 +135,9 @@ class SyncFlowTest {
             compose.onNodeWithTag(SyncTags.UNPAIR).performScrollTo().performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.UNPAIR_CONFIRM), TIMEOUT_MS)
             compose.onNodeWithTag(SyncTags.UNPAIR_CONFIRM).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.SCAN), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.PAIR_OPEN), TIMEOUT_MS)
             assertThat(sync.account.value).isNull()
-            // The account goes first (the screen shows Scan at once); forgetting the server's photos follows.
+            // The account goes first (the screen shows Pair at once); forgetting the server's photos follows.
             val library = EntryPointAccessors.fromApplication(context, DebugAccess::class.java).library()
             compose.waitUntil(TIMEOUT_MS) {
                 runBlocking { library.photoList(PhotoQuery.SERVER_ONLY) }.isEmpty()

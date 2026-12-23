@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -86,7 +88,9 @@ internal fun RateSheet(count: Int, actions: LibraryActions, onDismiss: () -> Uni
         onDismiss,
         title = stringResource(R.string.library_action_rate),
         subtitle = pluralStringResource(R.plurals.library_selected, count, count),
-    ) { RateChoices(actions, onDismiss) }
+    ) {
+        RateChoices(actions, onDismiss, Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()))
+    }
 }
 
 /** Stars, pick and reject, and clearing either; a tap applies and closes, the selection stays. */
@@ -138,7 +142,14 @@ internal fun MoreSheet(state: LibraryUiState, actions: LibraryActions, onDismiss
     HfpsBottomSheet(
         onDismiss,
         title = pluralStringResource(R.plurals.library_selected, state.selected.size, state.selected.size),
-    ) { MoreActions(state, actions, onDismiss) }
+    ) {
+        MoreActions(
+            state,
+            actions,
+            onDismiss,
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        )
+    }
 }
 
 /** The actions that are not in the bar: edits, files, and what removes, alone at the end. */

@@ -2,14 +2,30 @@ package dev.hfps.reveal.feature.settings.appearance
 
 import android.app.Activity
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -17,9 +33,12 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
-import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
 import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.LARGE_FONT_SCALE
+import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.designsystem.theme.ThemeMode
+import dev.hfps.reveal.feature.settings.ChoiceRow
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
 import javax.inject.Inject
@@ -38,28 +57,19 @@ data class AppearanceUiState(
 /** What "Appearance and language" can ask for. */
 @Immutable
 data class AppearanceActions(
-    val onBack: () -> Unit = {},
+    val onBack: (() -> Unit)? = {},
     val onTheme: (ThemeMode) -> Unit = {},
     val onLanguage: (LanguageChoice) -> Unit = {},
 )
-
-/**
- * The groups of "Appearance and language", top to bottom. A new appearance setting (the hfps palettes: one more group
- * of choice rows) is one entry here and one branch in [AppearanceSectionContent].
- */
-enum class AppearanceSection {
-    THEME,
-    LANGUAGE,
-}
 
 /** Test tags of "Appearance and language". */
 object AppearanceTags {
     const val SCREEN = "appearance_screen"
 
-    /** The Theme group's card (its choice rows are [theme]). */
+    /** The theme's segmented control (its parts are [theme]). */
     const val THEME = "appearance_theme"
 
-    /** The Language group's card (its choice rows are [language]). */
+    /** The language's row (its sheet's options are [language]). */
     const val LANGUAGE = "appearance_language"
 
     fun theme(mode: ThemeMode) = "appearance_theme_${mode.name.lowercase()}"
@@ -91,7 +101,7 @@ class AppearanceViewModel @Inject constructor(private val themes: ThemeModeStore
 
 @Composable
 fun AppearanceScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: AppearanceViewModel = hiltViewModel(),
 ) {
@@ -122,65 +132,74 @@ fun AppearanceScreen(
 fun AppearanceContent(state: AppearanceUiState, actions: AppearanceActions, modifier: Modifier = Modifier) {
     SettingsPage(
         title = stringResource(R.string.appearance_title),
-        intro = stringResource(R.string.appearance_intro),
         onBack = actions.onBack,
         tag = AppearanceTags.SCREEN,
         modifier = modifier,
     ) {
-        for (section in AppearanceSection.entries) AppearanceSectionContent(section, state, actions)
+        HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.appearance_theme),
+                supporting = { ThemeSegments(state.theme) { if (it != state.theme) actions.onTheme(it) } },
+            )
+            ChoiceRow(
+                title = stringResource(R.string.appearance_language),
+                options = LanguageChoice.entries,
+                selected = state.language,
+                label = { stringResource(it.label()) },
+                onSelect = actions.onLanguage,
+                tag = AppearanceTags.LANGUAGE,
+                optionTag = AppearanceTags::language,
+                hint = stringResource(R.string.appearance_language_help),
+            )
+        }
     }
 }
 
+/** The theme as a three-part segmented control; one under the other with large fonts. */
 @Composable
-private fun AppearanceSectionContent(section: AppearanceSection, state: AppearanceUiState, actions: AppearanceActions) {
-    when (section) {
-        AppearanceSection.THEME -> HfpsGroup(
-            title = stringResource(R.string.appearance_theme),
-            footnote = stringResource(R.string.appearance_theme_help),
-            cardModifier = Modifier.selectableGroup().testTag(AppearanceTags.THEME),
+private fun ThemeSegments(selected: ThemeMode, onSelect: (ThemeMode) -> Unit) {
+    val c = RevealTheme.colors
+    val shape = RevealTheme.shapes.control
+    val segment: @Composable (ThemeMode, Modifier) -> Unit = { mode, modifier ->
+        val on = mode == selected
+        Box(
+            modifier
+                .heightIn(min = 48.dp)
+                .clip(shape)
+                .background(if (on) c.primary else c.card)
+                .selectable(selected = on, role = Role.RadioButton, onClick = { onSelect(mode) })
+                .testTag(AppearanceTags.theme(mode)),
+            contentAlignment = Alignment.Center,
         ) {
-            for (mode in ThemeMode.entries) {
-                HfpsChoiceRow(
-                    label = stringResource(mode.label()),
-                    detail = if (mode ==
-                        ThemeMode.System
-                    ) {
-                        stringResource(R.string.appearance_theme_system_detail)
-                    } else {
-                        null
-                    },
-                    selected = state.theme == mode,
-                    onSelect = { if (state.theme != mode) actions.onTheme(mode) },
-                    modifier = Modifier.testTag(AppearanceTags.theme(mode)),
-                )
-            }
+            Text(
+                stringResource(mode.label()),
+                style = RevealTheme.typography.uiMedium,
+                color = if (on) c.primaryForeground else c.cardForeground,
+                textAlign = TextAlign.Center,
+            )
         }
-
-        AppearanceSection.LANGUAGE -> HfpsGroup(
-            title = stringResource(R.string.appearance_language),
-            footnote = stringResource(R.string.appearance_language_help),
-            cardModifier = Modifier.selectableGroup().testTag(AppearanceTags.LANGUAGE),
-        ) {
-            for (choice in LanguageChoice.entries) {
-                HfpsChoiceRow(
-                    label = stringResource(choice.label()),
-                    selected = state.language == choice,
-                    onSelect = { if (state.language != choice) actions.onLanguage(choice) },
-                    modifier = Modifier.testTag(AppearanceTags.language(choice)),
-                )
-            }
-        }
+    }
+    val frame = Modifier
+        .fillMaxWidth()
+        .padding(vertical = 8.dp)
+        .border(1.dp, c.hairline, shape)
+        .selectableGroup()
+        .testTag(AppearanceTags.THEME)
+    if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) {
+        Column(frame) { for (mode in ThemeMode.entries) segment(mode, Modifier.fillMaxWidth()) }
+    } else {
+        Row(frame) { for (mode in ThemeMode.entries) segment(mode, Modifier.weight(1f)) }
     }
 }
 
-/** A theme's name, as its choice row and the hub's Appearance value say it. */
+/** A theme's name, as its segment and the list's Appearance value say it. */
 internal fun ThemeMode.label(): Int = when (this) {
     ThemeMode.System -> R.string.appearance_theme_system
     ThemeMode.Light -> R.string.appearance_theme_light
     ThemeMode.Dark -> R.string.appearance_theme_dark
 }
 
-/** A language's name, as its choice row and the hub's Appearance value say it (each in its own language). */
+/** A language's name, as its row and its sheet say it (each in its own language). */
 internal fun LanguageChoice.label(): Int = when (this) {
     LanguageChoice.SYSTEM -> R.string.appearance_language_system
     LanguageChoice.ENGLISH -> R.string.appearance_language_en

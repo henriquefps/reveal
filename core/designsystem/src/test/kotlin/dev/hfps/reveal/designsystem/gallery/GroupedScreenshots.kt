@@ -15,18 +15,16 @@ import androidx.compose.ui.unit.Density
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
-import dev.hfps.reveal.designsystem.components.DestructiveButton
 import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
 import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsGroupedScaffold
 import dev.hfps.reveal.designsystem.components.HfpsListRow
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.HfpsSwitchRow
 import dev.hfps.reveal.designsystem.components.RevealTopBar
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowTone
-import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import org.junit.Rule
@@ -41,12 +39,11 @@ import org.robolectric.annotation.GraphicsMode
 internal fun GroupedSample() {
     HfpsGroupedScaffold(
         topBar = { RevealTopBar(title = "Settings", onBack = {}, backContentDescription = "Back") },
-        intro = "One line saying what this page is for.",
     ) {
         HfpsGroup(title = "Navigation rows") {
             HfpsListRow(
                 "Photo server",
-                icon = PhosphorRegular.Lock,
+                icon = PhosphorRegular.HardDrives,
                 value = "Home server",
                 mark = RowMark.Screen,
                 onClick = {},
@@ -66,14 +63,9 @@ internal fun GroupedSample() {
                 onClick = {},
             )
         }
-        HfpsGroup(title = "Switch rows", footnote = "A footnote explains the group in one or two sentences.") {
+        HfpsGroup(title = "Switch rows", footnote = "A footnote only for a loss, an exposure or something broken.") {
             var on by remember { mutableStateOf(true) }
-            HfpsSwitchRow(
-                "Back up originals",
-                checked = on,
-                onCheckedChange = { on = it },
-                subtitle = "What changes when it is on",
-            )
+            HfpsSwitchRow("Back up originals", checked = on, onCheckedChange = { on = it })
             HfpsSwitchRow("Originals over Wi-Fi only", checked = false, onCheckedChange = {}, enabled = false)
         }
         HfpsGroup(title = "Choice rows", cardModifier = Modifier.selectableGroup()) {
@@ -85,17 +77,15 @@ internal fun GroupedSample() {
             HfpsListRow("Version", value = "0.11.0 (1100)")
             HfpsListRow(
                 "Sync now",
-                subtitle = "An action done in place, in the accent colour",
-                icon = PhosphorRegular.ArrowsClockwise,
                 tone = RowTone.Action,
                 onClick = {},
             )
         }
         HfpsGroup(
             title = "Clear cache",
-            footnote = "The destructive action, alone in the last group, says what it removes.",
+            footnote = "Alone in the last group, with the one sentence saying what is lost.",
         ) {
-            HfpsListRow("Clear cache", icon = PhosphorRegular.Trash, tone = RowTone.Danger, onClick = {})
+            HfpsListRow("Clear cache", tone = RowTone.Danger, onClick = {})
         }
     }
 }
@@ -105,16 +95,15 @@ internal fun GroupedSample() {
 @Composable
 internal fun ConfirmSheetSample() {
     GroupedSample()
-    HfpsBottomSheet(
-        onDismissRequest = {},
+    HfpsConfirmSheet(
         title = "Clear the cache?",
-        subtitle = "Thumbnails and previews are made again when you open them. Your photos and edits are not touched.",
-    ) {
-        HfpsSheetActions {
-            SecondaryButton("Cancel", onClick = {})
-            DestructiveButton("Clear cache", onClick = {}, icon = PhosphorRegular.Trash)
-        }
-    }
+        body = "Thumbnails and previews are made again when you open them. Your photos and edits are not touched.",
+        confirmLabel = "Clear cache",
+        cancelLabel = "Cancel",
+        onConfirm = {},
+        onDismiss = {},
+        destructive = true,
+    )
 }
 
 /** An action sheet: grouped rows with one line each, the destructive one in its own group below. */
@@ -124,18 +113,8 @@ internal fun ActionSheetSample() {
     GroupedSample()
     HfpsBottomSheet(onDismissRequest = {}, title = "DSC00042.ARW", subtitle = "Camera roll · 24 MP") {
         HfpsGroup {
-            HfpsListRow(
-                "Create virtual copy",
-                subtitle = "A second edit of the same photo",
-                icon = PhosphorRegular.Copy,
-                onClick = {},
-            )
-            HfpsListRow(
-                "Export XMP",
-                subtitle = "Writes the edit next to the photo",
-                icon = PhosphorRegular.Export,
-                onClick = {},
-            )
+            HfpsListRow("Create virtual copy", icon = PhosphorRegular.Copy, onClick = {})
+            HfpsListRow("Export XMP", icon = PhosphorRegular.Export, onClick = {})
         }
         HfpsGroup {
             HfpsListRow(

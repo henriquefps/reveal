@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
@@ -27,6 +28,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.semantics
@@ -52,9 +54,10 @@ enum class RowTone { Normal, Action, Danger }
  * A row of an [HfpsGroup]: an optional leading [icon] (Phosphor regular, 20dp, muted) or custom [leading] content
  * [leadingWidth] wide, the [title] with an optional muted [subtitle] (one line saying what it does), the current
  * [value] (muted, at the end) and the [mark]. A navigation row: icon, title, value, [RowMark.Screen]. The whole row
- * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons). The title wraps, never
- * cut: at large font sizes a label must stay readable. [enabled] false (an action that is busy, a setting that does
- * not apply) mutes the whole row and announces it disabled. A row without [onClick] is one TalkBack item.
+ * is the target when [onClick] is set; [trailing] adds controls after the value (icon buttons), [supporting] content
+ * under the subtitle (a status line, a bar, a button). The title wraps, never cut: at large font sizes a label must
+ * stay readable, and the value goes under it. [enabled] false (an action that is busy, a setting that does not apply)
+ * mutes the whole row and announces it disabled. A row without [onClick] is one TalkBack item.
  */
 @Composable
 fun HfpsListRow(
@@ -72,6 +75,7 @@ fun HfpsListRow(
     leadingWidth: Dp = RowIconSize,
     enabled: Boolean = true,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    supporting: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     val c = RevealTheme.colors
     val lead = leading ?: icon?.let {
@@ -84,6 +88,8 @@ fun HfpsListRow(
             )
         }
     }
+    val valueColor = if (enabled) c.mutedForeground else c.mutedForeground.copy(alpha = DISABLED_ALPHA)
+    val valueUnder = LocalDensity.current.fontScale > LARGE_FONT_SCALE
     RowFrame(
         modifier = modifier.rowTarget(onClick, onClickLabel, enabled),
         title = title,
@@ -93,21 +99,29 @@ fun HfpsListRow(
         leading = lead,
         leadingWidth = leadingWidth,
         titleWeight = if (tone == RowTone.Action) FontWeight.Medium else null,
+        supporting = if (value != null && valueUnder) {
+            {
+                Text(value, style = RevealTheme.typography.body, color = valueColor)
+                if (supporting != null) supporting()
+            }
+        } else {
+            supporting
+        },
     ) {
-        if (value != null) {
+        if (value != null && !valueUnder) {
             Text(
                 value,
                 style = RevealTheme.typography.body,
-                color = if (enabled) c.mutedForeground else c.mutedForeground.copy(alpha = DISABLED_ALPHA),
+                color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.widthIn(max = 160.dp),
+                modifier = Modifier.widthIn(max = 200.dp),
             )
         }
         trailing?.invoke(this)
         when (mark) {
             RowMark.Screen -> MarkIcon(PhosphorRegular.CaretRight)
-            RowMark.External -> MarkIcon(PhosphorRegular.ArrowSquareOut)
+            RowMark.External -> MarkIcon(PhosphorRegular.ArrowUpRight)
             null -> Unit
         }
     }
@@ -218,6 +232,7 @@ internal fun RowFrame(
     leadingWidth: Dp = RowIconSize,
     titleWeight: FontWeight? = null,
     enabled: Boolean = true,
+    supporting: (@Composable ColumnScope.() -> Unit)? = null,
     end: @Composable RowScope.() -> Unit,
 ) {
     val subtitleColor = RevealTheme.colors.mutedForeground.let { if (enabled) it else it.copy(alpha = DISABLED_ALPHA) }
@@ -246,10 +261,14 @@ internal fun RowFrame(
                     modifier = Modifier.padding(top = 1.dp),
                 )
             }
+            supporting?.invoke(this)
         }
         end()
     }
 }
+
+/** Above this font scale a row's value goes under its title, and side-by-side choices go one under the other. */
+const val LARGE_FONT_SCALE = 1.3f
 
 /** How much of the muted colour a disabled row's secondary parts keep (Material's disabled content alpha). */
 private const val DISABLED_ALPHA = 0.38f

@@ -2,7 +2,10 @@ package dev.hfps.reveal.feature.settings.storage
 
 import android.content.Context
 import android.text.format.Formatter
-import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -11,10 +14,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -28,22 +33,21 @@ import dev.hfps.reveal.data.storage.CacheBudget
 import dev.hfps.reveal.data.storage.LibraryThumbsPreferences
 import dev.hfps.reveal.data.storage.StorageKind
 import dev.hfps.reveal.data.storage.StorageUsage
-import dev.hfps.reveal.designsystem.components.DestructiveButton
 import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
-import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
-import dev.hfps.reveal.designsystem.components.HfpsFootnote
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsIntro
 import dev.hfps.reveal.designsystem.components.HfpsListRow
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.HfpsSwitchRow
+import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowTone
-import dev.hfps.reveal.designsystem.components.SecondaryButton
-import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.feature.settings.ChoiceRow
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.files.ServerFiles
 import dev.hfps.reveal.sync.thumbs.LibraryThumbs
 import dev.hfps.reveal.sync.work.SyncScheduler
+import java.text.NumberFormat
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -72,7 +76,7 @@ object StorageTags {
     const val CLEAR = "storage_clear"
     const val CLEAR_SHEET = "storage_clear_sheet"
     const val CLEAR_CONFIRM = "storage_clear_confirm"
-    const val FREED = "storage_freed"
+    const val MAX = "storage_max"
     const val KEEP_LIBRARY_THUMBS = "storage_keep_library_thumbs"
     const val CLEAR_LIBRARY_THUMBS = "storage_clear_library_thumbs"
 
@@ -138,7 +142,7 @@ class StorageViewModel @Inject constructor(
 }
 
 @Composable
-fun StorageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: StorageViewModel = hiltViewModel()) {
+fun StorageScreen(onBack: (() -> Unit)?, modifier: Modifier = Modifier, viewModel: StorageViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refresh() }
     StorageContent(
@@ -152,123 +156,141 @@ fun StorageScreen(onBack: () -> Unit, modifier: Modifier = Modifier, viewModel: 
     )
 }
 
-/** Stateless Storage screen (screenshots, tests). [confirmClear] opens with the Clear cache sheet shown. */
-@Suppress("LongMethod")
-@OptIn(ExperimentalMaterial3Api::class)
+/** Stateless Storage screen (screenshots, tests). */
 @Composable
 fun StorageContent(
     state: StorageUiState,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     onMaxBytes: (Long) -> Unit,
     onClear: () -> Unit,
     modifier: Modifier = Modifier,
     onKeepLibraryThumbs: (Boolean) -> Unit = {},
     onClearLibraryThumbs: () -> Unit = {},
-    confirmClear: Boolean = false,
 ) {
     val context = LocalContext.current
-    var confirm by rememberSaveable { mutableStateOf(confirmClear) }
     SettingsPage(
         title = stringResource(R.string.storage_title),
-        intro = stringResource(R.string.storage_intro),
         onBack = onBack,
         tag = StorageTags.SCREEN,
         modifier = modifier,
     ) {
         val usage = state.usage
-        HfpsGroup(
-            title = stringResource(R.string.storage_section_used),
-            footnote = stringResource(R.string.storage_photos_note),
-        ) {
-            HfpsListRow(
-                title = stringResource(R.string.storage_in_total),
-                value = usage?.let { size(context, it.total) } ?: stringResource(R.string.storage_measuring),
-            )
-            for (kind in KINDS) {
-                HfpsListRow(
-                    title = stringResource(kind.title()),
-                    subtitle = subtitle(kind, usage, context),
-                    value = usage?.let { size(context, it[kind]) },
-                    modifier = Modifier.testTag(StorageTags.kind(kind)),
-                )
+        if (usage != null) {
+            HfpsGroup(title = stringResource(R.string.storage_section_used)) {
+                for (kind in KINDS) {
+                    if (usage[kind] > 0) StoreRow(kind, usage, state, onClearLibraryThumbs)
+                }
             }
         }
-
-        HfpsGroup(title = stringResource(R.string.storage_section_library_thumbs)) {
+        HfpsGroup(title = stringResource(R.string.storage_section_keep)) {
+            ChoiceRow(
+                title = stringResource(R.string.storage_section_max),
+                options = CacheBudget.CHOICES,
+                selected = state.maxBytes,
+                label = { size(context, it) },
+                hint = stringResource(R.string.storage_max_note),
+                onSelect = onMaxBytes,
+                tag = StorageTags.MAX,
+                optionTag = StorageTags::max,
+            )
             HfpsSwitchRow(
-                title = stringResource(R.string.storage_keep_library_thumbs),
-                subtitle = libraryThumbsNote(state, usage, context),
+                title = stringResource(R.string.storage_library_thumbs),
                 checked = state.keepLibraryThumbs,
                 onCheckedChange = onKeepLibraryThumbs,
                 modifier = Modifier.testTag(StorageTags.KEEP_LIBRARY_THUMBS),
             )
-            HfpsListRow(
-                title = stringResource(R.string.storage_clear_library_thumbs),
-                subtitle = stringResource(R.string.storage_clear_library_thumbs_subtitle),
-                icon = PhosphorRegular.Trash,
-                tone = RowTone.Action,
-                onClick = onClearLibraryThumbs,
-                modifier = Modifier.testTag(StorageTags.CLEAR_LIBRARY_THUMBS),
-            )
         }
+        ClearCache(state, onClear)
+    }
+}
 
-        HfpsGroup(
-            title = stringResource(R.string.storage_section_max),
-            footnote = stringResource(R.string.storage_max_note),
-            cardModifier = Modifier.selectableGroup(),
-        ) {
-            for (choice in CacheBudget.CHOICES) {
-                HfpsChoiceRow(
-                    label = size(context, choice),
-                    selected = choice == state.maxBytes,
-                    onSelect = { onMaxBytes(choice) },
-                    modifier = Modifier.testTag(StorageTags.max(choice)),
-                )
-            }
-        }
+/** "Clear cache", confirmed in a sheet that says what goes and what stays; then what it freed. */
+@Composable
+private fun ClearCache(state: StorageUiState, onClear: () -> Unit) {
+    var confirm by rememberSaveable { mutableStateOf(false) }
+    HfpsGroup {
+        HfpsListRow(
+            title = stringResource(R.string.storage_clear),
+            value = state.freed?.let { stringResource(R.string.storage_freed, size(LocalContext.current, it)) },
+            tone = RowTone.Danger,
+            onClick = { confirm = true },
+            enabled = !state.clearing,
+            modifier = Modifier.testTag(StorageTags.CLEAR),
+        )
+    }
+    if (confirm) {
+        ClearSheet(
+            onConfirm = {
+                confirm = false
+                onClear()
+            },
+            onDismiss = { confirm = false },
+        )
+    }
+}
 
-        HfpsGroup(
-            title = stringResource(R.string.storage_section_clear),
-            footnote = stringResource(R.string.storage_clear_note),
-        ) {
-            HfpsListRow(
-                title = stringResource(R.string.storage_clear),
-                subtitle = stringResource(R.string.storage_clear_subtitle),
-                icon = PhosphorRegular.Trash,
-                tone = RowTone.Danger,
-                onClick = { confirm = true },
-                enabled = !state.clearing,
-                modifier = Modifier.testTag(StorageTags.CLEAR),
-            )
-        }
-        state.freed?.let { freed ->
-            HfpsFootnote(
-                stringResource(R.string.storage_freed, size(context, freed)),
-                Modifier.testTag(StorageTags.FREED),
-            )
-        }
-        if (confirm) {
-            HfpsBottomSheet(
-                onDismissRequest = { confirm = false },
-                title = stringResource(R.string.storage_clear_title),
-                subtitle = stringResource(R.string.storage_clear_body),
-                modifier = Modifier.testTag(StorageTags.CLEAR_SHEET),
-            ) {
-                HfpsSheetActions {
-                    SecondaryButton(stringResource(R.string.storage_cancel), { confirm = false })
-                    DestructiveButton(
-                        text = stringResource(R.string.storage_clear),
-                        onClick = {
-                            confirm = false
-                            onClear()
-                        },
-                        icon = PhosphorRegular.Trash,
-                        modifier = Modifier.testTag(StorageTags.CLEAR_CONFIRM),
-                    )
-                }
+/** What clearing removes and keeps. */
+@Composable
+private fun ClearSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = stringResource(R.string.storage_clear_title),
+        body = stringResource(R.string.storage_clear_body),
+        confirmLabel = stringResource(R.string.storage_clear),
+        cancelLabel = stringResource(R.string.storage_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+        modifier = Modifier.testTag(StorageTags.CLEAR_SHEET),
+        confirmModifier = Modifier.testTag(StorageTags.CLEAR_CONFIRM),
+    )
+}
+
+/** A store and what it takes; its sheet says what it holds (and clears the library's thumbnails). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun StoreRow(kind: StorageKind, usage: StorageUsage, state: StorageUiState, onClearLibraryThumbs: () -> Unit) {
+    var open by rememberSaveable(kind) { mutableStateOf(false) }
+    val title = stringResource(kind.title())
+    HfpsListRow(
+        title = title,
+        value = size(LocalContext.current, usage[kind]),
+        mark = RowMark.Screen,
+        onClick = { open = true },
+        modifier = Modifier.testTag(StorageTags.kind(kind)),
+    )
+    if (!open) return
+    val body = what(kind, usage, state)
+    if (kind == StorageKind.LIBRARY_THUMBNAILS) {
+        LibraryThumbsSheet(
+            title,
+            body,
+            onConfirm = {
+                open = false
+                onClearLibraryThumbs()
+            },
+            onDismiss = { open = false },
+        )
+    } else {
+        HfpsBottomSheet(onDismissRequest = { open = false }, title = title) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
+                HfpsIntro(body)
             }
         }
     }
+}
+
+/** What the library's thumbnails are, and Clear. */
+@Composable
+private fun LibraryThumbsSheet(title: String, body: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = title,
+        body = body,
+        confirmLabel = stringResource(R.string.storage_clear_library_thumbs),
+        cancelLabel = stringResource(R.string.storage_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmModifier = Modifier.testTag(StorageTags.CLEAR_LIBRARY_THUMBS),
+    )
 }
 
 private val KINDS = listOf(
@@ -295,47 +317,42 @@ private fun StorageKind.title(): Int = when (this) {
     StorageKind.LIBRARY -> R.string.storage_library
 }
 
-@Composable
-private fun subtitle(kind: StorageKind, usage: StorageUsage?, context: Context): String = when (kind) {
-    StorageKind.THUMBNAILS -> stringResource(R.string.storage_thumbnails_note)
-
-    StorageKind.LIBRARY_THUMBNAILS -> stringResource(R.string.storage_library_thumbs_note)
-
-    StorageKind.ORIGINALS_KEPT -> stringResource(R.string.storage_originals_kept_note)
-
-    StorageKind.SERVER_FILES -> stringResource(R.string.storage_server_files_note)
-
-    StorageKind.MASKS -> stringResource(R.string.storage_masks_note)
-
-    StorageKind.HANDOFF_PREVIEWS -> if (usage != null && usage.keptPreviews > 0) {
-        stringResource(R.string.storage_handoff_previews_kept, size(context, usage.keptPreviews))
-    } else {
-        stringResource(R.string.storage_handoff_previews_note)
-    }
-
-    StorageKind.HANDOFF_ORIGINALS -> stringResource(R.string.storage_handoff_originals_note)
-
-    StorageKind.OTHER -> stringResource(R.string.storage_other_note)
-
-    StorageKind.LIBRARY -> stringResource(R.string.storage_library_note)
+private fun StorageKind.note(): Int = when (this) {
+    StorageKind.THUMBNAILS -> R.string.storage_thumbnails_note
+    StorageKind.LIBRARY_THUMBNAILS -> R.string.storage_library_thumbs_note
+    StorageKind.ORIGINALS_KEPT -> R.string.storage_originals_kept_note
+    StorageKind.SERVER_FILES -> R.string.storage_server_files_note
+    StorageKind.MASKS -> R.string.storage_masks_note
+    StorageKind.HANDOFF_PREVIEWS -> R.string.storage_handoff_previews_note
+    StorageKind.HANDOFF_ORIGINALS -> R.string.storage_handoff_originals_note
+    StorageKind.OTHER -> R.string.storage_other_note
+    StorageKind.LIBRARY -> R.string.storage_library_note
 }
 
+/** What a store holds, and what happens to it. */
 @Composable
-private fun libraryThumbsNote(state: StorageUiState, usage: StorageUsage?, context: Context): String {
+private fun what(kind: StorageKind, usage: StorageUsage, state: StorageUiState): String {
+    val note = stringResource(kind.note())
     val stored = state.libraryThumbs
     val photos = state.libraryPhotos
-    return if (stored == null || photos == null || usage == null) {
-        stringResource(R.string.storage_keep_library_thumbs_note)
-    } else {
-        val total = maxOf(stored, photos)
-        pluralStringResource(
-            R.plurals.storage_keep_library_thumbs_count,
-            total,
-            stored,
-            total,
-            size(context, usage[StorageKind.LIBRARY_THUMBNAILS]),
-        )
+    val more = when {
+        kind == StorageKind.HANDOFF_PREVIEWS && usage.keptPreviews > 0 ->
+            stringResource(R.string.storage_handoff_previews_kept, size(LocalContext.current, usage.keptPreviews))
+
+        kind == StorageKind.LIBRARY_THUMBNAILS && stored != null && photos != null -> {
+            val total = maxOf(stored, photos)
+            val numbers = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+            pluralStringResource(
+                R.plurals.storage_library_thumbs_count,
+                total,
+                numbers.format(stored),
+                numbers.format(total),
+            )
+        }
+
+        else -> null
     }
+    return listOfNotNull(note, more).joinToString(" ")
 }
 
 private fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)

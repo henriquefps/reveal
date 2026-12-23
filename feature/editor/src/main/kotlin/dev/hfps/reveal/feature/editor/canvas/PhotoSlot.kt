@@ -249,7 +249,7 @@ fun PhotoSlot(
         }
         MessagePill(
             Modifier.align(Alignment.TopCenter)
-                .padding(top = with(LocalDensity.current) { top.coerceAtLeast(0f).toDp() })
+                .padding(top = top)
                 .then(if (chromeVisible) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
         )
     }

@@ -14,7 +14,7 @@
     <string name="library_source_rescan">Rescan</string>
     <string name="library_source_remove">Remove folder</string>
     <string name="library_source_actions">Actions for %1$s</string>
-    <string name="library_source_indexing">Indexing…</string>
+    <string name="library_source_indexing">Looking for photos…</string>
     <string name="library_source_read_only">Read-only</string>
     <plurals name="library_photo_count">
         <item quantity="one">%1$s photo</item>
@@ -40,11 +40,9 @@
     <string name="library_filter_picked">Picked</string>
     <string name="library_filter_raw">RAW</string>
     <string name="library_filter_jpeg">JPEG</string>
-    <string name="library_indexing">Looking for photos… %1$s found</string>
-    <string name="library_indexing_metadata">Reading photo details… %1$s of %2$s</string>
-    <string name="library_unplugged_banner">%1$s is unplugged. Connect it again to open these photos.</string>
+    <string name="library_indexing">Looking for photos… %1$s</string>
+    <string name="library_indexing_metadata">Reading details… %1$s of %2$s</string>
     <string name="library_unplugged_volume">This drive</string>
-    <string name="library_permission_banner">Reveal lost access to this folder. Remove it and add it again.</string>
 
     <!-- Badges and cell description (TalkBack) -->
     <string name="library_format_raw_pair">RAW and JPEG</string>
@@ -71,10 +69,9 @@
     <string name="library_action_rate">Rate</string>
     <string name="library_action_pick">Pick</string>
     <string name="library_action_reject">Reject</string>
-    <string name="library_action_unflag">Clear flag</string>
+    <string name="library_action_unflag">Clear marks</string>
     <string name="library_action_remove">Remove from library</string>
     <string name="library_action_copy_edits">Copy edits</string>
-    <string name="library_action_paste_edits">Paste edits</string>
     <string name="library_action_preset">Preset</string>
     <string name="library_action_export">Export</string>
     <plurals name="library_removed">
@@ -84,11 +81,10 @@
 
     <!-- Empty states -->
     <string name="library_empty_title">Add your photos</string>
-    <string name="library_empty_body">Add a folder from this phone, an SD card or a USB drive. Reveal reads the photos where they are and never copies or changes them.</string>
+    <string name="library_empty_body">Add a folder from this device, an SD card or a USB drive. Reveal reads the photos where they are and never copies or changes them.</string>
     <string name="library_empty_open">Open a single photo</string>
     <string name="library_folder_empty_title">No photos here</string>
     <string name="library_folder_empty_body">This folder has no JPEG, HEIF or RAW photos.</string>
-    <string name="library_folder_indexing_title">Looking for photos</string>
     <string name="library_no_match_title">No photos match</string>
     <string name="library_no_match_body">Try another filter or search.</string>
     <string name="library_clear_filters">Clear filters</string>
@@ -268,7 +264,6 @@
     <string name="library_folder_backup">Back up to the server</string>
     <string name="library_home_empty_title">No photos yet</string>
     <string name="library_home_empty_body">Your folders have no JPEG, HEIF or RAW photos yet.</string>
-    <string name="library_sync_uploading">Uploading %1$s…</string>
     <string name="library_sync_offline">Offline</string>
     <string name="library_sync_problem">Sync problem</string>
     <string name="library_filters">Filters</string>
@@ -276,7 +271,7 @@
     <string name="library_filters_clear_all">Clear all</string>
     <string name="library_filters_done">Done</string>
     <string name="library_filter_group_source">Source</string>
-    <string name="library_filter_group_culling">Culling</string>
+    <string name="library_filter_group_culling">Rating</string>
     <string name="library_filter_group_edits">Edits</string>
     <string name="library_filter_group_type">Type</string>
     <string name="library_filter_group_sync">Sync</string>
@@ -399,4 +394,16 @@
     <string name="library_badge_jpg">JPG</string>
     <string name="library_cloud_failed">The upload to the server failed</string>
     <string name="library_folders_empty">No folders yet. Add one and its photos join the library.</string>
+    <string name="library_unplugged_notice">%1$s is unplugged</string>
+    <string name="library_permission_notice">No access to this folder</string>
+    <string name="library_action_copy_short">Copy</string>
+    <string name="library_action_paste_short">Paste</string>
+    <plurals name="library_sync_uploading">
+        <item quantity="one">Uploading %1$s photo</item>
+        <item quantity="other">Uploading %1$s photos</item>
+    </plurals>
+    <plurals name="library_unavailable_delete">
+        <item quantity="one">Delete %1$d unavailable photo and its edits</item>
+        <item quantity="other">Delete %1$d unavailable photos and their edits</item>
+    </plurals>
 </resources>

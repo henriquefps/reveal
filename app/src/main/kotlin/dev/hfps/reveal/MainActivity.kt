@@ -137,7 +137,8 @@ class MainActivity : ComponentActivity() {
     private val presetLink: PresetLinkViewModel by viewModels()
 
     /** The app's one message host, over every screen (ADR 0028 A). */
-    private val toaster = Toaster(lifecycleScope)
+    @Inject
+    lateinit var toaster: Toaster
 
     /** Ignores finger touches while a pen is down (palm rejection, docs/adr/0016). */
     private val palmRejection = PalmRejection()
@@ -468,7 +469,7 @@ class MainActivity : ComponentActivity() {
                 val texts = HandoffNotices.texts(this@MainActivity, settled)
                 // Toasts only without a Reveal screen to show it on (a silent batch member, the app in the background).
                 if (!ingest.silent && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
-                    if (texts.isNotEmpty()) toaster.show(texts.joinToString("\n"), long = true)
+                    texts.forEach { toaster.show(it, long = true) }
                 } else {
                     texts.forEach { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
                 }

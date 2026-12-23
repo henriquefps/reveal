@@ -16,7 +16,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -97,8 +96,7 @@ class FloatingNavigationTest {
 
     private fun start() = compose.setContent {
         RevealTheme(darkTheme = true) {
-            val scope = rememberCoroutineScope()
-            toaster = remember { Toaster(scope) }
+            toaster = remember { Toaster() }
             CompositionLocalProvider(LocalToaster provides toaster) {
                 Box(Modifier.fillMaxSize()) {
                     TabbedLayout(destinations, selected, { selected = it }) {
@@ -234,6 +232,47 @@ class FloatingNavigationTest {
         compose.waitForIdle()
         compose.onNodeWithTag(MESSAGE_PILL).assertDoesNotExist()
         compose.onNodeWithText("Two").assertDoesNotExist()
+    }
+
+    @Test
+    fun aLongMessageIsNotCutOffAndTheNextOnesWait() {
+        start()
+        var told = 0
+        compose.runOnIdle {
+            toaster.show("Saved")
+            toaster.show("No space for three photos", long = true) { told++ }
+            toaster.show("Copied")
+            toaster.show("Kept on the server", long = true) { told++ }
+            toaster.show("Pasted")
+        }
+        compose.mainClock.advanceTimeBy(200)
+        compose.onNodeWithText("No space for three photos").assertExists()
+        assertThat(told).isEqualTo(1)
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText("No space for three photos").assertExists()
+        compose.mainClock.advanceTimeBy(3_000)
+        compose.onNodeWithText("Kept on the server").assertExists()
+        assertThat(told).isEqualTo(2)
+        compose.mainClock.advanceTimeBy(9_000)
+        // Of the short ones that waited only the last is still worth saying.
+        compose.onNodeWithText("Pasted").assertExists()
+        compose.onNodeWithText("Copied").assertDoesNotExist()
+    }
+
+    @Test
+    fun aMessageKeepsItsOneTimeOnAnotherScreen() {
+        start()
+        viewer = true
+        compose.waitForIdle()
+        compose.runOnIdle { toaster.show("No space for three photos", long = true) }
+        compose.waitForIdle()
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithTag(MESSAGE_PILL).assertExists()
+        viewer = false
+        compose.waitForIdle()
+        compose.onNodeWithText("No space for three photos").assertExists()
+        compose.mainClock.advanceTimeBy(4_000)
+        compose.onNodeWithText("No space for three photos").assertDoesNotExist()
     }
 
     @Test

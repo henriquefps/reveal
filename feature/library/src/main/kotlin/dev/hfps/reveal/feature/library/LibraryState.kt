@@ -22,8 +22,8 @@ import dev.hfps.reveal.sync.SyncStatus
 enum class LibraryTab { Photos, Recent, Folders }
 
 /**
- * The sync status (FIX/L), derived from the paired account and `SyncStatus` by [SyncBadge.of]. The top of the grid
- * says [Uploading], [Offline] and [Problem] in a line that opens the Photo server screen; the others are said there.
+ * The sync status (FIX/L), derived from the paired account and `SyncStatus` by [SyncBadge.of]. The line under the title
+ * of Photos says [Uploading], [Offline] and [Problem] and opens the Photo server screen; the others are said there.
  */
 @Immutable
 sealed interface SyncBadge {
@@ -174,12 +174,18 @@ sealed interface XmpExportRequest {
 /** The open Export XMP sheet: the photos it covers and what the destinations may be. */
 data class XmpExportSheetState(val photoIds: List<Long>, val scope: dev.hfps.reveal.data.library.XmpExportScope)
 
-/**
- * The grid's entries and, when it is grouped by date, its [DateIndex]. [mixed]: some photos have a RAW and others do
- * not, so the ones without say their format (ADR 0028 A).
- */
+/** The kind of photo a grid says on its cells: the exception where photos with and without a RAW mix (ADR 0028 A). */
+enum class KindMark {
+    /** The few with a RAW say "RAW". */
+    RAW,
+
+    /** The few without one say their format. */
+    OTHER,
+}
+
+/** The grid's entries, its [DateIndex] when it is grouped by date, and the kind its cells say (null = all alike). */
 @Immutable
-data class GridModel(val entries: List<GridEntry>, val dateIndex: DateIndex? = null, val mixed: Boolean = false)
+data class GridModel(val entries: List<GridEntry>, val dateIndex: DateIndex? = null, val kindMark: KindMark? = null)
 
 @Immutable
 data class LibraryUiState(
@@ -193,8 +199,10 @@ data class LibraryUiState(
     val entries: List<GridEntry> = emptyList(),
     /** What [entries] answer: [gridQuery], or the one before it while the new one loads. */
     val entriesQuery: PhotoQuery? = null,
-    /** [GridModel.mixed] of [entries]. */
-    val mixed: Boolean = false,
+    /** [GridModel.kindMark] of [entries]. */
+    val kindMark: KindMark? = null,
+    /** Grows when Photos has to show its top (a source tapped in Folders, also the one it already shows). */
+    val toTop: Int = 0,
     /** Where each month starts, when the grid is sorted by date (W3/D); null otherwise. */
     val dateIndex: DateIndex? = null,
     /** Month headers only, or with day sub-headers (W3/D, remembered). */
@@ -317,7 +325,7 @@ data class LibraryActions(
     val onShowSource: (SourceFilter) -> Unit = {},
     /** A folder's backup mode: everything, or only the photos you edit (FIX/V). */
     val onFolderBackup: (sourceId: Long, everything: Boolean) -> Unit = { _, _ -> },
-    /** The sync line at the top of the grid: opens the Photo server screen. */
+    /** The sync line under the title: opens the Photo server screen. */
     val onSync: () -> Unit = {},
     val onAddFolder: () -> Unit = {},
     val onOpenPhoto: () -> Unit = {},
@@ -412,7 +420,13 @@ fun buildGrid(rows: List<PhotoRow>, query: PhotoQuery, grouping: DateGrouping = 
         recent || query.sort == PhotoSort.NAME -> rows.mapTo(out) { GridEntry.Photo(it) }
         else -> index = addDates(rows, grouping, out)
     }
-    return GridModel(out, index, mixed = rows.any { it.hasRaw } && rows.any { !it.hasRaw })
+    val raws = rows.count { it.hasRaw }
+    val kindMark = when {
+        raws == 0 || raws == rows.size -> null
+        raws * 2 < rows.size -> KindMark.RAW
+        else -> KindMark.OTHER
+    }
+    return GridModel(out, index, kindMark)
 }
 
 /** A RAW, alone or with its camera JPEG. */

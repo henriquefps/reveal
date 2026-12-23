@@ -35,6 +35,7 @@ import dev.hfps.reveal.feature.library.LibraryTab
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.LibraryUiState
 import dev.hfps.reveal.feature.library.SyncBadge
+import dev.hfps.reveal.feature.library.buildGrid
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -205,6 +206,68 @@ class LibraryGesturesTest {
         assertThat(firstPhotoShown()).isEqualTo(stopped)
     }
 
+    /** A sync adds photos above while the finger is down: the range ends at the finger, not as many cells further. */
+    @Test
+    fun photosThatArriveDuringADragAreNotSelected() {
+        start()
+        touch { longPress(at(1)) }
+        val old = state.entries
+        val newest = LibrarySamples.datedRows.take(5).map {
+            it.copy(id = it.id + 5_000, versionId = it.versionId + 5_000, sortTime = it.sortTime + 40L * 86_400_000)
+        }
+        val grid = buildGrid(newest + LibrarySamples.datedRows, state.query)
+        assertThat(grid.entries.size).isGreaterThan(old.size)
+        state = state.copy(entries = grid.entries, dateIndex = grid.dateIndex)
+        compose.waitForIdle()
+        // The photos the finger sees are where they were; the sixth of the old ones is now the eleventh.
+        val finger = at(newest.size + 5)
+        touch { moveTo(finger) }
+        assertThat(state.selected).containsExactlyElementsIn(order.subList(1, 6))
+        touch { up() }
+        assertThat(state.selected).containsExactlyElementsIn(order.subList(1, 6))
+    }
+
+    @Test
+    fun theActionBarKeepsItsPlacesWhenASecondPhotoIsSelected() {
+        start()
+        val tags = listOf(LibraryTags.EXPORT, LibraryTags.APPLY_PRESET, LibraryTags.RATE, SelectionTags.MORE)
+        state = state.copy(selected = setOf(order[0]))
+        compose.waitForIdle()
+        val one = tags.map { compose.onNodeWithTag(it).getBoundsInRoot() }
+        compose.onNodeWithTag(LibraryTags.COPY_EDITS).assertExists()
+        state = state.copy(selected = setOf(order[0], order[1]))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.COPY_EDITS).assertDoesNotExist()
+        assertThat(tags.map { compose.onNodeWithTag(it).getBoundsInRoot() }).isEqualTo(one)
+    }
+
+    /** A sync takes the last selected photo while its sheet is open. */
+    @Test
+    fun aSheetOfASelectionThatIsGoneDoesNotOpenWithTheNextOne() {
+        start()
+        state = state.copy(selected = setOf(order[0]))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.RATE).performClick()
+        compose.onNodeWithTag(LibraryTags.RATE_SHEET).assertExists()
+        state = state.copy(selected = emptySet())
+        compose.waitForIdle()
+        state = state.copy(selected = setOf(order[1]))
+        compose.waitForIdle()
+        compose.onNodeWithTag(LibraryTags.RATE_SHEET).assertDoesNotExist()
+    }
+
+    @Test
+    fun aSourceTappedInFoldersShowsItsTopAlsoWhenItIsTheOneOnShow() {
+        start()
+        scroll(-1200f)
+        assertThat(firstPhotoShown()).isGreaterThan(0)
+        state = state.copy(tab = LibraryTab.Folders)
+        compose.waitForIdle()
+        state = state.copy(tab = LibraryTab.Photos, toTop = state.toTop + 1)
+        compose.waitForIdle()
+        assertThat(firstPhotoShown()).isEqualTo(0)
+    }
+
     /** Next to a rail the bar takes height from the grid instead of the pill's place. */
     @Test
     @Config(qualifiers = "w1280dp-h800dp-land-hdpi")
@@ -285,6 +348,7 @@ class LibraryGesturesTest {
     @Test
     fun theSyncSpeaksOnlyWhenItHasSomethingToSay() {
         start()
+        val before = bounds(1)
         listOf(SyncBadge.NotPaired, SyncBadge.Synced, SyncBadge.Syncing, SyncBadge.Waiting(3)).forEach {
             state = state.copy(syncBadge = it)
             compose.onNodeWithTag(LibraryTags.SYNC_STATUS).assertDoesNotExist()
@@ -292,6 +356,8 @@ class LibraryGesturesTest {
         listOf(SyncBadge.Uploading(12), SyncBadge.Offline, SyncBadge.Problem).forEach {
             state = state.copy(syncBadge = it)
             compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
+            // It takes no room from the photos.
+            assertThat(bounds(1)).isEqualTo(before)
         }
         assertThat(syncOpened).isEqualTo(3)
     }

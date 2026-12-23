@@ -261,7 +261,7 @@ fun HfpsNavigationRail(
                 colors = NavigationRailItemDefaults.colors(
                     selectedIconColor = colors.primary,
                     selectedTextColor = colors.foreground,
-                    indicatorColor = colors.accent,
+                    indicatorColor = colors.primary.copy(alpha = ACTIVE_TINT),
                     unselectedIconColor = colors.mutedForeground,
                     unselectedTextColor = colors.mutedForeground,
                 ),

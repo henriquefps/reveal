@@ -66,6 +66,7 @@ import dev.hfps.reveal.feature.library.GalleryOffer
 import dev.hfps.reveal.feature.library.GoToDateContent
 import dev.hfps.reveal.feature.library.GridEntry
 import dev.hfps.reveal.feature.library.HandoffServerContent
+import dev.hfps.reveal.feature.library.KindMark
 import dev.hfps.reveal.feature.library.LibraryActions
 import dev.hfps.reveal.feature.library.LibraryContent
 import dev.hfps.reveal.feature.library.LibraryTab
@@ -318,7 +319,7 @@ internal object LibrarySamples {
             dateIndex = buildGrid(rows, query).dateIndex,
             photoCount = rows.size,
             photosLoaded = true,
-            mixed = true,
+            kindMark = KindMark.OTHER,
             selected = versionsOf(selected),
         )
 
@@ -605,6 +606,18 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
         dark = true,
         state = LibrarySamples.grid(selected = setOf(2L)).copy(clipboard = Recipe()),
     )
+
+    /** Search with a filter on: both are in reach. */
+    @Test fun searching() = shoot(
+        "home_searching_light",
+        dark = false,
+        state = LibrarySamples.grid(
+            PhotoQuery(filters = PhotoFilters(culling = setOf(CullingFilter.PICKED)), search = "DSC07"),
+        ).copy(searchOpen = true),
+    )
+
+    @Test fun syncingFontScale200() =
+        shoot("home_syncing_light_font200", dark = false, state = LibrarySamples.syncing(), fontScale = 2f)
 
     @Test fun selectingFontScale200() = shoot(
         "home_selecting_light_font200",

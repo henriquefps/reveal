@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -26,8 +27,14 @@ import dev.hfps.reveal.designsystem.R
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 
-/** One labelled action of an [HfpsActionBar]; [tag] for tests. */
-data class HfpsAction(val label: String, val icon: ImageVector, val tag: String, val onClick: () -> Unit)
+/** One labelled action of an [HfpsActionBar]; [tag] for tests. Not [shown], it keeps its place empty. */
+data class HfpsAction(
+    val label: String,
+    val icon: ImageVector,
+    val tag: String,
+    val shown: Boolean = true,
+    val onClick: () -> Unit,
+)
 
 /** Test tags of the selection bars. */
 object SelectionTags {
@@ -40,18 +47,24 @@ object SelectionTags {
 /**
  * The bottom bar of what is selected: up to four labelled [actions] and "More" ([onMore]: a sheet with the rest). It
  * takes the place of the navigation while something is selected, with an [HfpsSelectionBar] at the top. On wide windows
- * the actions stay together in the middle.
+ * the actions stay together in the middle. Labels are one word: the bar has one height, and an action that does not
+ * apply for now leaves its place empty, so that the others stay under the finger.
  */
 @Composable
 fun HfpsActionBar(actions: List<HfpsAction>, onMore: () -> Unit, modifier: Modifier = Modifier) {
     require(actions.size <= MAX_ACTIONS) { "An action bar has at most four actions; the others go into More" }
     val c = RevealTheme.colors
-    val more = HfpsAction(stringResource(R.string.hfps_more), PhosphorRegular.DotsThree, SelectionTags.MORE, onMore)
+    val more =
+        HfpsAction(stringResource(R.string.hfps_more), PhosphorRegular.DotsThree, SelectionTags.MORE, onClick = onMore)
     val items = actions + more
     Column(modifier.fillMaxWidth().background(c.background)) {
         HorizontalDivider(color = c.hairline)
         BottomRow(items.map { it.label }, maxPlace = 144.dp) { labelSize, places ->
             items.forEachIndexed { index, action ->
+                if (!action.shown) {
+                    Spacer(Modifier.width(places[index]))
+                    return@forEachIndexed
+                }
                 LabelledIcon(
                     icon = action.icon,
                     label = action.label,

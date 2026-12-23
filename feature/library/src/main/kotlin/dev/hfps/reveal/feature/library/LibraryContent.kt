@@ -2,14 +2,13 @@ package dev.hfps.reveal.feature.library
 
 import androidx.activity.compose.ReportDrawnWhen
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.LazyGridState
@@ -18,9 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
@@ -47,13 +45,12 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.data.db.PhotoRow
 import dev.hfps.reveal.data.index.IndexPhase
-import dev.hfps.reveal.data.library.SourceItem
+import dev.hfps.reveal.data.index.IndexProgress
 import dev.hfps.reveal.data.model.LibraryScope
 import dev.hfps.reveal.data.model.PhotoFilters
 import dev.hfps.reveal.data.model.PhotoQuery
@@ -65,6 +62,7 @@ import dev.hfps.reveal.designsystem.components.HfpsChoiceRow
 import dev.hfps.reveal.designsystem.components.HfpsDestination
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsMediaScaffold
+import dev.hfps.reveal.designsystem.components.HfpsMenu
 import dev.hfps.reveal.designsystem.components.HfpsSelectionBar
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.RevealTopBar
@@ -86,7 +84,7 @@ private enum class LibrarySheet { Sort, Rate, More }
  * The library screen without its ViewModel (screenshots, tests): Photos, Recent and Folders in the app's navigation
  * (ADR 0028 A), the bars of a selection, and the sheets that open over them.
  */
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun LibraryContent(
     state: LibraryUiState,
@@ -157,6 +155,9 @@ fun LibraryContent(
         }
     }
     LibrarySheets(state, actions)
+    // The sheet is saved, the selection is not: without one (a killed process, a sync that took the last photo) it must
+    // not wait for the next selection.
+    LaunchedEffect(state.selecting) { if (!state.selecting && sheet != LibrarySheet.Sort) sheet = null }
     val close = { sheet = null }
     when (sheet) {
         LibrarySheet.Sort -> SortSheet(state, actions, close)
@@ -166,10 +167,14 @@ fun LibraryContent(
     }
 }
 
-/** Photos shows the top again when what it lists changes (a filter, the search, the sort), never when it reloads. */
+/**
+ * Photos shows the top again when what it lists changes (a filter, the search, the sort) or a source is tapped in
+ * Folders, never when it reloads.
+ */
 @Composable
 private fun TopOnNewQuery(state: LibraryUiState, grid: LazyGridState) {
-    val listed = state.entriesQuery?.takeIf { it.scope == LibraryScope.All }
+    val query = state.entriesQuery?.takeIf { it.scope == LibraryScope.All }
+    val listed = query?.let { it to state.toTop }
     var shown by remember { mutableStateOf(listed) }
     if (listed != null && listed != shown) {
         SideEffect {
@@ -199,6 +204,7 @@ private fun LibrarySheets(state: LibraryUiState, actions: LibraryActions) {
 
 // ---------------------------------------------------------------------- top bars
 
+@Suppress("CyclomaticComplexMethod")
 @Composable
 private fun LibraryTopBar(state: LibraryUiState, actions: LibraryActions, onSort: () -> Unit) {
     val photos = state.tab == LibraryTab.Photos
@@ -209,31 +215,112 @@ private fun LibraryTopBar(state: LibraryUiState, actions: LibraryActions, onSort
             onSelectAll = { actions.onSelectionChange(state.versionIds.toSet()) },
         )
 
-        photos && state.searchOpen -> SearchTopBar(state.query, actions)
+        photos && state.searchOpen -> SearchTopBar(state, actions)
 
-        else -> RevealTopBar(
-            title = stringResource(
+        else -> {
+            val title = stringResource(
                 when (state.tab) {
                     LibraryTab.Photos -> R.string.library_tab_photos
                     LibraryTab.Recent -> R.string.library_recent
                     LibraryTab.Folders -> R.string.library_tab_folders
                 },
-            ),
-            actions = {
-                if (photos) {
-                    RevealIconButton(
-                        icon = PhosphorRegular.MagnifyingGlass,
-                        contentDescription = stringResource(R.string.library_search),
-                        onClick = { actions.onSearchOpen(true) },
-                        modifier = Modifier.testTag(LibraryTags.SEARCH),
-                    )
-                    FilterButton(state.filters.count) { actions.onFiltersOpen(true) }
-                }
-                OverflowMenu(state, actions, onSort)
-            },
-        )
+            )
+            val notice = if (photos) libraryNotice(state, actions) else null
+            // With large fonts two lines would make the bar taller: the notice takes the title's place.
+            val alone = notice != null && LocalDensity.current.fontScale > TWO_LINES_SCALE
+            RevealTopBar(
+                title = if (alone) checkNotNull(notice).text else title,
+                titleStyle = if (alone) RevealTheme.typography.ui else RevealTheme.typography.title,
+                subtitle = notice?.text.takeUnless { alone },
+                subtitleColor = notice?.color ?: RevealTheme.colors.mutedForeground,
+                onTitleClick = notice?.onClick,
+                modifier = if (notice != null) Modifier.testTag(notice.tag) else Modifier,
+                actions = {
+                    if (photos && state.hasSomethingToFind) {
+                        RevealIconButton(
+                            icon = PhosphorRegular.MagnifyingGlass,
+                            contentDescription = stringResource(R.string.library_search),
+                            onClick = { actions.onSearchOpen(true) },
+                            modifier = Modifier.testTag(LibraryTags.SEARCH),
+                        )
+                        FilterButton(state.filters.count) { actions.onFiltersOpen(true) }
+                    }
+                    OverflowMenu(state, actions, onSort)
+                },
+            )
+        }
     }
 }
+
+private const val TWO_LINES_SCALE = 1.3f
+
+/** Search and filter need a photo to act on, or a filter to take away. */
+private val LibraryUiState.hasSomethingToFind: Boolean get() = counts?.total != 0 || !filters.isEmpty
+
+/** What Photos has to say, under its title: there it moves no photo when it comes or goes. */
+private class LibraryNotice(val text: String, val color: Color, val tag: String, val onClick: (() -> Unit)?)
+
+/** One thing at a time, a problem first: the folder on show, the sync, a folder being indexed, uploads. */
+@Composable
+private fun libraryNotice(state: LibraryUiState, actions: LibraryActions): LibraryNotice? {
+    val colors = RevealTheme.colors
+    val folder = state.currentSource
+    val number = NumberFormat.getIntegerInstance()
+    val folders = { actions.onTab(LibraryTab.Folders) }
+
+    @Composable
+    fun sync(text: String, color: Color) = LibraryNotice(text, color, LibraryTags.SYNC_STATUS, actions.onSync)
+    val badge = state.syncBadge
+    val indexing = state.indexing
+    return when {
+        folder?.state == SourceState.UNPLUGGED -> LibraryNotice(
+            stringResource(
+                R.string.library_unplugged_notice,
+                folder.volumeName ?: stringResource(R.string.library_unplugged_volume),
+            ),
+            colors.warning,
+            LibraryTags.SOURCE_STATUS,
+            folders,
+        )
+
+        folder?.state == SourceState.PERMISSION_LOST -> LibraryNotice(
+            stringResource(R.string.library_permission_notice),
+            colors.destructive,
+            LibraryTags.SOURCE_STATUS,
+            folders,
+        )
+
+        badge == SyncBadge.Problem -> sync(stringResource(R.string.library_sync_problem), colors.destructive)
+
+        badge == SyncBadge.Offline -> sync(stringResource(R.string.library_sync_offline), colors.warning)
+
+        indexing != null -> LibraryNotice(
+            if (indexing.phase == IndexPhase.METADATA) {
+                stringResource(
+                    R.string.library_indexing_metadata,
+                    number.format(indexing.done),
+                    number.format(indexing.total),
+                )
+            } else {
+                stringResource(R.string.library_indexing, number.format(indexing.done))
+            },
+            colors.mutedForeground,
+            LibraryTags.SOURCE_STATUS,
+            onClick = null,
+        )
+
+        badge is SyncBadge.Uploading -> sync(
+            pluralStringResource(R.plurals.library_sync_uploading, badge.count, number.format(badge.count)),
+            colors.mutedForeground,
+        )
+
+        else -> null
+    }
+}
+
+/** The indexing Photos shows: of the folder it is narrowed to, else of any. */
+private val LibraryUiState.indexing: IndexProgress?
+    get() = if (currentSource != null) currentSource?.indexing else sources.firstNotNullOfOrNull { it.indexing }
 
 /** The filter button, with the number of active choices. */
 @Composable
@@ -283,12 +370,7 @@ private fun OverflowMenu(state: LibraryUiState, actions: LibraryActions, onSort:
             onClick = { open = true },
             modifier = Modifier.testTag(LibraryTags.MENU),
         )
-        DropdownMenu(
-            open,
-            { open = false },
-            containerColor = RevealTheme.colors.card,
-            shape = RevealTheme.shapes.control,
-        ) {
+        HfpsMenu(open, { open = false }) {
             if (state.tab == LibraryTab.Photos) {
                 TaggedMenuItem(
                     PhosphorRegular.SortAscending,
@@ -317,7 +399,7 @@ private fun OverflowMenu(state: LibraryUiState, actions: LibraryActions, onSort:
             val shown = if (state.tab == LibraryTab.Folders) 0 else state.photoIds.size
             if (shown > 0) {
                 TaggedMenuItem(
-                    PhosphorRegular.Export,
+                    PhosphorRegular.FileCode,
                     pluralStringResource(R.plurals.library_menu_export_xmp, shown, shown),
                     LibraryTags.MENU_EXPORT_XMP,
                 ) {
@@ -408,7 +490,8 @@ fun SortChoices(state: LibraryUiState, actions: LibraryActions, onDone: () -> Un
 }
 
 @Composable
-private fun SearchTopBar(query: PhotoQuery, actions: LibraryActions) {
+private fun SearchTopBar(state: LibraryUiState, actions: LibraryActions) {
+    val query = state.query
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
     Row(
@@ -437,10 +520,10 @@ private fun SearchTopBar(query: PhotoQuery, actions: LibraryActions) {
             ),
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 12.dp)
                 .focusRequester(focus)
                 .testTag(LibraryTags.SEARCH_FIELD),
         )
+        FilterButton(state.filters.count) { actions.onFiltersOpen(true) }
     }
 }
 
@@ -459,12 +542,11 @@ private fun EmptyGrid(state: LibraryUiState, actions: LibraryActions, modifier: 
             modifier,
         )
 
-        plain && state.currentSource?.indexing != null -> EmptyState(
-            PhosphorRegular.MagnifyingGlass,
-            stringResource(R.string.library_folder_indexing_title),
-            stringResource(R.string.library_source_indexing),
-            modifier,
-        )
+        // The line under the title says it.
+        plain && state.currentSource?.indexing != null -> Box(
+            modifier.fillMaxSize().testTag(LibraryTags.EMPTY),
+            Alignment.Center,
+        ) { CircularProgressIndicator(Modifier.size(28.dp), color = RevealTheme.colors.primary, strokeWidth = 2.dp) }
 
         plain && filters.singleFolder != null -> EmptyState(
             PhosphorRegular.Images,
@@ -513,36 +595,32 @@ private fun GridPane(
     // Reads the state where the chips are drawn: other updates (sync, counts) must not recompose the grid.
     val current by rememberUpdatedState(state)
     val chips: @Composable () -> Unit = remember(actions) { { FilterChips(current, actions) } }
-    // The narrowed-to folder's banner; on the unfiltered home, the folder being indexed.
-    val banner = state.currentSource ?: state.sources.firstOrNull { it.indexing != null }.takeIf { !state.recent }
-    Column(Modifier.fillMaxSize()) {
-        banner?.let { SourceBanner(it) }
-        if (!state.recent) SyncLine(state.syncBadge, actions.onSync)
-        Box(Modifier.weight(1f).fillMaxWidth()) {
-            when {
-                !state.photosLoaded -> Unit
+    Box(Modifier.fillMaxSize()) {
+        when {
+            !state.photosLoaded -> Unit
 
-                state.photoCount == 0 -> Column {
-                    if (!state.recent && !state.filters.isEmpty) FilterChips(state, actions)
-                    EmptyGrid(state, actions, Modifier.padding(contentPadding))
-                }
-
-                else -> PhotoGrid(
-                    entries = state.entries,
-                    selected = state.selected,
-                    thumbnails = thumbnails,
-                    onOpen = { row -> open(row, actions) },
-                    onSelectionChange = actions.onSelectionChange,
-                    state = grid,
-                    contentPadding = contentPadding,
-                    mixed = state.mixed,
-                    onDraw = onGridDraw,
-                    dateIndex = state.dateIndex,
-                    onMonthClick = { actions.onDateJumpOpen(true) },
-                    filters = chips,
-                )
+            state.photoCount == 0 -> Column {
+                if (!state.recent && !state.filters.isEmpty) FilterChips(state, actions)
+                EmptyGrid(state, actions, Modifier.padding(contentPadding))
             }
+
+            else -> PhotoGrid(
+                entries = state.entries,
+                selected = state.selected,
+                thumbnails = thumbnails,
+                onOpen = { row -> open(row, actions) },
+                onSelectionChange = actions.onSelectionChange,
+                state = grid,
+                contentPadding = contentPadding,
+                kindMark = state.kindMark,
+                onDraw = onGridDraw,
+                dateIndex = state.dateIndex,
+                onMonthClick = { actions.onDateJumpOpen(true) },
+                filters = chips,
+            )
         }
+        // Over the photos' edge, so that it takes no room.
+        state.indexing?.takeIf { !state.recent }?.let { IndexingBar(it) }
     }
     val index = state.dateIndex
     if (state.dateJumpOpen && index != null) {
@@ -560,114 +638,20 @@ private fun GridPane(
     }
 }
 
-/** What the sync has to say, in one line that opens the Photo server screen; nothing while all is well. */
 @Composable
-private fun SyncLine(badge: SyncBadge, onClick: () -> Unit) {
+private fun IndexingBar(indexing: IndexProgress) {
     val colors = RevealTheme.colors
-    val (text, icon, tint) = when (badge) {
-        is SyncBadge.Uploading -> Triple(
-            stringResource(R.string.library_sync_uploading, NumberFormat.getIntegerInstance().format(badge.count)),
-            PhosphorRegular.CloudArrowUp,
-            colors.primary,
+    val modifier = Modifier.fillMaxWidth().height(2.dp)
+    if (indexing.total > 0) {
+        LinearProgressIndicator(
+            progress = { indexing.done.toFloat() / indexing.total },
+            modifier = modifier,
+            color = colors.primary,
+            trackColor = colors.placeholder,
+            drawStopIndicator = {},
         )
-
-        SyncBadge.Offline ->
-            Triple(stringResource(R.string.library_sync_offline), PhosphorRegular.CloudSlash, colors.warning)
-
-        SyncBadge.Problem ->
-            Triple(stringResource(R.string.library_sync_problem), PhosphorRegular.WarningCircle, colors.destructive)
-
-        else -> return
-    }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .testTag(LibraryTags.SYNC_STATUS)
-            .clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 48.dp)
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(
-            text,
-            style = RevealTheme.typography.ui,
-            color = colors.foreground,
-            modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-        )
-        Icon(
-            PhosphorRegular.CaretRight,
-            contentDescription = null,
-            tint = colors.mutedForeground,
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-/** Indexing progress, unplugged or lost access: one line above the grid. */
-@Composable
-private fun SourceBanner(source: SourceItem) {
-    val colors = RevealTheme.colors
-    val indexing = source.indexing
-    when {
-        source.state == SourceState.UNPLUGGED -> BannerText(
-            stringResource(
-                R.string.library_unplugged_banner,
-                source.volumeName ?: stringResource(R.string.library_unplugged_volume),
-            ),
-            colors.warning,
-        )
-
-        source.state == SourceState.PERMISSION_LOST -> BannerText(
-            stringResource(R.string.library_permission_banner),
-            colors.destructive,
-        )
-
-        indexing != null -> Column(Modifier.fillMaxWidth()) {
-            val format = NumberFormat.getIntegerInstance()
-            val text = if (indexing.phase == IndexPhase.METADATA) {
-                stringResource(
-                    R.string.library_indexing_metadata,
-                    format.format(indexing.done),
-                    format.format(indexing.total),
-                )
-            } else {
-                stringResource(R.string.library_indexing, format.format(indexing.done))
-            }
-            if (indexing.total > 0) {
-                LinearProgressIndicator(
-                    progress = { indexing.done.toFloat() / indexing.total },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = colors.primary,
-                    trackColor = colors.muted,
-                    drawStopIndicator = {},
-                )
-            } else {
-                LinearProgressIndicator(Modifier.fillMaxWidth(), color = colors.primary, trackColor = colors.muted)
-            }
-            Text(
-                text,
-                style = RevealTheme.typography.ui,
-                color = colors.mutedForeground,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun BannerText(text: String, tint: Color) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(PhosphorRegular.Warning, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(
-            text,
-            style = RevealTheme.typography.ui,
-            color = RevealTheme.colors.foreground,
-            modifier = Modifier.padding(start = 8.dp),
-        )
+    } else {
+        LinearProgressIndicator(modifier, color = colors.primary, trackColor = colors.placeholder)
     }
 }
 

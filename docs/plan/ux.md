@@ -137,22 +137,23 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   and the Server photos that open, one cell per photo. Square cells with 2 dp gaps, 3 columns on phones in portrait,
   adaptive above (min 120 dp cell). Everything else is a filter, not a place.
 - **Top bar:** the title, search, filter (with the number of active choices) and ⋯: Sort and group (its value under it, a
-  sheet), Go to date, Open a photo, Export XMP (with the count), Settings. Above the first photo there is something only
-  while it has something to say: indexing or a folder that is unplugged or lost its access, and the sync in one line
-  ("Uploading 12…", "Offline", "Sync problem") that opens Settings › Photo server.
+  sheet), Go to date, Open a photo, Export XMP (with the count), Settings. The search bar keeps the
+  filter. Under the title one line, only while it has something to say, a problem first: a folder that is unplugged or lost
+  its access, "Sync problem", "Offline", indexing, "Uploading 12 photos"; it opens Folders or Settings › Photo server and
+  moves no photo.
 - **Folders** is a page: a grouped card with a row per folder (volume icon, name, place and count, its state), a tap shows
   it in Photos, ⋯ has Rescan, Export XMP, the backup mode and Remove; "Opened from other apps" and "Only on the server"
-  are a second group while they hold photos; "Add folder" is the button at the bottom.
+  are a second group while they hold photos; "Add folder" is pinned above the navigation, the list behind it.
 - **Cell marks** are exceptions, on a dark scrim in every theme: one cloud mark at a time top-left (failed or no longer
-  readable, waiting to upload, only on the server, only on another device; backed up has none), top-right the format of
-  a photo without a RAW where the grid has both, and a copy's name, stars bottom-left, edited (sliders) and pick/reject
+  readable, waiting to upload, only on the server, only on another device; backed up has none), top-right the kind
+  that is the exception where photos with and without a RAW mix ("JPG" or "RAW"), and a copy's name, stars bottom-left, edited (sliders) and pick/reject
   bottom-right. TalkBack reads all of it, also what has no mark.
 - **Selecting** (Hoard's gesture): long press and drag, a sideways drag once something is selected, scroll at the edges, a
   haptic tick per photo. A selected cell has a tick top-left and its photo inset. The top bar shows ✕, the count and
   Select all; the action bar takes the pill's place (under the content next to a rail): Export, Preset, Rate, Copy or
-  Paste edits, More. Nothing in the grid moves when a selection starts or ends.
+  Paste, More, each always in its place. Nothing in the grid moves when a selection starts or ends.
 - **Messages** come one at a time from one host, above whatever bar is at the bottom; over the viewer and the editor a
-  one-line pill under the top bar. Toasts only where no Reveal screen is open.
+  pill of up to three lines under the top bar. The next one waits for a long one. Toasts only where no Reveal screen is open.
 - **Combinable filters:** a removable chip (×) per active choice and "Clear all", in a row above the first photo that
   scrolls away with it. The Filters sheet (a centred dialog on tablets) has the groups Source (each
   folder, Opened from other apps, Only on the server), Culling (Picked, Starred, Rejected), Edits, Type (RAW, JPEG)

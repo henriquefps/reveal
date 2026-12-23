@@ -87,17 +87,22 @@ class LibraryStateTest {
     }
 
     @Test
-    fun `a format is said only where photos with and without a RAW mix`() {
-        val jpeg = row(1, null, null)
-        val raw = row(2, null, null).copy(format = PhotoFormat.RAW_PAIR)
-        assertThat(buildGrid(listOf(jpeg, raw), PhotoQuery()).mixed).isTrue()
-        assertThat(buildGrid(listOf(jpeg), PhotoQuery()).mixed).isFalse()
-        assertThat(buildGrid(listOf(raw), PhotoQuery()).mixed).isFalse()
-        assertThat(formatMark(PhotoFormat.RAW_PAIR)).isNull()
-        assertThat(formatMark(PhotoFormat.JPEG)).isEqualTo(R.string.library_badge_jpg)
+    fun `the kind that is the exception is said, on its own cells only`() {
+        val jpegs = (1L..5L).map { row(it, null, null) }
+        val raws = (6L..10L).map { row(it, null, null).copy(format = PhotoFormat.RAW_PAIR) }
+        val fewRaws = buildGrid(jpegs + raws.take(1), PhotoQuery()).kindMark
+        assertThat(fewRaws).isEqualTo(KindMark.RAW)
+        assertThat(formatMark(KindMark.RAW, raws[0])).isEqualTo(R.string.library_format_raw)
+        assertThat(formatMark(KindMark.RAW, jpegs[0])).isNull()
+        val fewJpegs = buildGrid(jpegs.take(1) + raws, PhotoQuery()).kindMark
+        assertThat(fewJpegs).isEqualTo(KindMark.OTHER)
+        assertThat(formatMark(KindMark.OTHER, raws[0])).isNull()
+        assertThat(formatMark(KindMark.OTHER, jpegs[0])).isEqualTo(R.string.library_badge_jpg)
+        assertThat(buildGrid(jpegs, PhotoQuery()).kindMark).isNull()
+        assertThat(buildGrid(raws, PhotoQuery()).kindMark).isNull()
         // An ordinary cell composes no layer of marks.
-        assertThat(hasMarks(raw.copy(cloudOriginal = true), null)).isFalse()
-        assertThat(hasMarks(raw.copy(editTime = 1), null)).isTrue()
+        assertThat(hasMarks(raws[0].copy(cloudOriginal = true), null)).isFalse()
+        assertThat(hasMarks(raws[0].copy(editTime = 1), null)).isTrue()
     }
 
     @Test

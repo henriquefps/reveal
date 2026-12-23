@@ -2,7 +2,6 @@ package dev.hfps.reveal.feature.library
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,26 +9,27 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -42,10 +42,12 @@ import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.GroupedMaxWidth
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.HfpsMenu
+import dev.hfps.reveal.designsystem.components.HfpsMenuItem
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.designsystem.shell.HideNavigationWith
+import dev.hfps.reveal.designsystem.shell.keepMessagesAbove
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import java.text.NumberFormat
 
@@ -60,31 +62,37 @@ fun FoldersPage(
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(),
 ) {
-    val scroll = rememberScrollState()
-    HideNavigationWith(scroll)
-    BoxWithConstraints(modifier.fillMaxSize().testTag(LibraryTags.FOLDERS_PAGE), Alignment.TopCenter) {
-        // The button is at the bottom of the screen, or after the last row of a long list.
+    // The button stands on the navigation, which therefore never hides here; the list goes behind both.
+    var buttonHeight by remember { mutableIntStateOf(0) }
+    val density = LocalDensity.current
+    Box(modifier.fillMaxSize().testTag(LibraryTags.FOLDERS_PAGE), Alignment.TopCenter) {
         Column(
             Modifier
-                .verticalScroll(scroll)
-                .heightIn(min = maxHeight)
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(contentPadding)
-                .widthIn(max = GroupedMaxWidth)
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
+                .padding(bottom = with(density) { buttonHeight.toDp() }),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Column {
+            Column(Modifier.widthIn(max = GroupedMaxWidth).fillMaxWidth().padding(horizontal = 16.dp)) {
                 Sources(state, actions)
                 SpecialSources(state, actions)
             }
-            PrimaryButton(
-                text = stringResource(R.string.library_add_folder),
-                onClick = actions.onAddFolder,
-                icon = PhosphorRegular.FolderPlus,
-                modifier = Modifier.padding(top = 24.dp).fillMaxWidth().testTag(LibraryTags.ADD_FOLDER),
-            )
         }
+        PrimaryButton(
+            text = stringResource(R.string.library_add_folder),
+            onClick = actions.onAddFolder,
+            icon = PhosphorRegular.FolderPlus,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(contentPadding)
+                .keepMessagesAbove()
+                .onSizeChanged { buttonHeight = it.height }
+                .widthIn(max = GroupedMaxWidth)
+                .padding(16.dp)
+                .fillMaxWidth()
+                .testTag(LibraryTags.ADD_FOLDER),
+        )
     }
 }
 
@@ -218,18 +226,13 @@ private fun SourceMenu(
             onClick = { open = true },
             modifier = Modifier.testTag(LibraryTags.folderMenu(source.id)),
         )
-        DropdownMenu(
-            expanded = open,
-            onDismissRequest = { open = false },
-            containerColor = RevealTheme.colors.card,
-            shape = RevealTheme.shapes.control,
-        ) {
+        HfpsMenu(open, { open = false }) {
             MenuItem(PhosphorRegular.ArrowsClockwise, stringResource(R.string.library_source_rescan)) {
                 open = false
                 onRescan()
             }
             Box(Modifier.testTag(LibraryTags.FOLDER_EXPORT_XMP)) {
-                MenuItem(PhosphorRegular.Export, stringResource(R.string.library_folder_export_xmp)) {
+                MenuItem(PhosphorRegular.FileCode, stringResource(R.string.library_folder_export_xmp)) {
                     open = false
                     onExportXmp()
                 }
@@ -249,12 +252,17 @@ private fun SourceMenu(
                     onBackup(everything)
                 }
             }
-            Box(Modifier.testTag(LibraryTags.FOLDER_REMOVE)) {
-                MenuItem(PhosphorRegular.Trash, stringResource(R.string.library_source_remove)) {
+            HorizontalDivider(color = RevealTheme.colors.hairline)
+            HfpsMenuItem(
+                PhosphorRegular.Trash,
+                stringResource(R.string.library_source_remove),
+                {
                     open = false
                     onRemove()
-                }
-            }
+                },
+                Modifier.testTag(LibraryTags.FOLDER_REMOVE),
+                destructive = true,
+            )
         }
     }
 }
@@ -282,21 +290,7 @@ internal fun MenuItem(
     enabled: Boolean = true,
     value: String? = null,
     onClick: () -> Unit,
-) {
-    DropdownMenuItem(
-        text = {
-            Column {
-                Text(text, style = RevealTheme.typography.ui)
-                if (value != null) {
-                    Text(value, style = RevealTheme.typography.small, color = RevealTheme.colors.mutedForeground)
-                }
-            }
-        },
-        leadingIcon = icon?.let { { Icon(it, contentDescription = null) } },
-        enabled = enabled,
-        onClick = onClick,
-    )
-}
+) = HfpsMenuItem(icon, text, onClick, enabled = enabled, value = value)
 
 /** First launch: nothing added yet. One clear action, plus opening a single photo. */
 @Composable

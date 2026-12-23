@@ -88,10 +88,12 @@ Hoard's shell pieces, under its names (ADR 0028 A):
   the bottom inset and `LocalBottomCover` (what floats over the content), for the list's `contentPadding`.
 - `HfpsNavigationPill` / `HfpsNavigationRail` over `HfpsDestination`s, on `HfpsFloatingSurface` (opaque `card`, hairline, soft
   shadow). Reveal's tabs are 12 dp from their edges with 6 dp between icon and label, so that three fit a phone.
+- `HfpsMenu` / `HfpsMenuItem`: a menu on `card` with a hairline; `destructive` in red, after a divider.
 - `HfpsActionBar(actions, onMore)`: up to four labelled actions and "More", which opens a sheet; `HfpsSelectionBar` at the
   top, as tall as `RevealTopBar`. All labels of a bar have one size, which goes down before a word is broken (never under
   12 dp).
 - `HfpsMedia`: the scrim of the marks on a photo and what is readable on it; it does not follow the theme.
+  `RevealColors.placeholder` is where a photo is not drawn, visible on `background` in both themes.
 - `shell/`: `TabbedLayout` (the pill or rail around the content), `HideNavigationWith(list)`, `ScreenBottomBar`,
   `Modifier.dragToSelect` over a pure model, and the messages (`Toaster`, `MessageHost`, `MessagePill`,
   `Modifier.keepMessagesAbove`).

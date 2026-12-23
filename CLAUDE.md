@@ -22,7 +22,8 @@ Start with `docs/plan/README.md` (the brief), then `docs/plan/` and `docs/adr/`.
 - Shell, selecting, messages (ADR 0028 A, `designsystem/shell`): a list of a main destination ends its padding with
   `LocalBottomCover` (`HfpsMediaScaffold` gives it) and calls `HideNavigationWith(state)`; a grid selects with
   `Modifier.dragToSelect` and shows `ScreenBottomBar { HfpsActionBar(…) }` + `HfpsSelectionBar`. Messages go through
-  `LocalToaster.current?.show(text)`, never a toast on a Reveal screen; a full-screen photo puts `MessagePill()` under its
+  `LocalToaster.current?.show(text)` (one `Toaster` for the app; `long` for a consequence or an instruction, `onShown` to
+  mark a one-time notice told), never a toast on a Reveal screen; a full-screen photo puts `MessagePill()` under its
   top bar, a bar at the bottom gets `Modifier.keepMessagesAbove()`; never position a message with a constant.
 - Design system (`:core:designsystem`, ADR 0005): wrap screens in `RevealTheme` (the editor in `EditorTheme`), build
   them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`; lists, settings
@@ -183,9 +184,9 @@ build.
 Shell (ADR 0028 A): `LibraryRoute` is one screen with three destinations, `LibraryUiState.tab` (`LibraryTab.Photos/Recent/
 Folders`, saved state), inside the design system's `TabbedLayout`; nothing outside the library shows the navigation.
 `setTab`, `showSource(SourceFilter)` (a row of Folders, a folder just added: Photos narrowed to it). `LibraryContent.kt` =
-the shell, top bars, `SyncLine`, `SortChoices`; `SelectionActions.kt` = the action bar, `RateChoices`, `MoreActions`;
-`FoldersPage.kt`. Each destination hoists its own grid state; a new query (`entriesQuery`) shows Photos' top, a reload never
-moves it. Marks: `hasMarks`/`Marks`, `cloudState` (one mark, a problem first), `GridModel.mixed` (formats).
+the shell, top bars, `libraryNotice` (the line under the title), `SortChoices`; `SelectionActions.kt` = the action bar, `RateChoices`, `MoreActions`;
+`FoldersPage.kt`. Each destination hoists its own grid state; a new query (`entriesQuery`) or `toTop` shows Photos' top, a reload never
+moves it. Marks: `hasMarks`/`Marks`, `cloudState` (one mark, a problem first), `GridModel.kindMark` (the exception of a mixed grid).
 
 One home with combinable filters (FIX/L, ADR 0006 "Filters"): Photos is one grid of every photo
 (`LibraryScope.All` = this device's photos + the Server photos that open; `Recent` is its own view). Everything else is

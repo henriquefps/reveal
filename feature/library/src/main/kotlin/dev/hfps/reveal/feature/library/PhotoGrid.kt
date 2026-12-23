@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
@@ -104,7 +105,8 @@ object LibraryTags {
     const val RECENT = "library-recent"
     const val FOLDERS = "library-folders"
 
-    /** The sync line at the top of the grid, only while it has something to say. */
+    /** The line under the title of Photos, only while it has something to say: the sync, or a folder. */
+    const val SOURCE_STATUS = "library-source-status"
     const val SYNC_STATUS = "library-sync-status"
 
     /** The top bar: search, filter, and Settings in ⋯ ([MENU]). */
@@ -237,8 +239,8 @@ fun PhotoGrid(
     modifier: Modifier = Modifier,
     state: LazyGridState = rememberLazyGridState(),
     contentPadding: PaddingValues = PaddingValues(),
-    /** Photos without a RAW say their format ([GridModel.mixed]). */
-    mixed: Boolean = false,
+    /** The kind the cells say ([GridModel.kindMark]). */
+    kindMark: KindMark? = null,
     onDraw: (Int) -> Unit = {},
     /** Where each month starts (W3/D): month headers, the sticky month and the scroller's dates; null = no dates. */
     dateIndex: DateIndex? = null,
@@ -259,6 +261,7 @@ fun PhotoGrid(
     HideNavigationWith(state)
     BoxWithConstraints(modifier.dateScrollerHover(scroller, hoverEdge)) {
         val columns = gridColumns(maxWidth, portraitPhone)
+        val shortDays = rememberShortDays(labels, maxWidth - HEADER_PADDING * 2)
         // The cells' width in pixels: the thumbnails are decoded no larger than they are drawn.
         val cellPx = with(LocalDensity.current) { ((maxWidth - GAP * (columns - 1)) / columns).roundToPx() }
         LazyVerticalGrid(
@@ -273,6 +276,7 @@ fun PhotoGrid(
                     cells = { state.dragCells { entries.getOrNull(it) is GridEntry.Photo } },
                     // Version ids (docs/adr/0025): a virtual copy's cell is selected on its own.
                     keyAt = { (entries.getOrNull(it) as? GridEntry.Photo)?.row?.versionId },
+                    indexOf = { id -> entries.indexOfFirst { (it as? GridEntry.Photo)?.row?.versionId == id } },
                     selected = selected,
                     onSelect = onSelectionChange,
                 ),
@@ -286,7 +290,8 @@ fun PhotoGrid(
                 thumbnails = thumbnails,
                 labels = labels,
                 cellPx = cellPx,
-                mixed = mixed,
+                kindMark = kindMark,
+                shortDays = shortDays,
                 filters = filters,
                 onLongClick = { row -> onSelectionChange(currentSelected + row.versionId) },
             ) { row ->
@@ -328,7 +333,8 @@ private fun LazyGridScope.photoItems(
     thumbnails: ThumbnailSource,
     labels: DateLabels,
     cellPx: Int,
-    mixed: Boolean,
+    kindMark: KindMark?,
+    shortDays: Boolean,
     filters: @Composable () -> Unit,
     onLongClick: (PhotoRow) -> Unit,
     onClick: (PhotoRow) -> Unit,
@@ -351,14 +357,14 @@ private fun LazyGridScope.photoItems(
 
             is GridEntry.Month -> GridMonthHeader(entry, labels)
 
-            is GridEntry.Header -> DateHeader(entry, labels)
+            is GridEntry.Header -> DateHeader(entry, labels, shortDays)
 
             is GridEntry.Group -> GroupHeader(entry)
 
             is GridEntry.Photo -> PhotoCell(
                 row = entry.row,
                 selected = entry.row.versionId in selected,
-                format = if (mixed) formatMark(entry.row.format) else null,
+                format = kindMark?.let { formatMark(it, entry.row) },
                 thumbnails = thumbnails,
                 cellPx = cellPx,
                 onClick = { onClick(entry.row) },
@@ -370,10 +376,24 @@ private fun LazyGridScope.photoItems(
 
 private fun Set<Long>.toggle(id: Long): Set<Long> = if (id in this) this - id else this + id
 
+private val HEADER_PADDING = 12.dp
+
+/** Whether the longest day of the year does not fit [width]: every header of the grid takes the short form then. */
+@Composable
+private fun rememberShortDays(labels: DateLabels, width: Dp): Boolean {
+    val measurer = rememberTextMeasurer()
+    val style = RevealTheme.typography.eyebrow
+    val density = LocalDensity.current
+    return remember(labels, width, density, style) {
+        val longest = labels.longestDay.uppercase()
+        with(density) { measurer.measure(longest, style, softWrap = false).size.width.toDp() } > width
+    }
+}
+
 /** A day sub-header under its month (W3/D): weekday, day and month, in the camera's date. */
 @Composable
-private fun DateHeader(header: GridEntry.Header, labels: DateLabels, modifier: Modifier = Modifier) {
-    val text = remember(header.day, labels) { labels.day(header.time) }
+private fun DateHeader(header: GridEntry.Header, labels: DateLabels, short: Boolean, modifier: Modifier = Modifier) {
+    val text = remember(header.day, labels, short) { labels.day(header.time, short) }
     Eyebrow(
         text = text,
         modifier = modifier
@@ -422,7 +442,7 @@ private fun PhotoCell(
     Box(
         modifier = modifier
             .aspectRatio(1f)
-            .background(if (selected) colors.accent else colors.muted)
+            .background(colors.placeholder)
             .testTag(if (row.versionPosition == 0) LibraryTags.cell(row.id) else LibraryTags.copy(row.versionId))
             .clickable(onClick = onClick)
             .semantics(mergeDescendants = true) {
@@ -671,11 +691,12 @@ private fun cloudIcon(state: CloudState): ImageVector? = when (state) {
     CloudState.PREVIEW, CloudState.ELSEWHERE -> PhosphorRegular.DeviceMobile
 }
 
-/** The format a photo without a RAW says in a grid that also has RAWs. */
-internal fun formatMark(format: PhotoFormat): Int? = when (format) {
-    PhotoFormat.RAW_PAIR, PhotoFormat.RAW -> null
-    PhotoFormat.JPEG -> R.string.library_badge_jpg
-    else -> formatName(format)
+/** What [row] says of its kind where the grid marks [mark]: null on the kind that most have. */
+internal fun formatMark(mark: KindMark, row: PhotoRow): Int? = when {
+    row.hasRaw -> R.string.library_format_raw.takeIf { mark == KindMark.RAW }
+    mark == KindMark.RAW -> null
+    row.format == PhotoFormat.JPEG -> R.string.library_badge_jpg
+    else -> formatName(row.format)
 }
 
 /** What TalkBack reads for a cell: name, format, stars, flag, edited, copy, and where its original is. */

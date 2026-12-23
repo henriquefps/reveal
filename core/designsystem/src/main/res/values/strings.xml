@@ -15,4 +15,5 @@
     <string name="hfps_more">More</string>
     <string name="hfps_selection_clear">Clear the selection</string>
     <string name="hfps_select_all">Select all</string>
+    <string name="hfps_message_dismiss">Dismiss the message</string>
 </resources>

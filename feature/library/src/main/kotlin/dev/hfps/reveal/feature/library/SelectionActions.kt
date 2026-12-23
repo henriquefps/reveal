@@ -32,7 +32,7 @@ import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 
 private const val MAX_STARS = 5
 
-/** Whether the bar has "Copy edits": one cell, and nothing copied yet (then "Paste edits" has its place). */
+/** Whether the bar copies: one cell, and nothing copied yet (then pasting has the place). */
 private val LibraryUiState.barCopies: Boolean get() = selected.size == 1 && clipboard == null
 
 @Composable
@@ -43,38 +43,43 @@ internal fun SelectionActionBar(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val edits = if (state.clipboard == null) {
+        HfpsAction(
+            stringResource(R.string.library_action_copy_short),
+            PhosphorRegular.Copy,
+            LibraryTags.COPY_EDITS,
+            shown = state.barCopies,
+            onClick = actions.onCopyEdits,
+        )
+    } else {
+        HfpsAction(
+            stringResource(R.string.library_action_paste_short),
+            PhosphorRegular.ClipboardText,
+            LibraryTags.PASTE_EDITS,
+            onClick = actions.onPasteEdits,
+        )
+    }
     HfpsActionBar(
-        listOfNotNull(
+        listOf(
             HfpsAction(
                 stringResource(R.string.library_action_export),
                 PhosphorRegular.Export,
                 LibraryTags.EXPORT,
-                actions.onExport,
+                onClick = actions.onExport,
             ),
             HfpsAction(
                 stringResource(R.string.library_action_preset),
                 PhosphorRegular.SquaresFour,
                 LibraryTags.APPLY_PRESET,
-                actions.onApplyPreset,
+                onClick = actions.onApplyPreset,
             ),
-            HfpsAction(stringResource(R.string.library_action_rate), PhosphorRegular.Star, LibraryTags.RATE, onRate),
-            when {
-                state.barCopies -> HfpsAction(
-                    stringResource(R.string.library_action_copy_edits),
-                    PhosphorRegular.Copy,
-                    LibraryTags.COPY_EDITS,
-                    actions.onCopyEdits,
-                )
-
-                state.clipboard != null -> HfpsAction(
-                    stringResource(R.string.library_action_paste_edits),
-                    PhosphorRegular.ClipboardText,
-                    LibraryTags.PASTE_EDITS,
-                    actions.onPasteEdits,
-                )
-
-                else -> null
-            },
+            HfpsAction(
+                stringResource(R.string.library_action_rate),
+                PhosphorRegular.Star,
+                LibraryTags.RATE,
+                onClick = onRate,
+            ),
+            edits,
         ),
         onMore = onMore,
         modifier = modifier,
@@ -185,7 +190,7 @@ fun MoreActions(state: LibraryUiState, actions: LibraryActions, onDone: () -> Un
         }
         val unavailable = state.selectedUnavailable
         HfpsGroup {
-            ActionRow(R.string.library_action_export_xmp, PhosphorRegular.Export, LibraryTags.EXPORT_XMP) {
+            ActionRow(R.string.library_action_export_xmp, PhosphorRegular.FileCode, LibraryTags.EXPORT_XMP) {
                 onDone()
                 actions.onExportXmp(XmpExportRequest.Selection)
             }
@@ -230,15 +235,20 @@ fun MoreActions(state: LibraryUiState, actions: LibraryActions, onDone: () -> Un
                 )
             }
             if (unavailable.isNotEmpty()) {
-                ActionRow(
-                    R.string.library_unavailable_remove,
-                    PhosphorRegular.ImageBroken,
-                    UnavailableTags.SELECTION_REMOVE,
-                    RowTone.Danger,
-                ) {
-                    onDone()
-                    actions.onForget(unavailable)
-                }
+                HfpsListRow(
+                    pluralStringResource(
+                        R.plurals.library_unavailable_delete,
+                        unavailable.size,
+                        unavailable.size,
+                    ),
+                    Modifier.testTag(UnavailableTags.SELECTION_REMOVE),
+                    icon = PhosphorRegular.ImageBroken,
+                    tone = RowTone.Danger,
+                    onClick = {
+                        onDone()
+                        actions.onForget(unavailable)
+                    },
+                )
             }
             ActionRow(
                 R.string.library_action_remove,

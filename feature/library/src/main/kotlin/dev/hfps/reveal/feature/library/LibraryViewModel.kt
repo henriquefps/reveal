@@ -268,10 +268,7 @@ class LibraryViewModel @Inject constructor(
         // told once, where the deletion reported its result (ADR 0018 "R1").
         viewModelScope.launch {
             sync.mirrorKept.collect { count ->
-                if (count > 0) {
-                    messages.send(LibraryMessage.KeptByPhoneBackup(count))
-                    sync.mirrorKeptTold()
-                }
+                if (count > 0) messages.send(LibraryMessage.KeptByPhoneBackup(count))
             }
         }
     }
@@ -345,7 +342,7 @@ class LibraryViewModel @Inject constructor(
                             s.copy(
                                 entries = grid.entries,
                                 entriesQuery = query,
-                                mixed = grid.mixed,
+                                kindMark = grid.kindMark,
                                 dateIndex = grid.dateIndex,
                                 photoCount = rows.size,
                                 photosLoaded = true,
@@ -525,6 +522,7 @@ class LibraryViewModel @Inject constructor(
         setTab(LibraryTab.Photos)
         setSearchOpen(false)
         setFilters(PhotoFilters(sources = setOf(source)))
+        _state.update { it.copy(toTop = it.toTop + 1) }
     }
 
     /** A folder's backup mode (FIX/V): every photo, or only the photos you edit. */
@@ -604,6 +602,11 @@ class LibraryViewModel @Inject constructor(
             if (prompt.server) sync.removeFolder(prompt.sourceId, deleteFromServer)
             library.removeSource(prompt.sourceId)
         }
+    }
+
+    /** [LibraryMessage.KeptByPhoneBackup] was on screen: it is not told again. */
+    fun keptByPhoneBackupTold() {
+        viewModelScope.launch { sync.mirrorKeptTold() }
     }
 
     /** "Delete from server" for the selected Server photos: asks first. */

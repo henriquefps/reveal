@@ -17,7 +17,7 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 
 /**
  * What stands where a photo Reveal cannot show at all would be (its file is unreadable and nothing stands in for it):
- * never an empty square. The muted surface, a broken-image icon, the file name on one line and a small [label]
+ * never an empty square. The placeholder tone, a broken-image icon, the file name on one line and a small [label]
  * ("Unavailable"). Fills its parent; [compact] is for a filmstrip thumbnail (icon only, no text that cannot fit).
  */
 @Composable
@@ -26,7 +26,7 @@ fun UnavailablePlaceholder(name: String, label: String, modifier: Modifier = Mod
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(colors.muted)
+            .background(colors.placeholder)
             .padding(if (compact) 2.dp else 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,

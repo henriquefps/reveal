@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -124,7 +125,7 @@ fun LibraryScreen(
     val filePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onOpenFile(uri)
     }
-    LibraryMessages(viewModel.events)
+    LibraryMessages(viewModel.events, onKeptTell = viewModel::keptByPhoneBackupTold)
     val thumbnails = remember(viewModel) { RepositoryThumbnails(viewModel.thumbnails) }
     var exportRequest by remember { mutableStateOf<ExportRequest?>(null) }
     var choosingPreset by remember { mutableStateOf(false) }
@@ -315,7 +316,8 @@ fun XmpExportHost(sheet: XmpExportSheetState?, onRun: (XmpDestination) -> Unit, 
 /** Shows the ViewModel's one-off messages in the app's message host. */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
-private fun LibraryMessages(events: Flow<LibraryMessage>) {
+private fun LibraryMessages(events: Flow<LibraryMessage>, onKeptTell: () -> Unit) {
+    val currentOnKeptTell by rememberUpdatedState(onKeptTell)
     val toaster = LocalToaster.current
     val resources = LocalResources.current
     LaunchedEffect(events, resources, toaster) {
@@ -396,7 +398,11 @@ private fun LibraryMessages(events: Flow<LibraryMessage>) {
                     message.count,
                 )
             }
-            toaster?.show(text)
+            if (message is LibraryMessage.KeptByPhoneBackup) {
+                toaster?.show(text, long = true) { currentOnKeptTell() }
+            } else {
+                toaster?.show(text)
+            }
         }
     }
 }

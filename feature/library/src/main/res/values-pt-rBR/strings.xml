@@ -12,7 +12,7 @@
     <string name="library_source_rescan">Verificar de novo</string>
     <string name="library_source_remove">Remover pasta</string>
     <string name="library_source_actions">Ações de %1$s</string>
-    <string name="library_source_indexing">Indexando…</string>
+    <string name="library_source_indexing">Procurando fotos…</string>
     <string name="library_source_read_only">Somente leitura</string>
     <plurals name="library_photo_count">
         <item quantity="one">%1$s foto</item>
@@ -38,11 +38,9 @@
     <string name="library_filter_picked">Escolhidas</string>
     <string name="library_filter_raw">RAW</string>
     <string name="library_filter_jpeg">JPEG</string>
-    <string name="library_indexing">Procurando fotos… %1$s encontradas</string>
-    <string name="library_indexing_metadata">Lendo os detalhes das fotos… %1$s de %2$s</string>
-    <string name="library_unplugged_banner">%1$s está desconectado. Conecte de novo para abrir estas fotos.</string>
+    <string name="library_indexing">Procurando fotos… %1$s</string>
+    <string name="library_indexing_metadata">Lendo detalhes… %1$s de %2$s</string>
     <string name="library_unplugged_volume">Esta unidade</string>
-    <string name="library_permission_banner">O Reveal perdeu o acesso a esta pasta. Remova e adicione de novo.</string>
 
     <string name="library_format_raw_pair">RAW e JPEG</string>
     <string name="library_format_raw">RAW</string>
@@ -69,10 +67,9 @@
     <string name="library_action_rate">Avaliar</string>
     <string name="library_action_pick">Escolher</string>
     <string name="library_action_reject">Rejeitar</string>
-    <string name="library_action_unflag">Tirar marcação</string>
+    <string name="library_action_unflag">Limpar marcas</string>
     <string name="library_action_remove">Remover da biblioteca</string>
     <string name="library_action_copy_edits">Copiar edições</string>
-    <string name="library_action_paste_edits">Colar edições</string>
     <string name="library_action_preset">Predefinição</string>
     <string name="library_action_export">Exportar</string>
     <plurals name="library_removed">
@@ -82,11 +79,10 @@
     </plurals>
 
     <string name="library_empty_title">Adicione suas fotos</string>
-    <string name="library_empty_body">Adicione uma pasta deste celular, de um cartão SD ou de um pendrive. O Reveal lê as fotos onde elas estão e nunca as copia nem altera.</string>
+    <string name="library_empty_body">Adicione uma pasta deste aparelho, de um cartão SD ou de um pendrive. O Reveal lê as fotos onde elas estão e nunca as copia nem altera.</string>
     <string name="library_empty_open">Abrir uma única foto</string>
     <string name="library_folder_empty_title">Nenhuma foto aqui</string>
     <string name="library_folder_empty_body">Esta pasta não tem fotos JPEG, HEIF ou RAW.</string>
-    <string name="library_folder_indexing_title">Procurando fotos</string>
     <string name="library_no_match_title">Nenhuma foto corresponde</string>
     <string name="library_no_match_body">Tente outro filtro ou outra busca.</string>
     <string name="library_clear_filters">Limpar filtros</string>
@@ -278,7 +274,6 @@
     <string name="library_folder_backup">Backup no servidor</string>
     <string name="library_home_empty_title">Nenhuma foto ainda</string>
     <string name="library_home_empty_body">Suas pastas ainda não têm fotos JPEG, HEIF ou RAW.</string>
-    <string name="library_sync_uploading">Enviando %1$s…</string>
     <string name="library_sync_offline">Offline</string>
     <string name="library_sync_problem">Problema na sincronização</string>
     <string name="library_filters">Filtros</string>
@@ -286,7 +281,7 @@
     <string name="library_filters_clear_all">Limpar tudo</string>
     <string name="library_filters_done">Concluído</string>
     <string name="library_filter_group_source">Origem</string>
-    <string name="library_filter_group_culling">Seleção</string>
+    <string name="library_filter_group_culling">Avaliação</string>
     <string name="library_filter_group_edits">Edições</string>
     <string name="library_filter_group_type">Tipo</string>
     <string name="library_filter_group_sync">Sincronização</string>
@@ -414,8 +409,22 @@
     <string name="library_sort_and_group">Ordenar e agrupar</string>
     <string name="library_sort_by_month">%1$s, por mês</string>
     <string name="library_sort_by_day">%1$s, por dia</string>
-    <string name="library_action_clear_stars">Tirar estrelas</string>
+    <string name="library_action_clear_stars">Limpar estrelas</string>
     <string name="library_badge_jpg">JPG</string>
     <string name="library_cloud_failed">O envio ao servidor falhou</string>
     <string name="library_folders_empty">Nenhuma pasta ainda. Adicione uma e as fotos dela entram na biblioteca.</string>
+    <string name="library_unplugged_notice">%1$s está desconectado</string>
+    <string name="library_permission_notice">Sem acesso a esta pasta</string>
+    <string name="library_action_copy_short">Copiar</string>
+    <string name="library_action_paste_short">Colar</string>
+    <plurals name="library_sync_uploading">
+        <item quantity="one">Enviando %1$s foto</item>
+        <item quantity="many">Enviando %1$s fotos</item>
+        <item quantity="other">Enviando %1$s fotos</item>
+    </plurals>
+    <plurals name="library_unavailable_delete">
+        <item quantity="one">Apagar %1$d indisponível e suas edições</item>
+        <item quantity="many">Apagar %1$d indisponíveis e suas edições</item>
+        <item quantity="other">Apagar %1$d indisponíveis e suas edições</item>
+    </plurals>
 </resources>

@@ -33,6 +33,7 @@ import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.feature.settings.ChoiceRow
+import dev.hfps.reveal.feature.settings.InfoSheet
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.SyncRepository
@@ -194,7 +195,11 @@ fun FoldersAccessContent(state: FoldersUiState, actions: FoldersActions, modifie
         tag = FoldersTags.SCREEN,
         modifier = modifier,
     ) {
-        HfpsGroup(title = stringResource(R.string.sync_section_folders)) { FolderModes(state, actions) }
+        // Not paired, or originals off: a single row that names itself.
+        val modes = state.paired && state.originals
+        HfpsGroup(title = if (modes) stringResource(R.string.sync_section_folders) else null) {
+            FolderModes(state, actions)
+        }
         HfpsGroup { GalleryRow(state.gallery, actions.onGallery) }
     }
 }
@@ -279,15 +284,19 @@ private fun FolderModes(state: FoldersUiState, actions: FoldersActions) {
     }
 }
 
-/** One folder's backup mode; "By Hoard" (nothing to choose) when Hoard's phone backup covers it (R1). */
+/** One folder's backup mode; "By Hoard" (its sheet says what that means) when Hoard's phone backup covers it (R1). */
 @Composable
 private fun FolderBackupRow(folder: BackupFolder, actions: FoldersActions) {
     if (folder.coveredByHoard) {
+        var open by rememberSaveable(folder.id) { mutableStateOf(false) }
         HfpsListRow(
             title = folder.name,
             value = stringResource(R.string.sync_folder_hoard),
+            mark = RowMark.Screen,
+            onClick = { open = true },
             modifier = Modifier.testTag(FoldersTags.folder(folder.id)),
         )
+        if (open) InfoSheet(folder.name, stringResource(R.string.sync_folder_hoard_note), onDismiss = { open = false })
         return
     }
     BackupModeRow(

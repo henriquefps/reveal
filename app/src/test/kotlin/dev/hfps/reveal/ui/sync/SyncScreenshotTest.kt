@@ -2,9 +2,7 @@ package dev.hfps.reveal.ui.sync
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
-import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onRoot
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -18,7 +16,6 @@ import dev.hfps.reveal.feature.library.buildGridEntries
 import dev.hfps.reveal.feature.settings.sync.PairingState
 import dev.hfps.reveal.feature.settings.sync.PhotoServerContent
 import dev.hfps.reveal.feature.settings.sync.SyncActions
-import dev.hfps.reveal.feature.settings.sync.SyncTags
 import dev.hfps.reveal.feature.settings.sync.SyncUiState
 import dev.hfps.reveal.sync.PairProblem
 import dev.hfps.reveal.sync.SyncProblem
@@ -57,7 +54,7 @@ class SyncScreenshotTest {
         ),
     )
 
-    @Test fun pairFailed() = shootScreen("phone_pair_failed_dark", tap = SyncTags.PAIR_OPEN) {
+    @Test fun pairFailed() = shootScreen("phone_pair_failed_dark") {
         RevealTheme(darkTheme = true) {
             PhotoServerContent(
                 SyncUiState(pairing = PairingState.Failed(PairProblem.INVALID_TOKEN)),
@@ -77,7 +74,7 @@ class SyncScreenshotTest {
         }
     }
 
-    @Test fun pairedElsewhereLight() = shootScreen("phone_paired_elsewhere_light", tap = SyncTags.PAIR_AGAIN) {
+    @Test fun pairedElsewhereLight() = shootScreen("phone_paired_elsewhere_light") {
         RevealTheme(darkTheme = false) {
             PhotoServerContent(
                 paired.copy(pairing = PairingState.Failed(PairProblem.PAIRED_ELSEWHERE)),
@@ -116,11 +113,10 @@ class SyncScreenshotTest {
         RevealTheme(darkTheme = true) { LibraryContent(state, LibraryActions(), LibrarySamples.thumbnails) }
     }
 
-    /** With the sheet that [tap] opens: the whole screen (the sheet is its own window). */
+    /** With a sheet open: the whole screen (the sheet is its own window). */
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun shootScreen(name: String, tap: String, content: @Composable () -> Unit) {
+    private fun shootScreen(name: String, content: @Composable () -> Unit) {
         composeRule.setContent(content)
-        composeRule.onNodeWithTag(tap).performClick()
         composeRule.waitForIdle()
         captureScreenRoboImage("src/test/screenshots/sync/$name.png")
     }

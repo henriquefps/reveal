@@ -470,8 +470,9 @@ class SyncRepository(
                 supported = false,
                 deviceId = account.deviceId,
                 name = name ?: clientInfo.deviceName,
-                app = null,
-                model = null,
+                // What this installation knows of itself; an older server stores neither.
+                app = clientInfo.device?.app,
+                model = clientInfo.device?.let { modelName(it.manufacturer, it.model) },
             )
         }
         val view = api.device()
@@ -508,12 +509,15 @@ class SyncRepository(
         thisDevice(view)
     }
 
+    private fun modelName(manufacturer: String?, model: String?): String? =
+        listOfNotNull(manufacturer, model).joinToString(" ").takeIf { it.isNotBlank() }
+
     private fun thisDevice(view: DeviceView) = ThisDevice(
         supported = true,
         deviceId = view.deviceId,
         name = view.name,
         app = view.app,
-        model = listOfNotNull(view.manufacturer, view.model).joinToString(" ").takeIf { it.isNotBlank() },
+        model = modelName(view.manufacturer, view.model),
         features = view.features,
         physicalDevice = view.physicalDevice,
         candidates = view.candidates,

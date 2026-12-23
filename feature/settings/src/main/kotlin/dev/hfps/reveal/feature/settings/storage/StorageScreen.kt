@@ -1,12 +1,10 @@
 package dev.hfps.reveal.feature.settings.storage
 
 import android.content.Context
+import android.icu.text.MeasureFormat
+import android.icu.util.Measure
+import android.icu.util.MeasureUnit
 import android.text.format.Formatter
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -19,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
@@ -33,15 +30,14 @@ import dev.hfps.reveal.data.storage.CacheBudget
 import dev.hfps.reveal.data.storage.LibraryThumbsPreferences
 import dev.hfps.reveal.data.storage.StorageKind
 import dev.hfps.reveal.data.storage.StorageUsage
-import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
 import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
-import dev.hfps.reveal.designsystem.components.HfpsIntro
 import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.HfpsSwitchRow
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.feature.settings.ChoiceRow
+import dev.hfps.reveal.feature.settings.InfoSheet
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
 import dev.hfps.reveal.sync.files.ServerFiles
@@ -167,7 +163,6 @@ fun StorageContent(
     onKeepLibraryThumbs: (Boolean) -> Unit = {},
     onClearLibraryThumbs: () -> Unit = {},
 ) {
-    val context = LocalContext.current
     SettingsPage(
         title = stringResource(R.string.storage_title),
         onBack = onBack,
@@ -178,7 +173,10 @@ fun StorageContent(
         if (usage != null) {
             HfpsGroup(title = stringResource(R.string.storage_section_used)) {
                 for (kind in KINDS) {
-                    if (usage[kind] > 0) StoreRow(kind, usage, state, onClearLibraryThumbs)
+                    // The server's thumbnails stay listed when empty: their sheet explains the switch below.
+                    if (usage[kind] > 0 || kind == StorageKind.LIBRARY_THUMBNAILS) {
+                        StoreRow(kind, usage, state, onClearLibraryThumbs)
+                    }
                 }
             }
         }
@@ -187,14 +185,14 @@ fun StorageContent(
                 title = stringResource(R.string.storage_section_max),
                 options = CacheBudget.CHOICES,
                 selected = state.maxBytes,
-                label = { size(context, it) },
+                label = { stringResource(R.string.storage_up_to, limit(it)) },
                 hint = stringResource(R.string.storage_max_note),
                 onSelect = onMaxBytes,
                 tag = StorageTags.MAX,
                 optionTag = StorageTags::max,
             )
             HfpsSwitchRow(
-                title = stringResource(R.string.storage_library_thumbs),
+                title = stringResource(R.string.storage_keep_library_thumbs),
                 checked = state.keepLibraryThumbs,
                 onCheckedChange = onKeepLibraryThumbs,
                 modifier = Modifier.testTag(StorageTags.KEEP_LIBRARY_THUMBS),
@@ -212,7 +210,7 @@ private fun ClearCache(state: StorageUiState, onClear: () -> Unit) {
         HfpsListRow(
             title = stringResource(R.string.storage_clear),
             value = state.freed?.let { stringResource(R.string.storage_freed, size(LocalContext.current, it)) },
-            tone = RowTone.Danger,
+            tone = RowTone.Action,
             onClick = { confirm = true },
             enabled = !state.clearing,
             modifier = Modifier.testTag(StorageTags.CLEAR),
@@ -239,28 +237,32 @@ private fun ClearSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         cancelLabel = stringResource(R.string.storage_cancel),
         onConfirm = onConfirm,
         onDismiss = onDismiss,
-        destructive = true,
         modifier = Modifier.testTag(StorageTags.CLEAR_SHEET),
         confirmModifier = Modifier.testTag(StorageTags.CLEAR_CONFIRM),
     )
 }
 
 /** A store and what it takes; its sheet says what it holds (and clears the library's thumbnails). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun StoreRow(kind: StorageKind, usage: StorageUsage, state: StorageUiState, onClearLibraryThumbs: () -> Unit) {
     var open by rememberSaveable(kind) { mutableStateOf(false) }
     val title = stringResource(kind.title())
     HfpsListRow(
         title = title,
-        value = size(LocalContext.current, usage[kind]),
+        value = if (usage[kind] >
+            0
+        ) {
+            size(LocalContext.current, usage[kind])
+        } else {
+            stringResource(R.string.storage_nothing_yet)
+        },
         mark = RowMark.Screen,
         onClick = { open = true },
         modifier = Modifier.testTag(StorageTags.kind(kind)),
     )
     if (!open) return
     val body = what(kind, usage, state)
-    if (kind == StorageKind.LIBRARY_THUMBNAILS) {
+    if (kind == StorageKind.LIBRARY_THUMBNAILS && usage[kind] > 0) {
         LibraryThumbsSheet(
             title,
             body,
@@ -271,11 +273,7 @@ private fun StoreRow(kind: StorageKind, usage: StorageUsage, state: StorageUiSta
             onDismiss = { open = false },
         )
     } else {
-        HfpsBottomSheet(onDismissRequest = { open = false }, title = title) {
-            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(top = 8.dp)) {
-                HfpsIntro(body)
-            }
-        }
+        InfoSheet(title, body, onDismiss = { open = false })
     }
 }
 
@@ -354,5 +352,16 @@ private fun what(kind: StorageKind, usage: StorageUsage, state: StorageUiState):
     }
     return listOfNotNull(note, more).joinToString(" ")
 }
+
+/** A cache limit, a round number of MB or GB: "2 GB". */
+@Composable
+private fun limit(bytes: Long): String {
+    val (number, unit) = if (bytes >= GB) bytes / GB to MeasureUnit.GIGABYTE else bytes / MB to MeasureUnit.MEGABYTE
+    return MeasureFormat.getInstance(LocalConfiguration.current.locales[0], MeasureFormat.FormatWidth.SHORT)
+        .format(Measure(number, unit))
+}
+
+private const val MB = 1_000_000L
+private const val GB = 1_000_000_000L
 
 private fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)

@@ -975,10 +975,26 @@ object PhosphorFill {
             )
         }.build()
     }
+    val Funnel: ImageVector by lazy {
+        ImageVector.Builder("FillFunnel", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(
+                PathParser().parsePathString("M227.81,66.76l-.08.09L160,139.17v55.49A16,16,0,0,1,152.87,208l-32,21.34A16,16,0,0,1,96,216V139.17L28.27,66.85l-.08-.09A16,16,0,0,1,40,40H216a16,16,0,0,1,11.84,26.76Z").toNodes(),
+                fill = SolidColor(Color.Black),
+            )
+        }.build()
+    }
     val ArrowUpRight: ImageVector by lazy {
         ImageVector.Builder("FillArrowUpRight", 24.dp, 24.dp, 256f, 256f).apply {
             addPath(
                 PathParser().parsePathString("M200,64V168a8,8,0,0,1-13.66,5.66L140,127.31,69.66,197.66a8,8,0,0,1-11.32-11.32L128.69,116,82.34,69.66A8,8,0,0,1,88,56H192A8,8,0,0,1,200,64Z").toNodes(),
+                fill = SolidColor(Color.Black),
+            )
+        }.build()
+    }
+    val FileCode: ImageVector by lazy {
+        ImageVector.Builder("FillFileCode", 24.dp, 24.dp, 256f, 256f).apply {
+            addPath(
+                PathParser().parsePathString("M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-104,88a8,8,0,0,1-11.32,11.32l-24-24a8,8,0,0,1,0-11.32l24-24a8,8,0,0,1,11.32,11.32L91.31,152Zm72-12.68-24,24a8,8,0,0,1-11.32-11.32L164.69,152l-18.35-18.34a8,8,0,0,1,11.32-11.32l24,24A8,8,0,0,1,181.66,157.66ZM152,88V44l44,44Z").toNodes(),
                 fill = SolidColor(Color.Black),
             )
         }.build()

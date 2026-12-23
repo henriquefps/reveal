@@ -3,7 +3,6 @@
 package dev.hfps.reveal.feature.editor.presets
 
 import android.text.format.Formatter
-import android.widget.Toast
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -15,6 +14,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.reveal.data.preset.PresetLinks
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
@@ -34,21 +35,23 @@ import dev.hfps.reveal.pipeline.preset.PresetLimits
 
 /**
  * The "Import from a link" flow on screen (docs/adr/0019 "Import from a link"): the link field, the confirmation
- * naming the host, the download's progress with Cancel. Outcomes are toasts ([PresetMessages]). Hosted by the editor
+ * naming the host, the download's progress with Cancel. Outcomes are messages ([PresetMessages]). Hosted by the editor
  * (the presets panel's menu) and by `MainActivity` (a link shared to Reveal).
  */
 @Composable
 fun PresetLinkHost(viewModel: PresetLinkViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
+    val toaster = LocalToaster.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
-            PresetMessages.text(context, event)?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            PresetMessages.text(context, event)?.let { toaster?.show(it, long = true) }
         }
     }
     LaunchedEffect(viewModel) {
         viewModel.problems.collect { problem ->
-            Toast.makeText(context, problemText(problem), Toast.LENGTH_LONG).show()
+            toaster?.show(resources.getString(problemText(problem)), long = true)
         }
     }
     PresetLinkSheet(

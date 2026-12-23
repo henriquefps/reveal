@@ -10,4 +10,9 @@
     <string name="slider_input_invalid">Não é um número</string>
     <string name="slider_input_cancel">Cancelar</string>
     <string name="slider_input_done">Concluir</string>
+    <!-- Selection bars. -->
+    <string name="hfps_more">Mais</string>
+    <string name="hfps_selection_clear">Limpar a seleção</string>
+    <string name="hfps_select_all">Selecionar tudo</string>
+    <string name="hfps_message_dismiss">Dispensar a mensagem</string>
 </resources>

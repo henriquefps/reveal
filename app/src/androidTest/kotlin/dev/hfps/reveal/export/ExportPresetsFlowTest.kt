@@ -168,10 +168,6 @@ class ExportPresetsFlowTest {
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.cell(photos[0].id)), TIMEOUT_MS)
             compose.onNodeWithTag(LibraryTags.cell(photos[0].id)).performSemanticsAction(SemanticsActions.OnLongClick)
             compose.onNodeWithTag(LibraryTags.cell(photos[1].id)).performClick()
-            // The export action is a button on wide windows, in the selection menu on phones.
-            if (compose.onAllNodes(hasTestTag(LibraryTags.EXPORT)).fetchSemanticsNodes().isEmpty()) {
-                click(LibraryTags.SELECTION_MENU)
-            }
             click(LibraryTags.EXPORT)
             compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.PRESETS), TIMEOUT_MS)
             block()

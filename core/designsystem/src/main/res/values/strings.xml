@@ -11,4 +11,9 @@
     <string name="slider_input_invalid">Not a number</string>
     <string name="slider_input_cancel">Cancel</string>
     <string name="slider_input_done">Done</string>
+    <!-- Selection bars. -->
+    <string name="hfps_more">More</string>
+    <string name="hfps_selection_clear">Clear the selection</string>
+    <string name="hfps_select_all">Select all</string>
+    <string name="hfps_message_dismiss">Dismiss the message</string>
 </resources>

@@ -19,25 +19,33 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
@@ -52,6 +60,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
@@ -68,6 +77,7 @@ import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.components.slider.localisedNumber
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.RevealMotion
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorActions
@@ -118,10 +128,14 @@ fun PhotoSlot(
     val layerHost = layer?.let { PhotoLayerHost(state, actions, controller) }
     val scope = rememberCoroutineScope()
     val zoom = controller.zoom
+    // The messages go under what is at the photo's top (window positions, px).
+    val atTheTop = remember { mutableStateMapOf<Any, Float>() }
+    var slotTop by remember { mutableFloatStateOf(0f) }
     Box(
         modifier = modifier
             .clipToBounds()
             .onGloballyPositioned(controller::onSlotPlaced)
+            .onGloballyPositioned { slotTop = it.positionInWindow().y }
             .testTag(EditorTags.CANVAS),
     ) {
         val gestures = when {
@@ -191,7 +205,10 @@ fun PhotoSlot(
                     .align(if (state.view.compare is CompareMode.Off) Alignment.TopStart else Alignment.BottomStart)
                     .padding(8.dp),
             ) {
-                HistogramView(state.histogram, state.view.clipping, actions.onClipping)
+                val top = state.view.compare is CompareMode.Off
+                Box(if (top) Modifier.messagesUnder(atTheTop) else Modifier) {
+                    HistogramView(state.histogram, state.view.clipping, actions.onClipping)
+                }
             }
             // Not while cropping (the frame's handles reach the corner; the crop's tabs have it) or under a hint.
             val view = state.view
@@ -203,27 +220,47 @@ fun PhotoSlot(
                     .align(Alignment.TopEnd)
                     .padding(start = HISTOGRAM_WIDTH + 16.dp, top = 4.dp, end = 8.dp),
             ) {
-                CompareButton(
-                    compare = view.compare,
-                    lastCompare = view.lastCompare,
-                    onCompare = actions.onCompare,
-                    onShowOriginal = actions.onShowOriginal,
-                )
+                Box(Modifier.messagesUnder(atTheTop)) {
+                    CompareButton(
+                        compare = view.compare,
+                        lastCompare = view.lastCompare,
+                        onCompare = actions.onCompare,
+                        onShowOriginal = actions.onShowOriginal,
+                    )
+                }
             }
             val previewOnly = state.previewOnly
             if (previewOnly != null && chromeVisible && state.view.noHint) {
                 PreviewOnlyNote(previewOnly, Modifier.align(Alignment.BottomCenter))
             }
             if (state.view.eyedropper) {
-                EyedropperHint(actions, Modifier.align(Alignment.TopCenter))
+                EyedropperHint(actions, Modifier.align(Alignment.TopCenter).messagesUnder(atTheTop))
             }
             if (state.view.targeted != null) {
-                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter))
+                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter).messagesUnder(atTheTop))
                 TargetedHoverTooltip(state, controller, Modifier.matchParentSize())
             }
             EyedropperLoupe(controller)
         }
+        // Under the top bar and what is at the photo's top, or the status bar while the chrome is hidden (ADR 0028 A).
+        val top = with(LocalDensity.current) {
+            atTheTop.values.maxOfOrNull { it - slotTop }?.coerceAtLeast(0f)?.toDp()
+                ?: 0.dp
+        }
+        MessagePill(
+            Modifier.align(Alignment.TopCenter)
+                .padding(top = top)
+                .then(if (chromeVisible) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing)),
+        )
     }
+}
+
+/** On what is at the photo's top while it is there: the messages go under it. [bottoms] are window positions (px). */
+@Composable
+private fun Modifier.messagesUnder(bottoms: SnapshotStateMap<Any, Float>): Modifier {
+    val key = remember { Any() }
+    DisposableEffect(bottoms) { onDispose { bottoms.remove(key) } }
+    return onGloballyPositioned { bottoms[key] = it.positionInWindow().y + it.size.height }
 }
 
 /** No eyedropper, targeted or crop hint and no compare label is over the photo (the preview-only note may show). */

@@ -9,16 +9,21 @@ import dev.hfps.reveal.data.db.PhotoRow
 import dev.hfps.reveal.data.library.SourceItem
 import dev.hfps.reveal.data.model.LibraryScope
 import dev.hfps.reveal.data.model.PhotoFilters
+import dev.hfps.reveal.data.model.PhotoFormat
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.data.model.PhotoSort
+import dev.hfps.reveal.data.model.SourceFilter
 import dev.hfps.reveal.pipeline.recipe.Recipe
 import dev.hfps.reveal.pipeline.recipe.RecipeGroup
 import dev.hfps.reveal.sync.SyncProblem
 import dev.hfps.reveal.sync.SyncStatus
 
+/** The main destinations (ADR 0028 A), in the navigation's order. Back from the others goes to [Photos]. */
+enum class LibraryTab { Photos, Recent, Folders }
+
 /**
- * The compact sync status of the library's top bar (FIX/L): tap opens the Sync screen. Derived from the paired account
- * and `SyncStatus` by [SyncBadge.of].
+ * The sync status (FIX/L), derived from the paired account and `SyncStatus` by [SyncBadge.of]. The line under the title
+ * of Photos says [Uploading], [Offline] and [Problem] and opens the Photo server screen; the others are said there.
  */
 @Immutable
 sealed interface SyncBadge {
@@ -56,6 +61,11 @@ sealed interface SyncBadge {
 @Immutable
 sealed interface GridEntry {
     val key: Any
+
+    /** The chips of the active filters: a row above the first photo that scrolls away with it (ADR 0028 A). */
+    data object Filters : GridEntry {
+        override val key: Any = "filters"
+    }
 
     /** [day] = days since the epoch of the camera's local date; [time] any millis of that day (for formatting). */
     data class Header(val day: Long, val time: Long) : GridEntry {
@@ -164,20 +174,35 @@ sealed interface XmpExportRequest {
 /** The open Export XMP sheet: the photos it covers and what the destinations may be. */
 data class XmpExportSheetState(val photoIds: List<Long>, val scope: dev.hfps.reveal.data.library.XmpExportScope)
 
-/** The grid's entries and, when it is grouped by date, its [DateIndex]. */
+/** The kind of photo a grid says on its cells: the exception where photos with and without a RAW mix (ADR 0028 A). */
+enum class KindMark {
+    /** The few with a RAW say "RAW". */
+    RAW,
+
+    /** The few without one say their format. */
+    OTHER,
+}
+
+/** The grid's entries, its [DateIndex] when it is grouped by date, and the kind its cells say (null = all alike). */
 @Immutable
-data class GridModel(val entries: List<GridEntry>, val dateIndex: DateIndex? = null)
+data class GridModel(val entries: List<GridEntry>, val dateIndex: DateIndex? = null, val kindMark: KindMark? = null)
 
 @Immutable
 data class LibraryUiState(
     val sources: List<SourceItem> = emptyList(),
     /** False until the sources are known (avoids flashing the empty state). */
     val sourcesLoaded: Boolean = false,
-    /** The home's filters, sort and search; [recent] shows the Recent view instead (no filters). */
+    /** The destination on show. */
+    val tab: LibraryTab = LibraryTab.Photos,
+    /** The filters, sort and search of Photos (Recent has none). */
     val query: PhotoQuery = PhotoQuery(),
-    /** The Recent view (its own list, newest opened first), over the home. */
-    val recent: Boolean = false,
     val entries: List<GridEntry> = emptyList(),
+    /** What [entries] answer: [gridQuery], or the one before it while the new one loads. */
+    val entriesQuery: PhotoQuery? = null,
+    /** [GridModel.kindMark] of [entries]. */
+    val kindMark: KindMark? = null,
+    /** Grows when Photos has to show its top (a source tapped in Folders, also the one it already shows). */
+    val toTop: Int = 0,
     /** Where each month starts, when the grid is sorted by date (W3/D); null otherwise. */
     val dateIndex: DateIndex? = null,
     /** Month headers only, or with day sub-headers (W3/D, remembered). */
@@ -200,8 +225,6 @@ data class LibraryUiState(
     val searchOpen: Boolean = false,
     /** The filter sheet is open. */
     val filtersOpen: Boolean = false,
-    /** "Manage folders" is open. */
-    val foldersOpen: Boolean = false,
     /** Paired with a sync server: the Sync filter group shows. */
     val paired: Boolean = false,
     val syncBadge: SyncBadge = SyncBadge.NotPaired,
@@ -230,7 +253,10 @@ data class LibraryUiState(
 ) {
     val filters: PhotoFilters get() = query.filters
 
-    /** What the grid asks Room for: the home with its filters, or Recent. */
+    /** The Recent view (its own list, newest opened first). */
+    val recent: Boolean get() = tab == LibraryTab.Recent
+
+    /** What the grid asks Room for: Photos with its filters, or Recent. */
     val gridQuery: PhotoQuery
         get() = if (recent) PhotoQuery(scope = LibraryScope.Recent) else query
 
@@ -293,14 +319,13 @@ data class LibraryActions(
     val onDateJumpOpen: (Boolean) -> Unit = {},
     /** Opens or closes the Date filter's custom range picker (W3/D). */
     val onDateRangeOpen: (Boolean) -> Unit = {},
-    val onFoldersOpen: (Boolean) -> Unit = {},
-    /** Opens (true) or leaves (false) the Recent view. */
-    val onRecent: (Boolean) -> Unit = {},
-    /** The home narrowed to one folder ("Manage folders" → a folder). */
-    val onShowFolder: (Long) -> Unit = {},
+    /** Another destination of the navigation. */
+    val onTab: (LibraryTab) -> Unit = {},
+    /** Photos narrowed to one source (a row of Folders). */
+    val onShowSource: (SourceFilter) -> Unit = {},
     /** A folder's backup mode: everything, or only the photos you edit (FIX/V). */
     val onFolderBackup: (sourceId: Long, everything: Boolean) -> Unit = { _, _ -> },
-    /** The compact sync status: opens the Sync screen. */
+    /** The sync line under the title: opens the Photo server screen. */
     val onSync: () -> Unit = {},
     val onAddFolder: () -> Unit = {},
     val onOpenPhoto: () -> Unit = {},
@@ -361,7 +386,6 @@ data class LibraryActions(
     val onDeleteFromServerConfirm: () -> Unit = {},
     val onDeleteFromServerDismiss: () -> Unit = {},
     val onSettings: () -> Unit = {},
-    val onAbout: () -> Unit = {},
 )
 
 /**
@@ -372,8 +396,8 @@ data class LibraryActions(
 data class RemovePrompt(val sourceId: Long, val name: String, val server: Boolean, val edited: Int)
 
 /**
- * The grid entries of [rows]: date headers (only in capture-time order) between the photos; "Opened from other apps"
- * alone groups them by hand-off instead.
+ * The grid entries of [rows]: the filters' row while any is on, date headers (only in capture-time order) between the
+ * photos; "Opened from other apps" alone groups them by hand-off instead.
  */
 fun buildGridEntries(
     rows: List<PhotoRow>,
@@ -387,18 +411,30 @@ fun buildGridEntries(
  * date" group. One pass over the rows, run off the main thread by the view model.
  */
 fun buildGrid(rows: List<PhotoRow>, query: PhotoQuery, grouping: DateGrouping = DateGrouping.DAY): GridModel {
-    val dated = query.scope != LibraryScope.Recent && query.sort != PhotoSort.NAME
-    return when {
-        query.scope != LibraryScope.Recent && query.filters.onlyFromApps -> GridModel(buildGroupEntries(rows))
-        !dated -> GridModel(rows.map { GridEntry.Photo(it) })
-        else -> buildDateGrid(rows, grouping)
+    val recent = query.scope == LibraryScope.Recent
+    val out = ArrayList<GridEntry>(rows.size + rows.size / HEADER_GUESS + 1)
+    if (!recent && !query.filters.isEmpty) out += GridEntry.Filters
+    var index: DateIndex? = null
+    when {
+        !recent && query.filters.onlyFromApps -> addGroups(rows, out)
+        recent || query.sort == PhotoSort.NAME -> rows.mapTo(out) { GridEntry.Photo(it) }
+        else -> index = addDates(rows, grouping, out)
     }
+    val raws = rows.count { it.hasRaw }
+    val kindMark = when {
+        raws == 0 || raws == rows.size -> null
+        raws * 2 < rows.size -> KindMark.RAW
+        else -> KindMark.OTHER
+    }
+    return GridModel(out, index, kindMark)
 }
 
+/** A RAW, alone or with its camera JPEG. */
+internal val PhotoRow.hasRaw: Boolean get() = format == PhotoFormat.RAW || format == PhotoFormat.RAW_PAIR
+
 @Suppress("CyclomaticComplexMethod")
-private fun buildDateGrid(rows: List<PhotoRow>, grouping: DateGrouping): GridModel {
+private fun addDates(rows: List<PhotoRow>, grouping: DateGrouping, out: MutableList<GridEntry>): DateIndex {
     val days = grouping == DateGrouping.DAY
-    val out = ArrayList<GridEntry>(rows.size + rows.size / HEADER_GUESS + 1)
     val months = ArrayList<Int>()
     val starts = ArrayList<Int>()
     val counts = ArrayList<Int>()
@@ -428,12 +464,11 @@ private fun buildDateGrid(rows: List<PhotoRow>, grouping: DateGrouping): GridMod
     }
     if (lastMonth != null) counts += count
     for (i in starts.indices) out[starts[i]] = GridEntry.Month(months[i], counts[i])
-    return GridModel(out, DateIndex(months.toIntArray(), starts.toIntArray(), counts.toIntArray()))
+    return DateIndex(months.toIntArray(), starts.toIntArray(), counts.toIntArray())
 }
 
 /** Hand-offs, most recent first: a header per batch (same arrival time and title), then its photos. */
-private fun buildGroupEntries(rows: List<PhotoRow>): List<GridEntry> {
-    val out = ArrayList<GridEntry>(rows.size + 1)
+private fun addGroups(rows: List<PhotoRow>, out: MutableList<GridEntry>) {
     var last: Pair<Long, String?>? = null
     for (row in rows) {
         val group = (row.handoffAt ?: 0L) to row.handoffTitle
@@ -443,7 +478,6 @@ private fun buildGroupEntries(rows: List<PhotoRow>): List<GridEntry> {
         }
         out += GridEntry.Photo(row)
     }
-    return out
 }
 
 private const val DAY_MS = 86_400_000L

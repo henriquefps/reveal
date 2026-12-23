@@ -16,7 +16,7 @@ UI work and translate it to Compose with the rules below. Install Hoard 1.7.x fr
 | Phosphor icons | Phosphor on Compose (a maintained Compose port, or ImageVectors generated from the Phosphor SVGs by a script; "regular" weight, "fill" for active tool states). No Material icons mixed in. |
 | Type scale (12 eyebrow / 14 UI / 15-16 body / 18 titles / 20-24 numbers, nothing below 12) | Same sizes in sp; the uppercase eyebrow style only for small section labels ("LIGHT", "TONE CURVE"); sentence case everywhere else. |
 | Radius 0.75rem; cards `rounded-xl`, controls `rounded-md` | Cards 16-17dp, controls 10dp, chips full. |
-| Shell: fixed 56dp header on `--background`, ONE card filling the rest with a margin, content scrolls inside it | Library and settings screens use exactly this: top bar 56dp on `background`, a single `card` surface with 8dp side/bottom margin (respecting system bars insets) and `rounded-xl` + hairline border, lists/grids scroll inside the card. |
+| Shell: fixed 56dp header on `--background`, ONE card filling the rest with a margin, content scrolls inside it | Photo grids are edge to edge on `background` under the 56dp top bar (ADR 0028); lists and settings are grouped cards on `background`. |
 | Status colours: primary / warning / destructive / muted | Same; clipping warnings, failed exports, unplugged volumes use them. |
 | Drawer on phones for forms (Vaul) | `ModalBottomSheet` with a drag handle for forms and choosers on phones; dialogs/side sheets on tablets. |
 | Motion: short, purposeful (150-250 ms), interruptible; gestures follow the finger | Same rules (see the skill's `references/gestures.md` and `design-eng.md`): sheets and panels track the finger and fling with velocity; nothing animates that the user did not cause. |
@@ -129,23 +129,37 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 
 ## Library and other screens
 
-- hfps shell (fixed top bar + one card). Grid of square thumbnails with 2dp gaps inside the card,
-  3 columns on phones portrait, adaptive above (min 120dp cell), date section headers (eyebrow
-  style), badges in the corners (`RAW+JPG`, edited dot, stars/flag, cloud state).
-- **One library home** (FIX/L, like Lightroom and Google Photos): the start screen is one grid of every photo,
-  newest first with date headers: this device's folders and hand-offs and the Server photos that open, one cell per
-  photo; photos not on this device keep a small cloud badge, uploads still waiting a pending one. Everything else is a
-  filter, not a place.
-- **Top bar:** the title "Library", then a compact sync status (an icon on phones, with the count while uploading;
-  icon and text on tablets: "Synced", "Uploading 12…", "Offline", "Not paired"; tap → Settings › Photo server), Recent,
-  Folders ("Manage folders": add, remove with the delete-from-server question, backup mode per folder, a folder → the
-  home filtered to it), Settings and ⋯ (search and sort on phones; add folder, open a photo, design system, About).
-  Tablets show search and sort in the bar. Recent is its own view (back returns to the home).
-- **Combinable filters:** a filter bar above the grid: the Filters button (with how many choices are on), a removable
-  chip (×) per active choice, "Clear all". The Filters sheet (a centred dialog on tablets) has the groups Source (each
+- **Navigation** (ADR 0028 A, Hoard's): Photos, Recent and Folders. On a phone in portrait a floating pill, 8 dp above the
+  system inset, that slides out after 16 dp of scroll down and is back after 16 dp up, at both ends of the list, on another
+  destination and always with TalkBack; the content goes behind it and its last row scrolls above it. From 600 dp wide or
+  up to 500 dp tall, a rail. Back from Recent or Folders goes to Photos. The viewer, the editor and Settings have none.
+- **Photos**: one grid of every photo, edge to edge, newest first with date headers: this device's folders and hand-offs
+  and the Server photos that open, one cell per photo. Square cells with 2 dp gaps, 3 columns on phones in portrait,
+  adaptive above (min 120 dp cell). Everything else is a filter, not a place.
+- **Top bar:** the title, search, filter (with the number of active choices) and ⋯: Sort and group (its value under it, a
+  sheet), Go to date, Open a photo, Export XMP (with the count), Settings. The search bar keeps the
+  filter. Under the title one line, only while it has something to say, a problem first: a folder that is unplugged or lost
+  its access, "Sync problem", "Offline", indexing, "Uploading 12 photos"; it opens Folders or Settings › Photo server and
+  moves no photo.
+- **Folders** is a page: a grouped card with a row per folder (volume icon, name, place and count, its state), a tap shows
+  it in Photos, ⋯ has Rescan, Export XMP, the backup mode and Remove; "Opened from other apps" and "Only on the server"
+  are a second group while they hold photos; "Add folder" is pinned above the navigation, the list behind it.
+- **Cell marks** are exceptions, on a dark scrim in every theme: one cloud mark at a time top-left (failed or no longer
+  readable, waiting to upload, only on the server, only on another device; backed up has none), top-right the kind
+  that is the exception where photos with and without a RAW mix ("JPG" or "RAW"), and a copy's name, stars bottom-left, edited (sliders) and pick/reject
+  bottom-right. TalkBack reads all of it, also what has no mark.
+- **Selecting** (Hoard's gesture): long press and drag, a sideways drag once something is selected, scroll at the edges, a
+  haptic tick per photo. A selected cell has a tick top-left and its photo inset. The top bar shows ✕, the count and
+  Select all; the action bar takes the pill's place (under the content next to a rail): Export, Preset, Rate, Copy or
+  Paste, More, each always in its place. Nothing in the grid moves when a selection starts or ends.
+- **Messages** come one at a time from one host, above whatever bar is at the bottom; over the viewer and the editor a
+  pill of up to three lines under the top bar. The next one waits for a long one. Toasts only where no Reveal screen is open.
+- **Combinable filters:** a removable chip (×) per active choice and "Clear all", in a row above the first photo that
+  scrolls away with it. The Filters sheet (a centred dialog on tablets) has the groups Source (each
   folder, Opened from other apps, Only on the server), Culling (Picked, Starred, Rejected), Edits, Type (RAW, JPEG)
   and, while paired, Sync (Synced, Not synced), each choice with its count. OR within a group, AND across groups. The
-  last combination is remembered. Unreadable photos keep their in-place "Unavailable" placeholder (no filter).
+  last combination is remembered; a new one shows the top of the grid. Unreadable photos keep their in-place
+  "Unavailable" placeholder (no filter).
 - Empty states with a single clear action ("Add a folder", "Open from Hoard").
 - Settings (ADR 0028 E): a list of pages (Photo server, Backup and sync, Folders and access, Cache and storage;
   Appearance and language, Editing and XMP; About), each a row with its icon and, where one value sums the page up, that

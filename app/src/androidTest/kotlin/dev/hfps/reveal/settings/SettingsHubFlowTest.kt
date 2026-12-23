@@ -20,7 +20,6 @@ import dagger.hilt.android.EntryPointAccessors
 import dev.hfps.reveal.MainActivity
 import dev.hfps.reveal.debug.DebugAccess
 import dev.hfps.reveal.designsystem.theme.ThemeMode
-import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.SettingsTags
@@ -110,18 +109,6 @@ class SettingsHubFlowTest {
             compose.backTo(SettingsTags.SCREEN)
             compose.openEntry(SettingsEntry.FOLDERS, TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasTestTag(FoldersTags.GALLERY), TIMEOUT_MS)
-            compose.backTo()
-        }
-    }
-
-    @Test
-    fun theLibrarySyncBadgeLandsOnPhotoServer() {
-        ActivityScenario.launch(MainActivity::class.java).use {
-            compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.SYNC_STATUS), TIMEOUT_MS)
-            compose.onNodeWithTag(LibraryTags.SYNC_STATUS).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.SCREEN), TIMEOUT_MS)
-            compose.waitUntilAtLeastOneExists(hasTestTag(SyncTags.PAIR_OPEN), TIMEOUT_MS)
-            // Back returns to the library, not to the hub (it was never opened).
             compose.backTo()
         }
     }

@@ -56,9 +56,9 @@ class LibraryStateTest {
         val rows = listOf(row(1, 20, "Culling"), row(2, 20, "Culling"), row(3, 10, null))
         val entries = buildGridEntries(rows, PhotoQuery.FROM_APPS)
         assertThat(entries.map { it::class.simpleName })
-            .containsExactly("Group", "Photo", "Photo", "Group", "Photo").inOrder()
-        assertThat((entries[0] as GridEntry.Group).title).isEqualTo("Culling")
-        assertThat((entries[3] as GridEntry.Group).title).isNull()
+            .containsExactly("Filters", "Group", "Photo", "Photo", "Group", "Photo").inOrder()
+        assertThat((entries[1] as GridEntry.Group).title).isEqualTo("Culling")
+        assertThat((entries[4] as GridEntry.Group).title).isNull()
         // Combined with a folder they are ordinary photos with date headers.
         val combined =
             buildGridEntries(rows, PhotoQuery(filters = PhotoFilters.FROM_APPS.toggle(SourceFilter.Folder(1))))
@@ -75,12 +75,43 @@ class LibraryStateTest {
     }
 
     @Test
+    fun `the filters' chips are a row of the grid and the months count it`() {
+        val rows = listOf(row(40, null, null), row(1, null, null))
+        val filtered = buildGrid(rows, PhotoQuery(filters = PhotoFilters.folder(1)))
+        assertThat(filtered.entries.first()).isEqualTo(GridEntry.Filters)
+        val index = checkNotNull(filtered.dateIndex)
+        // "Go to date" and the scroller jump to these entries.
+        assertThat(index.starts.map { filtered.entries[it]::class.simpleName }).containsExactly("Month", "Month")
+        assertThat(index.monthAt(0)).isNull()
+        assertThat(buildGrid(rows, PhotoQuery()).entries).doesNotContain(GridEntry.Filters)
+    }
+
+    @Test
+    fun `the kind that is the exception is said, on its own cells only`() {
+        val jpegs = (1L..5L).map { row(it, null, null) }
+        val raws = (6L..10L).map { row(it, null, null).copy(format = PhotoFormat.RAW_PAIR) }
+        val fewRaws = buildGrid(jpegs + raws.take(1), PhotoQuery()).kindMark
+        assertThat(fewRaws).isEqualTo(KindMark.RAW)
+        assertThat(formatMark(KindMark.RAW, raws[0])).isEqualTo(R.string.library_format_raw)
+        assertThat(formatMark(KindMark.RAW, jpegs[0])).isNull()
+        val fewJpegs = buildGrid(jpegs.take(1) + raws, PhotoQuery()).kindMark
+        assertThat(fewJpegs).isEqualTo(KindMark.OTHER)
+        assertThat(formatMark(KindMark.OTHER, raws[0])).isNull()
+        assertThat(formatMark(KindMark.OTHER, jpegs[0])).isEqualTo(R.string.library_badge_jpg)
+        assertThat(buildGrid(jpegs, PhotoQuery()).kindMark).isNull()
+        assertThat(buildGrid(raws, PhotoQuery()).kindMark).isNull()
+        // An ordinary cell composes no layer of marks.
+        assertThat(hasMarks(raws[0].copy(cloudOriginal = true), null)).isFalse()
+        assertThat(hasMarks(raws[0].copy(editTime = 1), null)).isTrue()
+    }
+
+    @Test
     fun `the grid query is the home's, or Recent without filters`() {
         val filtered = LibraryUiState(query = PhotoQuery(filters = PhotoFilters.folder(1)))
         assertThat(filtered.gridQuery).isEqualTo(filtered.query)
         assertThat(filtered.filtered).isTrue()
-        assertThat(filtered.copy(recent = true).gridQuery).isEqualTo(PhotoQuery(scope = LibraryScope.Recent))
-        assertThat(filtered.copy(recent = true).filtered).isFalse()
+        assertThat(filtered.copy(tab = LibraryTab.Recent).gridQuery).isEqualTo(PhotoQuery(scope = LibraryScope.Recent))
+        assertThat(filtered.copy(tab = LibraryTab.Recent).filtered).isFalse()
     }
 
     @Test

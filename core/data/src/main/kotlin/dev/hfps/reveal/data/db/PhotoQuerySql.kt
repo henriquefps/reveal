@@ -48,6 +48,10 @@ object PhotoQuerySql {
     const val UPLOADING_SQL = "EXISTS (SELECT 1 FROM sync_uploads su WHERE su.photo_id = p.id " +
         "AND +su.state = 'pending' AND su.kind IN ('original', 'preview'))"
 
+    /** An upload of the photo was given up (as [UPLOADING_SQL], on the `photo_id` index). */
+    private const val UPLOAD_FAILED_SQL = "EXISTS (SELECT 1 FROM sync_uploads su WHERE su.photo_id = p.id " +
+        "AND +su.state = 'failed' AND su.kind IN ('original', 'preview'))"
+
     /**
      * A Server photo whose files the server no longer holds and that Reveal keeps for its edits or records (purged
      * from Hoard's trash, deleted on the NAS, ADR 0018 "R1"): listed, as unavailable.
@@ -120,6 +124,7 @@ object PhotoQuerySql {
             "v.name AS version_name, " +
             "COALESCE(c.original_on_server, 0) AS cloud_original, c.preview_sha IS NOT NULL AS cloud_preview, " +
             "$SERVER_SOURCE_SQL AS remote, ($UPLOADING_SQL) AS uploading, " +
+            "($UPLOAD_FAILED_SQL) AS upload_failed, " +
             "EXISTS (SELECT 1 FROM photo_files uf WHERE uf.photo_id = p.id AND uf.unreadable_at IS NOT NULL) " +
             "AS unreadable, ($UNAVAILABLE_SQL) AS unavailable, (SELECT uf.fingerprint FROM photo_files uf WHERE " +
             "uf.photo_id = p.id AND uf.unreadable_at IS NOT NULL LIMIT 1) AS unreadable_fingerprint, " +

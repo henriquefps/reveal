@@ -72,32 +72,46 @@ Where editing differs:
 - **Navigation**: three destinations, **Photos**, **Recent**, **Folders**. On a phone in portrait they are
   `HfpsNavigationPill` with Hoard's rules (content behind it, `LocalBottomCover`, `NavigationHiding`, always there with
   TalkBack); from 600 dp wide or up to 500 dp tall, `HfpsNavigationRail`. Back from Recent or Folders goes to Photos.
-  The viewer, the editor, settings and the hand-off sheets show no navigation.
-- **Photos**: the title is "Photos". Top bar: search, filter (with the number of active choices), ⋯. The grid is edge to
+  The viewer, the editor, settings and the hand-off sheets show no navigation. The three are one route with a saved
+  destination, so an intent, a hand-off, the last filters and a killed process land where they did.
+- **Photos**: the title is "Photos". Top bar: search, filter (with the number of active choices), ⋯;
+  the search bar keeps the filter; with no photo at all there is only ⋯. The grid is edge to
   edge (`HfpsMediaScaffold`). The chips of the active filters are a row above the first photo that scrolls away with it;
-  without a filter there is no row.
+  without a filter there is no row. A new filter, search or order shows the top of the grid, or the new row would be out
+  of sight; a reload does not move it.
 - **⋯**: Sort and group (its value under it; opens a sheet), Go to date, Open a photo, Export XMP (with the count), Settings.
   About is only in Settings; Add folder is in Folders and in the empty state.
-- **Sync status** is a mark too: the top of the grid says "Uploading 12", "Offline" or "Sync problem" in one tappable
-  line, only then. "Synced" and "Not paired" are said in Settings › Photo server.
+- **Status** is a mark too: one line under the title of Photos, only while there is something to say, where it moves no
+  photo when it comes or goes: a folder that is unplugged or without access (opens Folders), "Sync problem" or "Offline"
+  (opens Photo server), what is being indexed (with a thin bar over the grid's edge), "Uploading 12 photos". One at a time,
+  a problem first. With large fonts it takes the title's place. "Synced" and "Not paired" are said in Settings › Photo
+  server.
 - **Folders** is a page, not a sheet: one grouped card with a row per folder (icon of its volume, name, place and count,
   state when it is indexing, unplugged or without access), a tap shows it in Photos, ⋯ has its backup mode, Export XMP
-  and Remove. "Add folder" is the labelled button at the bottom. "Opened from other apps" and "Only on the server" are
+  Remove and Rescan. "Add folder" is the labelled button at the bottom,
+  pinned above the navigation (which does not hide here), with the list behind it. "Opened from other apps" and "Only on the server" are
   rows of a second group while they hold photos: they show the same filters.
-- **Cell marks**: format only in a grid that mixes photos with and without a RAW, on the ones without ("JPG", "HEIF"…).
+- **Cell marks**: in a grid that mixes photos with and without a RAW, the kind that is the exception says so: the few
+  without one their format ("JPG", "HEIF"…), or the few with one "RAW".
   One cloud mark at a time, an error first: failed or no longer readable, waiting or uploading, only on the server, only
   on another device. Backed up has no mark. Edited is a small sliders icon, not a dot. Stars, flag and the copy's name
   stay. The content description says all of it.
 - **Selecting** is Hoard's `dragToSelect` (long press and drag, sideways while selecting, edge scroll, haptic ticks); the
-  selected look is a tick in the top-left corner and an inset photo. The other marks take the scrim while selecting.
+  selected look is a tick in the top-left corner and an inset photo. The marks always sit on one dark scrim, never in the accent, so while
+  selecting the accent is only the tick.
   Nothing above the grid changes height.
 - **Selection bars**: at the top ✕, the count and Select all; at the bottom `HfpsActionBar` in the pill's place, or under
-  the content next to a rail: **Export**, **Preset**, **Rate** (a sheet with stars, pick, reject, clear), **Copy edits**
-  with one photo selected and nothing copied, or **Paste edits** once something is copied, and **More**. More is a sheet
+  the content next to a rail: **Export**, **Preset**, **Rate** (a sheet with stars, pick, reject, and clearing the stars or the flag), **Copy**
+  with one photo selected and nothing copied, or **Paste** once something is copied, and **More**. Labels are one word, so
+  the bar has one height, and an action that does not apply for now leaves its place empty: the others do not move. More is a sheet
   with groups: edits (Copy, Paste, Reset, Create virtual copy), files (Export XMP, Try again), and removals alone at the
-  end. An action with nothing to act on is not listed.
+  end. An action with nothing to act on is not listed, and what the bar shows is not repeated in More.
 - **Messages** go through one host: above whatever bar is really at the bottom, one at a time; over the viewer and the
-  editor a one-line pill under the top bar. Toasts remain only where no Reveal screen is open.
+  editor a pill under the top bar (in the editor also under the histogram and Compare), a rounded rectangle of up to three
+  lines when the text needs them. A short message takes the place of a short one; a long one, which says a consequence or
+  what to do, is not cut off and the next waits for it. A message has one time on screen, whatever the screens. The host
+  lives as long as the app, so a notice told once is not lost with an activity. Toasts remain only where no Reveal screen
+  is open.
 
 ### B. Viewer and library sheets
 

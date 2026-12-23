@@ -16,11 +16,17 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.core.view.doOnPreDraw
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavController
@@ -45,6 +51,9 @@ import dev.hfps.reveal.data.preset.PresetFilesIo
 import dev.hfps.reveal.data.preset.PresetIntents
 import dev.hfps.reveal.data.preset.PresetRepository
 import dev.hfps.reveal.data.storage.AppStart
+import dev.hfps.reveal.designsystem.shell.LocalToaster
+import dev.hfps.reveal.designsystem.shell.MessageHost
+import dev.hfps.reveal.designsystem.shell.Toaster
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.designsystem.theme.ThemeMode
 import dev.hfps.reveal.designsystem.theme.isDark
@@ -127,6 +136,10 @@ class MainActivity : ComponentActivity() {
     /** "Import from a link" for a preset link shared to or opened with Reveal (docs/adr/0019). */
     private val presetLink: PresetLinkViewModel by viewModels()
 
+    /** The app's one message host, over every screen (ADR 0028 A). */
+    @Inject
+    lateinit var toaster: Toaster
+
     /** Ignores finger touches while a pen is down (palm rejection, docs/adr/0016). */
     private val palmRejection = PalmRejection()
 
@@ -197,19 +210,24 @@ class MainActivity : ComponentActivity() {
                 requestKey = null
             }
             RevealTheme(darkTheme = dark) {
-                RevealNavHost(
-                    navController = navController,
-                    onEditorBack = {
-                        if (openedFromIntent) {
-                            finish()
-                        } else {
-                            navController.popBackStack()
-                        }
-                    },
-                )
-                PresetLinkHost(presetLink)
-                ServerNoticeHost(navController)
-                EditorGalleryOffer()
+                CompositionLocalProvider(LocalToaster provides toaster) {
+                    Box(Modifier.fillMaxSize()) {
+                        RevealNavHost(
+                            navController = navController,
+                            onEditorBack = {
+                                if (openedFromIntent) {
+                                    finish()
+                                } else {
+                                    navController.popBackStack()
+                                }
+                            },
+                        )
+                        MessageHost(toaster, Modifier.align(Alignment.BottomCenter))
+                    }
+                    PresetLinkHost(presetLink)
+                    ServerNoticeHost(navController)
+                    EditorGalleryOffer()
+                }
             }
         }
     }
@@ -314,7 +332,7 @@ class MainActivity : ComponentActivity() {
                 popUpTo<LibraryRoute> { inclusive = true }
             }
 
-            HandoffOutcome.Nothing -> Toast.makeText(this, R.string.handoff_unreadable, Toast.LENGTH_LONG).show()
+            HandoffOutcome.Nothing -> toaster.show(getString(R.string.handoff_unreadable), long = true)
         }
     }
 
@@ -392,9 +410,7 @@ class MainActivity : ComponentActivity() {
         PresetIntents.presetFile(intent, contentResolver)?.let { uri ->
             lifecycleScope.launch {
                 val event = PresetFilesIo(contentResolver, presets).import(uri)
-                PresetMessages.text(this@MainActivity, event)?.let {
-                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show()
-                }
+                PresetMessages.text(this@MainActivity, event)?.let { toaster.show(it, long = true) }
             }
             return
         }
@@ -450,8 +466,12 @@ class MainActivity : ComponentActivity() {
             if (!ingest.silent && !ingest.shown) present(ingest, outcome, result.follower)
             val settled = ingest.awaitSettled()
             if (ingest.claimSettledNotice()) {
-                HandoffNotices.texts(this@MainActivity, settled).forEach {
-                    Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show()
+                val texts = HandoffNotices.texts(this@MainActivity, settled)
+                // Toasts only without a Reveal screen to show it on (a silent batch member, the app in the background).
+                if (!ingest.silent && lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+                    texts.forEach { toaster.show(it, long = true) }
+                } else {
+                    texts.forEach { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show() }
                 }
             }
             if (ingest.silent) {

@@ -123,9 +123,11 @@ class DateLabels(
     private val monthShort = formatter("MMMyyyy")
     private val monthOfYear = formatter("LLL")
     private val day = formatter("EEEEdMMMM")
+    private val dayShort = formatter("EEEdMMM")
     private val titles = HashMap<Int, String>()
     private val shorts = HashMap<Int, String>()
     private val days = HashMap<Long, String>()
+    private val shortDays = HashMap<Long, String>()
     private val counts = HashMap<Int, String>()
     private val numbers = NumberFormat.getIntegerInstance(locale)
 
@@ -155,6 +157,16 @@ class DateLabels(
     /** A day sub-header: "Sunday, November 15" / "domingo, 15 de novembro". */
     fun day(time: Long): String = days.getOrPut(Math.floorDiv(time, DAY_MS)) { capitalised(day.format(Date(time))) }
 
+    /** [day], or with [short] "Sun, Nov 15" / "dom., 15 de nov.". */
+    fun day(time: Long, short: Boolean): String = if (short) {
+        shortDays.getOrPut(Math.floorDiv(time, DAY_MS)) { capitalised(dayShort.format(Date(time))) }
+    } else {
+        day(time)
+    }
+
+    /** The longest [day] of a year: whether it fits decides the form of all. */
+    val longestDay: String by lazy { (0L until DAYS).map { day.format(Date(it * DAY_MS)) }.maxBy { it.length } }
+
     /** "1 photo" / "1,204 photos": one lookup per distinct count, never a plural + number format per header. */
     fun photoCount(count: Int): String = counts.getOrPut(count) {
         val formatted = numbers.format(count)
@@ -163,6 +175,7 @@ class DateLabels(
 }
 
 private const val DAY_MS = 86_400_000L
+private const val DAYS = 365
 
 private fun formatCount(count: Int): String = NumberFormat.getIntegerInstance().format(count)
 
@@ -183,7 +196,7 @@ internal fun MonthHeader(title: String, countText: String, modifier: Modifier = 
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(RevealTheme.colors.card)
+            .background(RevealTheme.colors.background)
             .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.Bottom,
     ) {

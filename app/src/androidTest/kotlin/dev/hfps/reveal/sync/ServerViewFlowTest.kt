@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToKey
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ActivityScenario
@@ -27,6 +28,7 @@ import dev.hfps.reveal.data.model.PhotoFilters
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.data.synthetic.SyntheticShoot
 import dev.hfps.reveal.debug.DebugAccess
+import dev.hfps.reveal.designsystem.components.SelectionTags
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.R as LibraryR
@@ -264,7 +266,7 @@ class ServerViewFlowTest {
         val looked = other.lookup(listOf(editedRaw, plainRaw))
         assertThat(looked.found.map { it.fingerprint }).containsExactly(editedRaw)
 
-        // The library reopens its last filters: start from the unfiltered home, then Manage folders (FIX/L).
+        // The library reopens its last filters: start from the unfiltered home, then Folders.
         runBlocking { library.setLastFilters(PhotoFilters.NONE) }
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.FOLDERS), TIMEOUT_MS)
@@ -290,10 +292,10 @@ class ServerViewFlowTest {
             compose.waitUntilAtLeastOneExists(hasTestTag(LibraryTags.cell(photo.id)), TIMEOUT_MS)
             compose.onNodeWithTag(LibraryTags.cell(photo.id)).performSemanticsAction(SemanticsActions.OnLongClick)
             shot("server-selected")
-            compose.onNode(hasContentDescription(context.getString(LibraryR.string.library_menu))).performClick()
+            compose.onNodeWithTag(SelectionTags.MORE).performClick()
             shot("server-selection-menu")
             compose.waitUntilAtLeastOneExists(hasTestTag(ServerViewTags.DELETE_FROM_SERVER), TIMEOUT_MS)
-            compose.onNodeWithTag(ServerViewTags.DELETE_FROM_SERVER).performClick()
+            compose.onNodeWithTag(ServerViewTags.DELETE_FROM_SERVER).performScrollTo().performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(ServerViewTags.DELETE_DIALOG), TIMEOUT_MS)
             shot("delete-from-server")
             compose.onNodeWithTag(ServerViewTags.DELETE_CONFIRM).performClick()

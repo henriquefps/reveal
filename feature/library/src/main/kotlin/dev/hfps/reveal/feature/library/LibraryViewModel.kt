@@ -62,7 +62,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** One-off messages for the snackbar. */
+/** One-off messages, shown by the app's message host. */
 sealed interface LibraryMessage {
 
     data class Removed(val count: Int) : LibraryMessage
@@ -109,7 +109,7 @@ sealed interface LibraryMessage {
 
 /**
  * The library screen (ADR 0006, FIX/L): one home grid of every photo with combinable filters, sort and search (an
- * observed Room query, so indexing results stream in), the Recent view, "Manage folders", the sync status, selection
+ * observed Room query, so indexing results stream in), the Recent view, Folders, the sync status, selection
  * and its actions. The filters survive process death (SavedStateHandle) and restarts (`meta`).
  */
 @OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
@@ -251,9 +251,8 @@ class LibraryViewModel @Inject constructor(
     private val _state = MutableStateFlow(
         LibraryUiState(
             query = restoreQuery(),
-            recent =
-                savedState[KEY_RECENT] ?: false,
-        ),
+            tab = savedState.get<String>(KEY_TAB)?.let(LibraryTab::valueOf) ?: LibraryTab.Photos,
+        ).let { it.copy(searchOpen = it.query.search.isNotEmpty()) },
     )
     val state: StateFlow<LibraryUiState> = _state.asStateFlow()
 
@@ -269,10 +268,7 @@ class LibraryViewModel @Inject constructor(
         // told once, where the deletion reported its result (ADR 0018 "R1").
         viewModelScope.launch {
             sync.mirrorKept.collect { count ->
-                if (count > 0) {
-                    messages.send(LibraryMessage.KeptByPhoneBackup(count))
-                    sync.mirrorKeptTold()
-                }
+                if (count > 0) messages.send(LibraryMessage.KeptByPhoneBackup(count))
             }
         }
     }
@@ -345,6 +341,8 @@ class LibraryViewModel @Inject constructor(
                             val visible = rows.mapTo(HashSet(rows.size)) { it.versionId }
                             s.copy(
                                 entries = grid.entries,
+                                entriesQuery = query,
+                                kindMark = grid.kindMark,
                                 dateIndex = grid.dateIndex,
                                 photoCount = rows.size,
                                 photosLoaded = true,
@@ -509,23 +507,22 @@ class LibraryViewModel @Inject constructor(
 
     fun setDateRangeOpen(open: Boolean) = _state.update { it.copy(dateRangeOpen = open) }
 
-    fun setFoldersOpen(open: Boolean) = _state.update { it.copy(foldersOpen = open) }
-
-    /** Opens or leaves the Recent view. */
-    fun setRecent(recent: Boolean) {
-        if (recent == _state.value.recent) return
-        LibraryMetrics.selected(SystemClock.elapsedRealtime())
-        savedState[KEY_RECENT] = recent
-        _state.update {
-            it.copy(recent = recent, selected = emptySet(), searchOpen = false, photosLoaded = false)
-        }
+    /** Another destination: a selection ends; the search of Photos stays for when it is back. */
+    fun setTab(tab: LibraryTab) {
+        val before = _state.value
+        if (tab == before.tab) return
+        savedState[KEY_TAB] = tab.name
+        val sameGrid = before.recent == (tab == LibraryTab.Recent)
+        if (!sameGrid) LibraryMetrics.selected(SystemClock.elapsedRealtime())
+        _state.update { it.copy(tab = tab, selected = emptySet(), photosLoaded = sameGrid && it.photosLoaded) }
     }
 
-    /** "Manage folders" → a folder: the home narrowed to it alone. */
-    fun showFolder(sourceId: Long) {
-        _state.update { it.copy(foldersOpen = false) }
-        setRecent(false)
-        setFilters(PhotoFilters.folder(sourceId))
+    /** Photos narrowed to [source] alone (a row of Folders, a folder just added). */
+    fun showSource(source: SourceFilter) {
+        setTab(LibraryTab.Photos)
+        setSearchOpen(false)
+        setFilters(PhotoFilters(sources = setOf(source)))
+        _state.update { it.copy(toTop = it.toTop + 1) }
     }
 
     /** A folder's backup mode (FIX/V): every photo, or only the photos you edit. */
@@ -534,7 +531,8 @@ class LibraryViewModel @Inject constructor(
     }
 
     fun setSearchOpen(open: Boolean) {
-        _state.update { it.copy(searchOpen = open, query = if (open) it.query else it.query.copy(search = "")) }
+        if (!open) setQuery(_state.value.query.copy(search = ""))
+        _state.update { it.copy(searchOpen = open) }
     }
 
     fun setSelected(ids: Set<Long>) = _state.update { it.copy(selected = ids) }
@@ -564,10 +562,10 @@ class LibraryViewModel @Inject constructor(
     private fun add(treeUri: Uri, everything: Boolean) {
         viewModelScope.launch {
             when (val result = library.addSource(treeUri, backup = everything)) {
-                is AddSourceResult.Added -> showFolder(result.sourceId)
+                is AddSourceResult.Added -> showSource(SourceFilter.Folder(result.sourceId))
 
                 is AddSourceResult.AlreadyAdded -> {
-                    showFolder(result.sourceId)
+                    showSource(SourceFilter.Folder(result.sourceId))
                     messages.send(LibraryMessage.AlreadyAdded)
                 }
 
@@ -604,6 +602,11 @@ class LibraryViewModel @Inject constructor(
             if (prompt.server) sync.removeFolder(prompt.sourceId, deleteFromServer)
             library.removeSource(prompt.sourceId)
         }
+    }
+
+    /** [LibraryMessage.KeptByPhoneBackup] was on screen: it is not told again. */
+    fun keptByPhoneBackupTold() {
+        viewModelScope.launch { sync.mirrorKeptTold() }
     }
 
     /** "Delete from server" for the selected Server photos: asks first. */
@@ -739,7 +742,7 @@ class LibraryViewModel @Inject constructor(
 
     companion object {
         private const val KEY_QUERY = "query"
-        private const val KEY_RECENT = "recent"
+        private const val KEY_TAB = "tab"
         private const val KEY_FROM_APPS = "fromApps"
         private const val GRID_DEBOUNCE_MS = 250L
         private const val VOLUME_DEBOUNCE_MS = 500L

@@ -6,24 +6,21 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import dev.hfps.reveal.feature.library.LibraryTags
-import dev.hfps.reveal.feature.library.R as LibraryR
+import dev.hfps.reveal.feature.settings.SettingsEntry
+import dev.hfps.reveal.settings.SettingsSteps.openEntry
+import dev.hfps.reveal.settings.SettingsSteps.openSettings
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** The app launches, Hilt builds its graph, the library is the start screen; its menu reaches About. */
+/** The app launches, Hilt builds its graph, the library is the start screen; its ⋯ reaches Settings and About. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class MainActivitySmokeTest {
     @get:Rule
     val composeRule = createAndroidComposeRule<MainActivity>()
-
-    /** Texts come from the app's resources so the test passes in any device locale. */
-    private fun text(id: Int): String = InstrumentationRegistry.getInstrumentation().targetContext.getString(id)
 
     @Test
     fun theLibraryIsTheStartScreen() {
@@ -37,9 +34,9 @@ class MainActivitySmokeTest {
     }
 
     @Test
-    fun menuReachesAbout() {
-        composeRule.onNodeWithTag(LibraryTags.MENU).performClick()
-        composeRule.onNodeWithText(text(LibraryR.string.library_menu_about)).performClick()
+    fun settingsReachesAbout() {
+        composeRule.openSettings(SettingsEntry.ABOUT)
+        composeRule.openEntry(SettingsEntry.LICENCES)
         composeRule.onNodeWithText("LibRaw 0.22.3").assertIsDisplayed()
     }
 }

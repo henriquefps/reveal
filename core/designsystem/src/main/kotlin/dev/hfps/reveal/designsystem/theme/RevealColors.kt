@@ -22,6 +22,8 @@ data class RevealColors(
     val secondary: Color,
     val secondaryForeground: Color,
     val muted: Color,
+    /** Where a photo is not drawn (loading, unavailable, in the trash): visible on [background] in both themes. */
+    val placeholder: Color,
     /** Secondary text; passes WCAG AA on background, card and muted. */
     val mutedForeground: Color,
     val accent: Color,
@@ -56,6 +58,7 @@ internal fun lightRevealColors(wideGamut: Boolean): RevealColors = with(RevealTo
         secondary = secondary,
         secondaryForeground = secondaryForeground,
         muted = muted,
+        placeholder = border,
         mutedForeground = mutedForeground,
         accent = accent,
         accentForeground = accentForeground,
@@ -80,6 +83,7 @@ internal fun darkRevealColors(wideGamut: Boolean): RevealColors = with(RevealTok
         secondary = secondary,
         secondaryForeground = secondaryForeground,
         muted = muted,
+        placeholder = muted,
         mutedForeground = mutedForeground,
         accent = accent,
         accentForeground = accentForeground,
@@ -131,6 +135,7 @@ internal fun editorRevealColors(wideGamut: Boolean): RevealColors {
         secondary = EditorNeutrals.Raised,
         secondaryForeground = EditorNeutrals.Text,
         muted = EditorNeutrals.Raised,
+        placeholder = EditorNeutrals.Raised,
         mutedForeground = EditorNeutrals.TextMuted,
         accent = EditorNeutrals.Raised,
         accentForeground = EditorNeutrals.Text,

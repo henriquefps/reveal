@@ -119,4 +119,6 @@ lock
 upload
 shield-check
 link-break
+funnel
 arrow-up-right
+file-code

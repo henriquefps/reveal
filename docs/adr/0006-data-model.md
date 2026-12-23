@@ -139,7 +139,7 @@ same "local wall clock as UTC" convention, so date headers group both the same w
 `1234-ABCD`) and reads mount state from `StorageManager`; media broadcasts (mounted, unmounted, eject, removed) make
 the library re-probe. A source is `UNPLUGGED` when its volume is not mounted or its root no longer lists,
 `PERMISSION_LOST` on a `SecurityException`. Unplugged sources keep their index and cached thumbnails; the grid shows
-a `warning` banner, "Manage folders" a warning icon, and the viewer says the folder is not available.
+a `warning` banner, Folders a warning icon, and the viewer says the folder is not available.
 
 ## XMP (`XmpReader`, `XmpWriter`)
 
@@ -202,14 +202,12 @@ RAW needs the tiled renderer (M2). Info sheet: EXIF read from the files on deman
 
 ## UI (`:feature:library`)
 
-hfps shell around **one home grid** (FIX/L, below); "Manage folders" (a sheet, a dialog from 840 dp) lists the
-folders with volume, count, state and indexing, and adds, rescans, removes them and sets their backup mode. Grid: 3
-columns on a portrait phone, else `width / 120 dp`; 2 dp gaps; date headers; badges (`RAW+JPG`/`RAW`, edited dot,
-stars, pick/reject; rejected cells dimmed; badge text capped at 130 % font scale, the cell's TalkBack description
-carries everything). Sort newest, oldest, name; search by file name (`LIKE` with escaped wildcards). Multi-select:
-long-press, tap to toggle, drag across rows with auto-scroll; rate, pick, reject, clear flag, remove from library,
-select all, copy/paste/reset edits, presets, export, delete from server (the selected Server photos), delete conflict
-copies, on any filtered grid. "Open a photo…" (single document, M0's flow) stays in the menu; the editor route takes
+The shell, the grid's marks, selecting and Folders are ADR 0028 A; Photos is **one home grid** (FIX/L, below). Grid: 3
+columns on a portrait phone, else `width / 120 dp`; 2 dp gaps; date headers; marks only on exceptions (rejected cells
+dimmed; their text capped at 130 % font scale, the cell's TalkBack description carries everything). Sort newest, oldest,
+name; search by file name (`LIKE` with escaped wildcards). A selection rates, picks, rejects, clears, removes from the
+library, copies/pastes/resets edits, applies presets, exports, deletes from the server (the selected Server photos) and
+deletes conflict copies, on any filtered grid. "Open a photo…" (single document, M0's flow) stays in the menu; the editor route takes
 a version id from the library (it opens the RAW of a pair) or a URI from other apps.
 
 ## Filters (FIX/L, 0.5.5)
@@ -303,7 +301,7 @@ What the traces showed and what changed:
   unchanged. `Bitmap.prepareToDraw()` starts each upload when the thumbnail arrives.
 - **A lighter cell.** The thumbnail is drawn by the cell itself (`cropImage`, what `Image(contentScale = Crop)` drew)
   instead of an `Image` node; the badge layer (a `CompositionLocalProvider`, boxes, rows) is composed only for cells
-  that show a badge (`hasBadges`); TalkBack's description is built when the semantics are read, not for every cell
+  that show a mark (`hasMarks`); TalkBack's description is built when the semantics are read, not for every cell
   composed. Goldens changed by at most 2 levels (resampling).
 - **Tried:** a lazy-layout cache window (half a screen ahead) composes rows in idle time; it did not help (p99 18 ms).
 

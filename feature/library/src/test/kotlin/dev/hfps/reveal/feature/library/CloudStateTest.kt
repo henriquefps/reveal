@@ -14,10 +14,12 @@ class CloudStateTest {
         preview: Boolean = false,
         unreadable: Boolean = false,
         uploading: Boolean = false,
+        failed: Boolean = false,
     ) = PhotoRow(
         id = 1, sourceId = 1, name = "p.arw", format = PhotoFormat.RAW, sortTime = 0, captureTime = null, rating = 4,
         label = null, flag = PickFlag.PICK, hasEdit = false, versionId = 1, editTime = null, cloudOriginal = original,
         cloudPreview = preview, remote = remote, unreadable = unreadable, uploading = uploading,
+        uploadFailed = failed,
     )
 
     @Test
@@ -46,5 +48,12 @@ class CloudStateTest {
         assertThat(cloudDescription(CloudState.UPLOADING)).isEqualTo(R.string.library_cloud_uploading)
         // The original landed and only its preview waits: backed up.
         assertThat(cloudState(row(uploading = true, original = true))).isEqualTo(CloudState.BACKED_UP)
+    }
+
+    @Test
+    fun `a given up upload is a problem until the server has the photo or it is tried again`() {
+        assertThat(cloudState(row(failed = true))).isEqualTo(CloudState.FAILED)
+        assertThat(cloudState(row(failed = true, uploading = true))).isEqualTo(CloudState.UPLOADING)
+        assertThat(cloudState(row(failed = true, original = true))).isEqualTo(CloudState.BACKED_UP)
     }
 }

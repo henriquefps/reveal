@@ -1,7 +1,7 @@
 # ADR 0016: Tablet layout, filmstrip navigation, pen and keyboard input
 
 Status: accepted (M2/E), amended by M2/T (the docked panel). Date: 2026-11-11. Amends ADR 0005
-(`RevealBottomSheet` on wide windows) and the editor layout of M1/E (`EditorLayoutKind.TABLET`).
+(`HfpsBottomSheet` on wide windows) and the editor layout of M1/E (`EditorLayoutKind.TABLET`).
 
 ## Decision in one paragraph
 
@@ -27,7 +27,7 @@ hover events. Keyboard shortcuts are a preview key handler on the editor's root.
   column and the rail for its controls; the filmstrip hides while a mode is open (moving would cancel it).
 - The panel width (and the docked panel's height, below) and the filmstrip's visibility are user choices, not per-photo state: `EditorLayoutPreferences`
   (`:core:data`, SharedPreferences like `ExportPreferences`).
-- `RevealBottomSheet` opens as a centred dialog (max 560 dp) from the same 840 dp (paste chooser, numeric input, crop
+- `HfpsBottomSheet` opens as a centred dialog (max 560 dp) from the same 840 dp (paste chooser, numeric input, crop
   chooser, the export sheet, which had its own 600 dp rule before; one threshold for the whole app now). The library
   viewer's info is a side panel beside the photo there, following the page.
 

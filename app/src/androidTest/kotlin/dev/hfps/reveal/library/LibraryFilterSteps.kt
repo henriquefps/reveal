@@ -13,10 +13,11 @@ import androidx.compose.ui.test.performScrollToIndex
 import dev.hfps.reveal.data.model.PhotoFilters
 import dev.hfps.reveal.data.model.PhotoListCodec
 import dev.hfps.reveal.feature.library.LibraryTags
+import dev.hfps.reveal.library.SheetSteps.closeSheet
 
 /**
  * Drives the library home's filters (FIX/L) the way the owner does: the chips' ×, the Filters button, the sheet's
- * choices, Done. Choices go by their `PhotoListCodec` token (test tags), so the steps work in any language.
+ * choices, back. Choices go by their `PhotoListCodec` token (test tags), so the steps work in any language.
  */
 @OptIn(ExperimentalTestApi::class)
 object LibraryFilterSteps {
@@ -31,8 +32,7 @@ object LibraryFilterSteps {
             waitUntilAtLeastOneExists(hasTestTag(LibraryTags.filterChoice(token)), timeoutMs)
             onNodeWithTag(LibraryTags.filterChoice(token)).performScrollTo().performClick()
         }
-        onNodeWithTag(LibraryTags.FILTER_SHEET_DONE).performClick()
-        waitUntil(timeoutMs) { onAllNodes(hasTestTag(LibraryTags.FILTER_SHEET)).fetchSemanticsNodes().isEmpty() }
+        closeSheet(LibraryTags.FILTER_SHEET, timeoutMs)
         waitUntil(timeoutMs) { activeTokens().toSet() == tokens(filters).toSet() }
     }
 

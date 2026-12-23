@@ -183,7 +183,8 @@ class LibraryStateTest {
         // No hand-offs, no Server photos, not paired: folders only in Source, and no Sync group.
         assertThat(unpaired.first().options.map { it.token }).containsExactly("f:1", "f:2").inOrder()
         assertThat(unpaired.map { it.title }).doesNotContain(R.string.library_filter_group_sync)
-        val paired = filterGroups(PhotoFilters.NONE, listOf(card), counts, paired = true)
+        val onServer = counts.copy(serverOnly = 2, synced = 1, total = 3)
+        val paired = filterGroups(PhotoFilters.NONE, listOf(card), onServer, paired = true)
         assertThat(paired.first().options.map { it.token }).containsExactly("f:1", "server").inOrder()
         assertThat(paired.last().options.map { it.token }).containsExactly("s:SYNCED", "s:NOT_SYNCED").inOrder()
 

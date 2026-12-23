@@ -148,18 +148,28 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   readable, waiting to upload, only on the server, only on another device; backed up has none), top-right the kind
   that is the exception where photos with and without a RAW mix ("JPG" or "RAW"), and a copy's name, stars bottom-left, edited (sliders) and pick/reject
   bottom-right. TalkBack reads all of it, also what has no mark.
-- **Selecting** (Hoard's gesture): long press and drag, a sideways drag once something is selected, scroll at the edges, a
-  haptic tick per photo. A selected cell has a tick top-left and its photo inset. The top bar shows ✕, the count and
-  Select all; the action bar takes the pill's place (under the content next to a rail): Export, Preset, Rate, Copy or
-  Paste, More, each always in its place. Nothing in the grid moves when a selection starts or ends.
+- **Selecting** (Hoard's gesture): long press and drag, a sideways drag once something is selected, scroll at the
+  edges, a haptic tick per photo. A selected cell has a tick top-left and its photo inset. The top bar shows ✕, the
+  count and Select all; the action bar takes the pill's place (under the content next to a rail): Export, Preset,
+  Rate, Copy or Paste, More, each always in its place (Copy is disabled with several photos). Nothing in the grid
+  moves when a selection starts or ends.
 - **Messages** come one at a time from one host, above whatever bar is at the bottom; over the viewer and the editor a
   pill of up to three lines under the top bar. The next one waits for a long one. Toasts only where no Reveal screen is open.
 - **Combinable filters:** a removable chip (×) per active choice and "Clear all", in a row above the first photo that
-  scrolls away with it. The Filters sheet (a centred dialog on tablets) has the groups Source (each
-  folder, Opened from other apps, Only on the server), Culling (Picked, Starred, Rejected), Edits, Type (RAW, JPEG)
-  and, while paired, Sync (Synced, Not synced), each choice with its count. OR within a group, AND across groups. The
-  last combination is remembered; a new one shows the top of the grid. Unreadable photos keep their in-place
-  "Unavailable" placeholder (no filter).
+  scrolls away with it. The Filters sheet (a centred dialog on tablets) has the groups Source (each folder, Opened
+  from other apps, Only on the server), Culling (Picked, Starred, Rejected), Edits, Type (RAW, JPEG) and, while
+  paired, Sync (Synced, Not synced), each choice with its count: only those that hold photos and those that are on.
+  They apply as they change; there is no Done. OR within a group, AND across groups. The last combination is
+  remembered; a new one shows the top of the grid. Unreadable photos keep their in-place "Unavailable" placeholder (no
+  filter).
+- **Viewer** (ADR 0028 B, always dark): at the top back, the file name with "2 of 17" (and the copy's name) under it,
+  Info, ⋯ (Versions, Resolve conflict); the name is shortened in its middle before a control moves. At the bottom
+  reject, the stars and pick in one row, what is set filled, and Edit across under them; with a conflict its button is
+  beside Edit. A phone in landscape has it in one row. A tap on the photo hides the bars, which lie on it: it does not
+  move. Photo information (a sheet; a panel beside the photo from 840 dp) lists only what the files say.
+- **Sheets** of the library and the viewer: title, groups of rows, actions at the end (cancel, then confirm). A tap
+  that needs no confirmation closes the sheet. What deletes or forgets asks in a sheet with a red button that names
+  it, and says what stays. No sheet opens over another.
 - Empty states with a single clear action ("Add a folder", "Open from Hoard").
 - Settings (ADR 0028 E): a list of pages (Photo server, Backup and sync, Folders and access, Cache and storage;
   Appearance and language, Editing and XMP; About), each a row with its icon and, where one value sums the page up, that

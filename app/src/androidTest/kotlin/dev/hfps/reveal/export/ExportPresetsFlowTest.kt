@@ -28,6 +28,7 @@ import dev.hfps.reveal.feature.export.ui.ExportTags
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.settings.editing.EditingTags
 import dev.hfps.reveal.library.LibraryFilterSteps.openFolder
+import dev.hfps.reveal.library.SheetSteps.waitForFocus
 import dev.hfps.reveal.library.SyntheticFolder
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -145,7 +146,8 @@ class ExportPresetsFlowTest {
             click(ExportTags.AUTHOR)
             compose.waitUntilAtLeastOneExists(hasTestTag(EditingTags.AUTHOR), TIMEOUT_MS)
             Espresso.pressBack()
-            compose.waitUntilAtLeastOneExists(hasTestTag(ExportTags.AUTHOR), TIMEOUT_MS)
+            // The sheet is back once its window has the focus: before that, Back would still go to Settings' screen.
+            compose.waitForFocus(ExportTags.AUTHOR, TIMEOUT_MS)
             Espresso.pressBack()
 
             // A preset from another device, whose folder is not here: the sheet says where the photos go instead.

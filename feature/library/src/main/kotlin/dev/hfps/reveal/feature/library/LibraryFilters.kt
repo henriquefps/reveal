@@ -1,9 +1,10 @@
 package dev.hfps.reveal.feature.library
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +12,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -36,11 +36,11 @@ import dev.hfps.reveal.data.model.SyncFilter
 import dev.hfps.reveal.data.model.TypeFilter
 import dev.hfps.reveal.designsystem.components.Eyebrow
 import dev.hfps.reveal.designsystem.components.GhostButton
-import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.RevealChip
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.designsystem.theme.RevealTheme
 import java.text.NumberFormat
 
 /**
@@ -150,46 +150,39 @@ internal data class DateCameraChoices(
 )
 
 /** The Date group: the presets with their counts, the ranges that are on, and "Custom range…" (W3/D). */
-private fun dateGroup(filters: PhotoFilters, counts: DateCounts?, custom: Boolean): FilterGroup {
+private fun dateGroup(filters: PhotoFilters, counts: DateCounts?): FilterGroup {
     val ranges = filters.dates.filterIsInstance<DateFilter.Range>().sortedBy { it.from }
     return FilterGroup(
         R.string.library_filter_group_date,
-        buildList {
-            add(option(DateFilter.ThisMonth, R.string.library_filter_this_month, counts?.thisMonth))
-            add(option(DateFilter.Last30Days, R.string.library_filter_last_30_days, counts?.last30Days))
-            add(option(DateFilter.ThisYear, R.string.library_filter_this_year, counts?.thisYear))
-            add(option(DateFilter.OnThisDay, R.string.library_filter_on_this_day, counts?.onThisDay))
-            ranges.forEach { add(option(it, null, null)) }
-            if (custom) {
-                add(
-                    FilterOption(CUSTOM_RANGE_TOKEN, R.string.library_filter_custom_range, null, null, {
-                        false
-                    }, { it }),
-                )
-            }
-        },
+        listOf(
+            option(DateFilter.ThisMonth, R.string.library_filter_this_month, counts?.thisMonth),
+            option(DateFilter.Last30Days, R.string.library_filter_last_30_days, counts?.last30Days),
+            option(DateFilter.ThisYear, R.string.library_filter_this_year, counts?.thisYear),
+            option(DateFilter.OnThisDay, R.string.library_filter_on_this_day, counts?.onThisDay),
+        ) + ranges.map { option(it, null, null) } +
+            FilterOption(CUSTOM_RANGE_TOKEN, R.string.library_filter_custom_range, null, null, { false }, { it }),
     )
 }
 
 /** Cameras (W3/D): the library's, most photos first, and any that is on but no longer listed. */
-private fun cameraGroup(filters: PhotoFilters, cameras: List<CameraCount>): FilterGroup? {
+private fun cameraGroup(filters: PhotoFilters, cameras: List<CameraCount>): FilterGroup {
     val listed = cameras.map { CameraFilter(it.make.orEmpty(), it.model) to it.count }
     val missing = filters.cameras.filter { on -> listed.none { it.first == on } }.map { it to null }
     val options = (listed + missing).map { (camera, count) -> option(camera, count) }
-    return FilterGroup(R.string.library_filter_group_camera, options).takeIf { options.isNotEmpty() }
+    return FilterGroup(R.string.library_filter_group_camera, options)
 }
 
 /** Lenses (W3/D), as [cameraGroup]. */
-private fun lensGroup(filters: PhotoFilters, lenses: List<LensCount>): FilterGroup? {
+private fun lensGroup(filters: PhotoFilters, lenses: List<LensCount>): FilterGroup {
     val listed = lenses.map { LensFilter(it.lens) to it.count }
     val missing = filters.lenses.filter { on -> listed.none { it.first == on } }.map { it to null }
     val options = (listed + missing).map { (lens, count) -> option(lens, count) }
-    return FilterGroup(R.string.library_filter_group_lens, options).takeIf { options.isNotEmpty() }
+    return FilterGroup(R.string.library_filter_group_lens, options)
 }
 
 /**
- * The sheet's groups. "Opened from other apps" and "Only on the server" show when they hold photos (or are on); the
- * Sync group only while paired. [counts] null = unknown (no counts shown).
+ * The sheet's groups: the choices that hold photos and the ones that are on, whatever they hold; a group without any is
+ * left out, and so is Sync while not paired. A count not known yet ([counts] null) lists nothing.
  */
 internal fun filterGroups(
     filters: PhotoFilters,
@@ -197,57 +190,51 @@ internal fun filterGroups(
     counts: FilterCounts?,
     paired: Boolean,
     choices: DateCameraChoices = DateCameraChoices(),
-    custom: Boolean = true,
-): List<FilterGroup> {
-    val sourceOptions = buildList {
-        sources.forEach { add(option(SourceFilter.Folder(it.id), null, it.name, it.photoCount)) }
-        if ((counts?.fromApps ?: 0) > 0 || SourceFilter.FromApps in filters.sources) {
-            add(option(SourceFilter.FromApps, R.string.library_from_apps, null, counts?.fromApps))
-        }
-        if (paired || (counts?.serverOnly ?: 0) > 0 || SourceFilter.ServerOnly in filters.sources) {
-            add(option(SourceFilter.ServerOnly, R.string.library_filter_server_only, null, counts?.serverOnly))
-        }
-    }
-    return listOfNotNull(
-        FilterGroup(R.string.library_filter_group_source, sourceOptions).takeIf { sourceOptions.isNotEmpty() },
-        dateGroup(filters, choices.dateCounts, custom),
-        cameraGroup(filters, choices.cameras),
-        lensGroup(filters, choices.lenses),
-        FilterGroup(
-            R.string.library_filter_group_culling,
-            listOf(
-                option(CullingFilter.PICKED, R.string.library_filter_picked, counts?.picked),
-                option(CullingFilter.STARRED, R.string.library_filter_starred, counts?.starred),
-                option(CullingFilter.REJECTED, R.string.library_filter_rejected, counts?.rejected),
-            ),
+): List<FilterGroup> = listOfNotNull(
+    FilterGroup(
+        R.string.library_filter_group_source,
+        sources.map { option(SourceFilter.Folder(it.id), null, it.name, it.photoCount) } +
+            option(SourceFilter.FromApps, R.string.library_from_apps, null, counts?.fromApps) +
+            option(SourceFilter.ServerOnly, R.string.library_filter_server_only, null, counts?.serverOnly),
+    ),
+    dateGroup(filters, choices.dateCounts),
+    cameraGroup(filters, choices.cameras),
+    lensGroup(filters, choices.lenses),
+    FilterGroup(
+        R.string.library_filter_group_culling,
+        listOf(
+            option(CullingFilter.PICKED, R.string.library_filter_picked, counts?.picked),
+            option(CullingFilter.STARRED, R.string.library_filter_starred, counts?.starred),
+            option(CullingFilter.REJECTED, R.string.library_filter_rejected, counts?.rejected),
         ),
-        FilterGroup(
-            R.string.library_filter_group_edits,
-            listOf(
-                option(EditFilter.EDITED, R.string.library_filter_edited, counts?.edited),
-                option(EditFilter.NOT_EDITED, R.string.library_filter_not_edited, counts?.notEdited),
-            ),
+    ),
+    FilterGroup(
+        R.string.library_filter_group_edits,
+        listOf(
+            option(EditFilter.EDITED, R.string.library_filter_edited, counts?.edited),
+            option(EditFilter.NOT_EDITED, R.string.library_filter_not_edited, counts?.notEdited),
         ),
-        FilterGroup(
-            R.string.library_filter_group_type,
-            listOf(
-                option(TypeFilter.RAW, R.string.library_filter_raw, counts?.raw),
-                option(TypeFilter.JPEG, R.string.library_filter_jpeg, counts?.jpeg),
-            ),
+    ),
+    FilterGroup(
+        R.string.library_filter_group_type,
+        listOf(
+            option(TypeFilter.RAW, R.string.library_filter_raw, counts?.raw),
+            option(TypeFilter.JPEG, R.string.library_filter_jpeg, counts?.jpeg),
         ),
-        FilterGroup(
-            R.string.library_filter_group_sync,
-            listOf(
-                option(SyncFilter.SYNCED, R.string.library_filter_synced, counts?.synced),
-                option(SyncFilter.NOT_SYNCED, R.string.library_filter_not_synced, counts?.notSynced),
-            ) + listOfNotNull(
-                // Only when something is in Hoard's trash, or the choice is on (R1).
-                option(SyncFilter.IN_TRASH, R.string.library_filter_in_trash, counts?.inTrash)
-                    .takeIf { (counts?.inTrash ?: 0) > 0 || SyncFilter.IN_TRASH in filters.sync },
-            ),
-        ).takeIf { paired },
+    ),
+    FilterGroup(
+        R.string.library_filter_group_sync,
+        listOf(
+            option(SyncFilter.SYNCED, R.string.library_filter_synced, counts?.synced),
+            option(SyncFilter.NOT_SYNCED, R.string.library_filter_not_synced, counts?.notSynced),
+            option(SyncFilter.IN_TRASH, R.string.library_filter_in_trash, counts?.inTrash),
+        ),
+    ).takeIf { paired },
+).map { group ->
+    group.copy(
+        options = group.options.filter { it.token == CUSTOM_RANGE_TOKEN || (it.count ?: 0) > 0 || it.isOn(filters) },
     )
-}
+}.filter { it.options.isNotEmpty() }
 
 /** The choices that are on, in sheet order: the chips above the grid. */
 internal fun activeOptions(filters: PhotoFilters, sources: List<SourceItem>, paired: Boolean): List<FilterOption> {
@@ -255,7 +242,7 @@ internal fun activeOptions(filters: PhotoFilters, sources: List<SourceItem>, pai
     val known = sources.map { it.id }.toSet()
     val missing = filters.sources.filterIsInstance<SourceFilter.Folder>().filter { it.sourceId !in known }
         .map { option(it, R.string.library_filter_folder, null, null) }
-    return missing + filterGroups(filters, sources, null, paired, custom = false).flatMap { it.options }
+    return missing + filterGroups(filters, sources, null, paired).flatMap { it.options }
         .filter { it.isOn(filters) }
 }
 
@@ -302,37 +289,41 @@ internal fun FilterChips(state: LibraryUiState, actions: LibraryActions, modifie
     }
 }
 
-/** The filter sheet (a centred dialog on wide windows, `RevealBottomSheet`). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun FilterSheet(state: LibraryUiState, actions: LibraryActions) {
-    RevealBottomSheet(onDismissRequest = { actions.onFiltersOpen(false) }) {
-        FilterSheetContent(state, actions)
-    }
-}
-
-/** The filter sheet's content without the sheet (screenshots): every group, its choices with their counts. */
+/**
+ * The filter sheet: every group's choices with their counts, applied as they change. [scroll] outlives it, so that
+ * it is where it was after the date range had its place.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Suppress("LongMethod")
 @Composable
-fun FilterSheetContent(state: LibraryUiState, actions: LibraryActions, modifier: Modifier = Modifier) {
+fun FilterSheet(
+    state: LibraryUiState,
+    actions: LibraryActions,
+    modifier: Modifier = Modifier,
+    scroll: ScrollState = rememberScrollState(),
+) {
     val filters = state.filters
-    Column(modifier.fillMaxWidth().testTag(LibraryTags.FILTER_SHEET)) {
-        Text(
-            stringResource(R.string.library_filters),
-            style = RevealTheme.typography.title,
-            color = RevealTheme.colors.foreground,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+    HfpsBottomSheet(
+        onDismissRequest = { actions.onFiltersOpen(false) },
+        modifier = modifier,
+        title = stringResource(R.string.library_filters),
+    ) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(scroll)
+                .testTag(LibraryTags.FILTER_SHEET),
+        ) {
             val choices = DateCameraChoices(state.cameras, state.lenses, state.dateCounts)
             filterGroups(filters, state.sources, state.counts, state.paired, choices).forEach { group ->
                 Eyebrow(
                     stringResource(group.title),
-                    Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+                    Modifier.padding(start = 2.dp, end = 2.dp, top = 20.dp, bottom = 6.dp),
                 )
                 FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     group.options.forEach { choice ->
                         val on = choice.isOn(filters)
@@ -357,22 +348,12 @@ fun FilterSheetContent(state: LibraryUiState, actions: LibraryActions, modifier:
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(Modifier.weight(1f)) {
-                GhostButton(
-                    text = stringResource(R.string.library_filters_clear_all),
-                    onClick = { actions.onFilters(PhotoFilters.NONE) },
-                    enabled = !filters.isEmpty,
-                )
-            }
-            PrimaryButton(
-                text = stringResource(R.string.library_filters_done),
-                onClick = { actions.onFiltersOpen(false) },
-                modifier = Modifier.testTag(LibraryTags.FILTER_SHEET_DONE),
+        HfpsSheetActions {
+            SecondaryButton(
+                stringResource(R.string.library_filters_clear_all),
+                { actions.onFilters(PhotoFilters.NONE) },
+                Modifier.testTag(LibraryTags.FILTER_SHEET_CLEAR),
+                enabled = !filters.isEmpty,
             )
         }
     }

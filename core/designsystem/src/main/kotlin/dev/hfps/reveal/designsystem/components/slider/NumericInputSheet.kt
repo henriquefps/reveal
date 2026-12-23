@@ -63,19 +63,21 @@ fun NumericInputSheet(
     requestFocus: Boolean = true,
 ) {
     HfpsBottomSheet(onDismissRequest = onDismiss, modifier = modifier, title = label) {
-        NumericInputContent(value, spec, format, onDismiss, onConfirm, requestFocus)
+        NumericInputPage(value, spec, format, onDismiss, onConfirm, requestFocus = requestFocus)
     }
 }
 
+/** What [NumericInputSheet] asks, for a sheet that has the slider in it: it takes the sheet's place, with back. */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
-private fun ColumnScope.NumericInputContent(
+fun ColumnScope.NumericInputPage(
     value: Float,
     spec: SliderSpec,
     format: (Float) -> String,
     onDismiss: () -> Unit,
     onConfirm: (Float) -> Unit,
-    requestFocus: Boolean,
+    modifier: Modifier = Modifier,
+    requestFocus: Boolean = true,
 ) {
     val colors = RevealTheme.colors
     val locale: Locale = LocalConfiguration.current.locales[0]
@@ -97,7 +99,7 @@ private fun ColumnScope.NumericInputContent(
     }
 
     Column(
-        Modifier
+        modifier
             .weight(1f, fill = false)
             .verticalScroll(rememberScrollState())
             .fillMaxWidth()

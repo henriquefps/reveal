@@ -22,6 +22,16 @@ All notable changes to Reveal are documented here. The format follows
 - Messages show above the bar at the bottom, or under the top bar in the viewer and the editor, no longer cover
   controls, and a long one is not cut off by the next.
 - Sort and group have their own sheet, in ⋯. About is in Settings.
+- Viewer: Info and ⋯ (Versions, Resolve conflict) are at the top, the file name can be read with "2 of 17" under it,
+  and Edit is a full-width button under the flag and the stars, which answer at once. In landscape it is all one row.
+- Photo information lists only what the photo's files say.
+- The library's sheets have one shape: folder backup, Export XMP, Go to date, date range, unavailable photos, conflict,
+  photos from the server, gallery access, versions, presets and paste.
+- Filters list only the choices that hold photos and the ones that are on, and have no Done: they apply as they change.
+- Remove from library, Delete conflict copies and Remove from Reveal always ask first, and every such question says
+  what stays. In a conflict, pick the version to keep, then delete the other.
+- With several photos selected, Copy stays in the bar, disabled.
+- No sheet opens over another: an offer or a notice waits until the open one is closed.
 - Export: the sheet fits one phone screen. The presets come first, then a row per option with its value; a row opens its
   options in the same sheet, with back. The Export button, with the number of photos and the estimated size, stays
   at the bottom, and what an option means is next to it.

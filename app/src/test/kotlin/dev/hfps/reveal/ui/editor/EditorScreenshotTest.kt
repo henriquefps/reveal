@@ -777,12 +777,6 @@ abstract class EditorScreenshotBase(private val size: String) {
     }
 
     protected fun capture(name: String) {
-        runCatching {
-            // MEASURE
-            val b = composeRule.onNodeWithTag(EditorTags.CANVAS).fetchSemanticsNode().boundsInRoot
-            val d = composeRule.density.density
-            java.io.File("/tmp/slots-after.txt").appendText("${size}_$name ${b.width / d}x${b.height / d}\n")
-        } // END
         composeRule.onRoot().captureRoboImage(
             "src/test/screenshots/editor/${size}_$name.png",
             roborazziOptions = RoborazziOptions(

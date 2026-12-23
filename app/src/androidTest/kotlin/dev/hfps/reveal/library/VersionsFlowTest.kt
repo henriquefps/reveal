@@ -19,7 +19,6 @@ import dev.hfps.reveal.MainActivity
 import dev.hfps.reveal.data.db.PhotoRow
 import dev.hfps.reveal.data.model.PhotoQuery
 import dev.hfps.reveal.debug.DebugAccess
-import dev.hfps.reveal.designsystem.components.RevealTextDialogTags
 import dev.hfps.reveal.designsystem.components.SelectionTags
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.R
@@ -94,16 +93,15 @@ class VersionsFlowTest {
                 compose.onAllNodes(hasTestTag(SelectionTags.BAR)).fetchSemanticsNodes().isEmpty()
             }
             compose.onNodeWithTag(LibraryTags.copy(copy.versionId)).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(ViewerTags.VERSIONS), TIMEOUT_MS)
+            compose.waitUntilAtLeastOneExists(hasTestTag(ViewerTags.MORE), TIMEOUT_MS)
             compose.waitUntilAtLeastOneExists(hasText(copy.versionName!!, substring = true), TIMEOUT_MS)
 
             // Versions sheet: rename the copy.
-            compose.onNodeWithTag(ViewerTags.VERSIONS).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.rename(copy.versionId)), TIMEOUT_MS)
+            openCopyMenu(copy.versionId)
             compose.onNodeWithTag(VersionsTags.rename(copy.versionId)).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(RevealTextDialogTags.FIELD), TIMEOUT_MS)
-            compose.onNodeWithTag(RevealTextDialogTags.FIELD).performTextReplacement("Black and white")
-            compose.onNodeWithTag(RevealTextDialogTags.CONFIRM).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.NAME), TIMEOUT_MS)
+            compose.onNodeWithTag(VersionsTags.NAME).performTextReplacement("Black and white")
+            compose.onNodeWithTag(VersionsTags.NAME + "-confirm").performClick()
             compose.waitUntil(TIMEOUT_MS) {
                 runBlocking { access.versions().version(copy.versionId)?.name } == "Black and white"
             }
@@ -116,18 +114,32 @@ class VersionsFlowTest {
             assertThat(runBlocking { access.edits().recipe(third.id) }.isDefault()).isTrue()
 
             // Delete the renamed copy from the sheet.
-            compose.onNodeWithTag(ViewerTags.VERSIONS).performClick()
-            compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.delete(copy.versionId)), TIMEOUT_MS)
+            openCopyMenu(copy.versionId)
             compose.onNodeWithTag(VersionsTags.delete(copy.versionId)).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.DELETE_CONFIRM), TIMEOUT_MS)
             compose.onNodeWithTag(VersionsTags.DELETE_CONFIRM).performClick()
             compose.waitUntil(TIMEOUT_MS) {
                 runBlocking { access.versions().versions(photo.id) }.map { it.id } == listOf(photo.versionId, third.id)
             }
-            // The main version has no delete button (a photo always has one).
-            assertThat(compose.onAllNodes(hasTestTag(VersionsTags.delete(photo.versionId))).fetchSemanticsNodes())
+            // The main version has no ⋯: a photo always has one.
+            openVersions()
+            assertThat(compose.onAllNodes(hasTestTag(VersionsTags.menu(photo.versionId))).fetchSemanticsNodes())
                 .isEmpty()
         }
+    }
+
+    /** ⋯ › Versions. */
+    private fun openVersions() {
+        compose.onNodeWithTag(ViewerTags.MORE).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(ViewerTags.VERSIONS), TIMEOUT_MS)
+        compose.onNodeWithTag(ViewerTags.VERSIONS).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.SHEET), TIMEOUT_MS)
+    }
+
+    private fun openCopyMenu(versionId: Long) {
+        openVersions()
+        compose.onNodeWithTag(VersionsTags.menu(versionId)).performClick()
+        compose.waitUntilAtLeastOneExists(hasTestTag(VersionsTags.rename(versionId)), TIMEOUT_MS)
     }
 
     private companion object {

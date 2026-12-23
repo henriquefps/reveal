@@ -3,11 +3,7 @@ package dev.hfps.reveal.feature.library.viewer
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -15,15 +11,16 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -32,8 +29,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -43,10 +40,8 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntSize
@@ -55,24 +50,18 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.image.decode.IntRect
 import dev.hfps.image.decode.Sampling
-import dev.hfps.reveal.data.db.PhotoEntity
 import dev.hfps.reveal.data.edit.VersionInfo
 import dev.hfps.reveal.data.handoff.GalleryAccess
 import dev.hfps.reveal.data.model.PickFlag
 import dev.hfps.reveal.data.thumb.RegionSource
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealIconButton
-import dev.hfps.reveal.designsystem.components.RevealTopBar
-import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.components.TopBarHeight
 import dev.hfps.reveal.designsystem.components.UnavailablePlaceholder
-import dev.hfps.reveal.designsystem.icons.PhosphorFill
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.designsystem.shell.MessagePill
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.ConflictSheet
-import dev.hfps.reveal.feature.library.ConflictTags
-import dev.hfps.reveal.feature.library.ForgetDialog
+import dev.hfps.reveal.feature.library.ForgetSheet
 import dev.hfps.reveal.feature.library.R
 import dev.hfps.reveal.feature.library.TwoPaneMinWidth
 import dev.hfps.reveal.feature.library.UnavailableSheet
@@ -87,7 +76,8 @@ import kotlinx.coroutines.withContext
 
 /**
  * The full-screen viewer (always dark, zero-chroma surround like the editor): swipe between photos (pairs are one
- * page), pinch or double-tap to 100 %, tap to hide the controls, rate and flag, info sheet, "Edit".
+ * page), pinch or double-tap to 100 %, tap to hide the bars ([ViewerBars]). The information is a sheet, or a panel
+ * beside the photo on wide windows. One sheet at a time.
  */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
@@ -100,21 +90,64 @@ fun ViewerScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val pages: ViewerPages = viewModel
     var chrome by remember { mutableStateOf(true) }
-    var info by remember { mutableStateOf<Long?>(null) }
-    val scope = rememberCoroutineScope()
+    var info by rememberSaveable { mutableStateOf(false) }
     BackHandler(onBack = onBack)
+    // The photo whose sheet asked for the permission: the sheet is closed by the time Android answers.
+    var askedFor by rememberSaveable { mutableStateOf<Long?>(null) }
     val galleryPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        viewModel.tryAgain(viewModel.state.value.unavailable?.photoId ?: return@rememberLauncherForActivityResult)
+        askedFor?.let(viewModel::tryAgain)
+        askedFor = null
     }
     EditorTheme {
         BoxWithConstraints(modifier.fillMaxSize().background(RevealTheme.colors.background)) {
             val wide = maxWidth >= TwoPaneMinWidth
             // The info side panel closes on back before the viewer does (the phone's sheet has its own window).
-            BackHandler(enabled = wide && info != null) { info = null }
+            BackHandler(enabled = wide && info) { info = false }
+            if (!state.loaded) return@BoxWithConstraints
+            val pager = rememberPagerState(initialPage = state.start) { state.pages.size }
+            val currentPage = state.pages.getOrNull(pager.currentPage)
+            val currentId = currentPage?.photoId
             Row(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f).fillMaxHeight()) {
-                    if (!state.loaded) return@Box
-                    val pager = rememberPagerState(initialPage = state.start) { state.pages.size }
+                val version by produceState<VersionInfo?>(null, currentPage, state.versions) {
+                    value = currentPage?.let { viewModel.version(it.versionId) }
+                }
+                val photo by remember(currentId) { currentId?.let(viewModel::photo) ?: flowOf(null) }
+                    .collectAsStateWithLifecycle(null)
+                val conflict by produceState(false, currentId, state.conflictsResolved) {
+                    value = currentId != null && viewModel.hasConflict(currentId)
+                }
+                val inTrash by produceState(false, currentId, state.reloads) {
+                    value = currentId != null && pages.isInTrash(currentId)
+                }
+                LaunchedEffect(state.jumpTo) {
+                    val target = state.jumpTo ?: return@LaunchedEffect
+                    pager.scrollToPage(target.coerceIn(0, (state.pages.size - 1).coerceAtLeast(0)))
+                    viewModel.jumped()
+                }
+                ViewerBars(
+                    state = ViewerBarsState(
+                        name = photo?.name.orEmpty(),
+                        copyName = version?.takeIf { it.position > 0 }?.label(),
+                        position = pager.currentPage + 1,
+                        total = state.pages.size,
+                        rating = photo?.rating,
+                        flag = photo?.flag ?: PickFlag.NONE,
+                        canEdit = !inTrash,
+                        conflict = conflict,
+                        infoOpen = wide && info,
+                    ),
+                    actions = ViewerBarsActions(
+                        onBack = onBack,
+                        onInfo = { info = !info },
+                        onVersions = { currentPage?.let { viewModel.openVersions(it, photo?.name.orEmpty()) } },
+                        onResolve = { photo?.let { viewModel.openConflict(it.id, it.name) } },
+                        onRate = { stars -> photo?.let { viewModel.rate(it.id, stars) } },
+                        onFlag = { flag -> photo?.let { viewModel.flag(it.id, flag) } },
+                        onEdit = { currentPage?.let { onEdit(it.versionId, viewModel.strip) } },
+                    ),
+                    visible = chrome,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                ) {
                     var zoomed by remember { mutableStateOf(false) }
                     HorizontalPager(
                         state = pager,
@@ -136,91 +169,29 @@ fun ViewerScreen(
                             onZoomChange = { if (pager.currentPage == page) zoomed = it },
                         )
                     }
-                    val currentPage = state.pages.getOrNull(pager.currentPage)
-                    val currentId = currentPage?.photoId
-                    LaunchedEffect(state.jumpTo) {
-                        val target = state.jumpTo ?: return@LaunchedEffect
-                        pager.scrollToPage(target.coerceIn(0, (state.pages.size - 1).coerceAtLeast(0)))
-                        viewModel.jumped()
-                    }
-                    val version by produceState<VersionInfo?>(null, currentPage, state.versions) {
-                        value = currentPage?.let { viewModel.version(it.versionId) }
-                    }
-                    val photo by remember(currentId) { currentId?.let(viewModel::photo) ?: flowOf(null) }
-                        .collectAsStateWithLifecycle(null)
-                    val copyName = version?.takeIf { it.position > 0 }?.label()
-                    Column(Modifier.align(Alignment.TopCenter)) {
-                        ViewerTopChrome(
-                            visible = chrome,
-                            title = listOfNotNull(photo?.name, copyName).joinToString(" · "),
-                            position = pager.currentPage + 1,
-                            total = state.pages.size,
-                            onBack = onBack,
-                            onVersions = {
-                                currentPage?.let { viewModel.openVersions(it, photo?.name.orEmpty()) }
-                            },
-                        )
-                        // Under the top bar, or under the status bar while the controls are hidden.
-                        MessagePill(if (chrome) Modifier else Modifier.windowInsetsPadding(WindowInsets.safeDrawing))
-                    }
-                    androidx.compose.animation.AnimatedVisibility(
-                        chrome,
-                        enter = fadeIn(),
-                        exit = fadeOut(),
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                    ) {
-                        photo?.let { p ->
-                            val conflict by produceState(false, p.id, state.conflictsResolved) {
-                                value = viewModel.hasConflict(p.id)
-                            }
-                            val inTrash by produceState(false, p.id, state.reloads) { value = pages.isInTrash(p.id) }
-                            ViewerControls(
-                                photo = p,
-                                onRate = { viewModel.rate(p.id, it) },
-                                onFlag = { viewModel.flag(p.id, it) },
-                                onInfo = { info = p.id },
-                                onResolveConflict = if (conflict) {
-                                    { viewModel.openConflict(p.id, p.name) }
-                                } else {
-                                    null
-                                },
-                                onEdit = if (inTrash) {
-                                    null
-                                } else {
-                                    {
-                                        val versionId = currentPage?.versionId
-                                        if (versionId != null) {
-                                            onEdit(versionId, viewModel.strip)
-                                        } else {
-                                            scope.launch {
-                                                viewModel.versionOf(p.id)?.let { onEdit(it, viewModel.strip) }
-                                            }
-                                        }
-                                    }
-                                },
-                            )
-                        }
-                    }
-                    // The side panel follows the page on wide windows.
-                    LaunchedEffect(currentId, wide) { if (wide && info != null && currentId != null) info = currentId }
                 }
-                val shown = info
-                if (wide && shown != null) {
+                // It follows the page on screen.
+                if (wide && info && currentId != null) {
                     InfoPanel(
-                        photoId = shown,
+                        photoId = currentId,
                         pages = pages,
-                        onClose = { info = null },
-                        modifier = Modifier.width(InfoPanelWidth).fillMaxHeight().systemBarsPadding(),
+                        onClose = { info = false },
+                        modifier = Modifier.width(InfoPanelWidth).fillMaxHeight(),
                     )
                 }
             }
+            // One sheet at a time: each gives its place to the one it leads to.
             state.unavailable?.let { unavailable ->
                 UnavailableSheet(
                     info = unavailable,
                     onOpenApp = viewModel::openSender,
-                    onGallery = { galleryPermission.launch(GalleryAccess.permissions()) },
+                    onGallery = {
+                        viewModel.dismissUnavailable()
+                        askedFor = unavailable.photoId
+                        galleryPermission.launch(GalleryAccess.permissions())
+                    },
                     onTryAgain = { viewModel.tryAgain(unavailable.photoId) },
-                    onRemove = { viewModel.forget(unavailable.photoId, onBack) },
+                    onRemove = { viewModel.forget(unavailable.photoId) },
                     onDismiss = viewModel::dismissUnavailable,
                 )
             }
@@ -246,143 +217,21 @@ fun ViewerScreen(
                 )
             }
             state.forgetPrompt?.let { prompt ->
-                ForgetDialog(
+                ForgetSheet(
                     prompt,
                     onConfirm = { viewModel.confirmForget(onBack) },
                     onDismiss = viewModel::dismissForget,
                 )
             }
-            if (!wide) info?.let { id -> InfoSheet(photoId = id, pages = pages, onDismiss = { info = null }) }
+            if (!wide && info && currentId != null) InfoSheet(currentId, pages, onDismiss = { info = false })
         }
     }
 }
 
 private val InfoPanelWidth = 360.dp
 
-/** The top bar over the photo: back, file name, position. Hidden with a tap on the photo. */
-@Composable
-private fun ViewerTopChrome(
-    visible: Boolean,
-    title: String,
-    position: Int,
-    total: Int,
-    onBack: () -> Unit,
-    modifier: Modifier = Modifier,
-    onVersions: () -> Unit = {},
-) {
-    AnimatedVisibility(visible, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
-        Box(
-            Modifier
-                .background(RevealTheme.colors.background.copy(alpha = CHROME_ALPHA))
-                .windowInsetsPadding(WindowInsets.safeDrawing),
-        ) {
-            RevealTopBar(
-                title = title,
-                titleStyle = RevealTheme.typography.mono,
-                onBack = onBack,
-                backContentDescription = stringResource(R.string.library_back),
-                actions = {
-                    Text(
-                        stringResource(R.string.viewer_position, position, total),
-                        style = RevealTheme.typography.ui,
-                        color = RevealTheme.colors.mutedForeground,
-                        modifier = Modifier.padding(horizontal = 4.dp),
-                    )
-                    RevealIconButton(
-                        icon = PhosphorRegular.Stack,
-                        contentDescription = stringResource(R.string.versions_title),
-                        onClick = onVersions,
-                        modifier = Modifier.testTag(ViewerTags.VERSIONS),
-                    )
-                },
-            )
-        }
-    }
-}
-
-private const val CHROME_ALPHA = 0.72f
-
 /** Smallest display decode, in case the window size is not known yet. */
 private const val MIN_DISPLAY_EDGE = 1080
-private const val MAX_STARS = 5
-
-@Suppress("LongMethod")
-@Composable
-private fun ViewerControls(
-    photo: PhotoEntity,
-    onRate: (Int) -> Unit,
-    onFlag: (PickFlag) -> Unit,
-    onInfo: () -> Unit,
-    onEdit: (() -> Unit)?,
-    modifier: Modifier = Modifier,
-    onResolveConflict: (() -> Unit)? = null,
-) {
-    val colors = RevealTheme.colors
-    Column(
-        modifier
-            .fillMaxWidth()
-            .background(colors.background.copy(alpha = CHROME_ALPHA))
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            RevealIconButton(
-                icon = if (photo.flag == PickFlag.REJECT) PhosphorFill.XCircle else PhosphorRegular.XCircle,
-                contentDescription = stringResource(R.string.library_action_reject),
-                onClick = { onFlag(if (photo.flag == PickFlag.REJECT) PickFlag.NONE else PickFlag.REJECT) },
-                tint = if (photo.flag == PickFlag.REJECT) colors.destructive else colors.foreground,
-            )
-            Row {
-                for (n in 1..MAX_STARS) {
-                    val on = photo.rating >= n
-                    RevealIconButton(
-                        icon = if (on) PhosphorFill.Star else PhosphorRegular.Star,
-                        contentDescription = pluralStringResource(R.plurals.library_stars, n, n),
-                        onClick = { onRate(if (photo.rating == n) 0 else n) },
-                        tint = if (on) colors.warning else colors.foreground,
-                        modifier = Modifier.testTag(ViewerTags.star(n)),
-                    )
-                }
-            }
-            RevealIconButton(
-                icon = if (photo.flag == PickFlag.PICK) PhosphorFill.CheckCircle else PhosphorRegular.CheckCircle,
-                contentDescription = stringResource(R.string.library_action_pick),
-                onClick = { onFlag(if (photo.flag == PickFlag.PICK) PickFlag.NONE else PickFlag.PICK) },
-                tint = if (photo.flag == PickFlag.PICK) colors.primary else colors.foreground,
-            )
-        }
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            RevealIconButton(
-                icon = PhosphorRegular.Info,
-                contentDescription = stringResource(R.string.viewer_info),
-                onClick = onInfo,
-                modifier = Modifier.testTag(ViewerTags.INFO),
-            )
-            Box(Modifier.weight(1f))
-            if (onResolveConflict != null) {
-                SecondaryButton(
-                    text = stringResource(R.string.viewer_resolve_conflict),
-                    onClick = onResolveConflict,
-                    icon = PhosphorRegular.GitBranch,
-                    modifier = Modifier.padding(end = 8.dp).testTag(ConflictTags.VIEWER_RESOLVE),
-                )
-            }
-            // A photo in Hoard's trash is never edited (R1): no Edit button.
-            if (onEdit != null) {
-                PrimaryButton(
-                    text = stringResource(R.string.viewer_edit),
-                    onClick = onEdit,
-                    icon = PhosphorRegular.PencilSimple,
-                    modifier = Modifier.testTag(ViewerTags.EDIT),
-                )
-            }
-        }
-    }
-}
 
 /** One page: the screen-size image at once, full-resolution detail when zoomed past it. */
 @Suppress("LongParameterList")
@@ -459,36 +308,20 @@ private fun ViewerPage(
     }
 }
 
-/** The centred placeholder of a photo nothing can show, with what happened and a way to the actions. */
+/** A photo nothing can show, with what happened and a way to the actions. */
 @Composable
 private fun UnavailablePage(name: String, onExplain: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    NotePage(
+        name,
+        stringResource(R.string.library_unavailable_label),
+        stringResource(R.string.viewer_unavailable_title),
+        stringResource(R.string.viewer_unavailable_body),
     ) {
-        Box(Modifier.size(UnavailableBox).clip(RevealTheme.shapes.card)) {
-            UnavailablePlaceholder(name, stringResource(R.string.library_unavailable_label))
-        }
-        Text(
-            stringResource(R.string.viewer_unavailable_title),
-            style = RevealTheme.typography.title,
-            color = RevealTheme.colors.foreground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 20.dp),
-        )
-        Text(
-            stringResource(R.string.viewer_unavailable_body),
-            style = RevealTheme.typography.body,
-            color = RevealTheme.colors.mutedForeground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
-        )
         PrimaryButton(
             text = stringResource(R.string.viewer_unavailable_details),
             onClick = onExplain,
             icon = PhosphorRegular.Info,
-            modifier = Modifier.testTag(UnavailableTags.VIEWER_DETAILS),
+            modifier = Modifier.padding(top = 16.dp).testTag(UnavailableTags.VIEWER_DETAILS),
         )
     }
 }
@@ -496,32 +329,56 @@ private fun UnavailablePage(name: String, onExplain: () -> Unit) {
 /** A photo in Hoard's trash (ADR 0018 "R1"): what happened and how it comes back; nothing to open or edit. */
 @Composable
 private fun InTrashPage(name: String) {
-    Column(
-        Modifier.fillMaxSize().padding(24.dp).testTag(ViewerTags.IN_TRASH),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(Modifier.size(UnavailableBox).clip(RevealTheme.shapes.card)) {
-            UnavailablePlaceholder(name, stringResource(R.string.library_in_trash_label))
-        }
-        Text(
-            stringResource(R.string.viewer_in_trash_title),
-            style = RevealTheme.typography.title,
-            color = RevealTheme.colors.foreground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 20.dp),
-        )
-        Text(
-            stringResource(R.string.viewer_in_trash_body),
-            style = RevealTheme.typography.body,
-            color = RevealTheme.colors.mutedForeground,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.padding(top = 8.dp),
-        )
-    }
+    NotePage(
+        name,
+        stringResource(R.string.library_in_trash_label),
+        stringResource(R.string.viewer_in_trash_title),
+        stringResource(R.string.viewer_in_trash_body),
+        Modifier.testTag(ViewerTags.IN_TRASH),
+    )
 }
 
-private val UnavailableBox = 180.dp
+/** The centred placeholder of a photo with what to say about it. It scrolls clear of the bars in a short window. */
+@Composable
+private fun NotePage(
+    name: String,
+    label: String,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    action: @Composable () -> Unit = {},
+) {
+    BoxWithConstraints(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        val short = maxHeight < SHORT_HEIGHT
+        Column(
+            Modifier
+                .verticalScroll(rememberScrollState())
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(horizontal = 24.dp)
+                .padding(top = TopBarHeight + 16.dp, bottom = if (short) 72.dp else 136.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.size(if (short) 96.dp else 180.dp).clip(RevealTheme.shapes.card)) {
+                UnavailablePlaceholder(name, label)
+            }
+            Text(
+                title,
+                style = RevealTheme.typography.title,
+                color = RevealTheme.colors.foreground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 20.dp),
+            )
+            Text(
+                body,
+                style = RevealTheme.typography.body,
+                color = RevealTheme.colors.mutedForeground,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.widthIn(max = 560.dp).padding(top = 8.dp),
+            )
+            action()
+        }
+    }
+}
 
 private sealed interface Loaded {
     data object Failed : Loaded

@@ -51,6 +51,7 @@ import dev.hfps.reveal.data.preset.PresetFilesIo
 import dev.hfps.reveal.data.preset.PresetIntents
 import dev.hfps.reveal.data.preset.PresetRepository
 import dev.hfps.reveal.data.storage.AppStart
+import dev.hfps.reveal.designsystem.components.WaitForSheets
 import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.shell.MessageHost
 import dev.hfps.reveal.designsystem.shell.Toaster
@@ -248,15 +249,17 @@ class MainActivity : ComponentActivity() {
             editorMediaOffer.value = false
         }
         if (wanted && GalleryAccess.shouldOfferForMedia(hoardMedia, state, answered)) {
-            GalleryAccessSheet(
-                offer = GalleryOffer.HOARD,
-                partial = state == GalleryAccessState.PARTIAL,
-                onAllow = { permission.launch(GalleryAccess.permissions()) },
-                onDecline = {
-                    gallery.setMediaAsked()
-                    editorMediaOffer.value = false
-                },
-            )
+            WaitForSheets {
+                GalleryAccessSheet(
+                    offer = GalleryOffer.HOARD,
+                    partial = state == GalleryAccessState.PARTIAL,
+                    onAllow = { permission.launch(GalleryAccess.permissions()) },
+                    onDecline = {
+                        gallery.setMediaAsked()
+                        editorMediaOffer.value = false
+                    },
+                )
+            }
         }
     }
 
@@ -265,19 +268,21 @@ class MainActivity : ComponentActivity() {
     private fun ServerNoticeHost(navController: NavController) {
         val notice by serverNotice.collectAsStateWithLifecycle()
         notice?.let { shown ->
-            HandoffServerSheet(
-                issue = shown.issue,
-                notFound = shown.notFound,
-                onPair = {
-                    // The batch stays kept: pairing with that server opens it (watchServer).
-                    serverNotice.value = null
-                    navController.navigateToSettings(SettingsLink.PAIR)
-                },
-                onDismiss = {
-                    serverNotice.value = null
-                    if (shown.issue is ServerIssue.NotPaired) lifecycleScope.launch { handoffs.dropPending() }
-                },
-            )
+            WaitForSheets {
+                HandoffServerSheet(
+                    issue = shown.issue,
+                    notFound = shown.notFound,
+                    onPair = {
+                        // The batch stays kept: pairing with that server opens it (watchServer).
+                        serverNotice.value = null
+                        navController.navigateToSettings(SettingsLink.PAIR)
+                    },
+                    onDismiss = {
+                        serverNotice.value = null
+                        if (shown.issue is ServerIssue.NotPaired) lifecycleScope.launch { handoffs.dropPending() }
+                    },
+                )
+            }
         }
     }
 

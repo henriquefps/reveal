@@ -22,7 +22,6 @@
     <string name="library_source_subtitle">%1$s · %2$s</string>
     <string name="library_remove_folder_title">Remover “%1$s”?</string>
     <string name="library_remove_folder_body">O Reveal esquece esta pasta, as miniaturas e as edições feitas aqui. Os arquivos no aparelho não são tocados.</string>
-    <string name="library_remove_folder_confirm">Remover</string>
     <string name="library_cancel">Cancelar</string>
     <string name="library_add_folder_failed">Não foi possível ler essa pasta.</string>
     <string name="library_add_folder_exists">Essa pasta já está na biblioteca.</string>
@@ -93,7 +92,6 @@
 
     <string name="viewer_position">%1$d de %2$d</string>
     <string name="viewer_info_close">Fechar informações</string>
-    <string name="viewer_info">Informações</string>
     <string name="viewer_edit">Editar</string>
     <string name="viewer_unavailable">A pasta desta foto não está disponível agora.</string>
     <string name="viewer_load_failed">Não foi possível mostrar esta foto.</string>
@@ -110,12 +108,10 @@
     <string name="info_dimensions">Dimensões</string>
     <string name="info_files">Arquivos</string>
     <string name="info_rating">Classificação</string>
-    <string name="info_unknown">Desconhecido</string>
     <string name="info_focal_value">%1$s mm</string>
     <string name="info_focal_value_35">%1$s mm (%2$d mm em 35 mm)</string>
     <string name="info_shutter_value">%1$s s</string>
     <string name="info_dimensions_value">%1$d × %2$d · %3$s MP</string>
-    <string name="info_file_value">%1$s · %2$s</string>
     <string name="info_original">Original</string>
     <string name="info_original_device">Neste aparelho</string>
     <string name="info_original_backed_up">Neste aparelho, com backup no seu servidor de sincronização</string>
@@ -132,7 +128,6 @@
     </plurals>
     <string name="library_paste_all">Todas</string>
     <string name="library_paste_confirm">Colar</string>
-    <string name="library_paste_no_change">Sem alteração (colar redefine)</string>
     <plurals name="library_paste_title_count">
         <item quantity="one">Colar em %1$d foto</item>
         <item quantity="many">Colar em %1$d fotos</item>
@@ -160,7 +155,7 @@
     <string name="library_gallery_access_hoard_body_partial">O Reveal só consegue ler as fotos que você selecionou, então as fotos do Hoard que você não selecionou podem mostrar só a prévia. Para abrir todas as fotos do Hoard, permita o acesso a todas as suas fotos. O Reveal só lê as fotos, nunca as altera. Dá para mudar isso depois em Configurações.</string>
     <string name="library_gallery_access_allow">Permitir acesso às fotos</string>
     <string name="library_gallery_access_decline">Agora não</string>
-    <string name="library_action_delete_conflicts">Apagar cópias de conflito</string>
+    <string name="library_action_delete_conflicts">Excluir cópias de conflito</string>
 
     <!-- Predefinições na seleção (docs/adr/0019 "Batch") -->
     <string name="presets_batch_title">Aplicar uma predefinição</string>
@@ -202,7 +197,7 @@
     <string name="library_unavailable_title">Esta foto está indisponível</string>
     <string name="library_unavailable_reason_sender_named">%1$s compartilhou esta foto com o Reveal e não dá mais acesso a ela. Fotos de outros apps só podem ser lidas por um tempo.</string>
     <string name="library_unavailable_reason_sender">O app que compartilhou esta foto com o Reveal não dá mais acesso a ela. Fotos de outros apps só podem ser lidas por um tempo.</string>
-    <string name="library_unavailable_reason_file">O arquivo foi apagado ou movido, então o Reveal não consegue lê-lo. A nota, a marca e as edições continuam guardadas.</string>
+    <string name="library_unavailable_reason_file">O arquivo foi apagado ou movido, então o Reveal não consegue lê-lo.</string>
     <string name="library_unavailable_reason_folder">A pasta desta foto não está montada agora. Conecte o disco de novo e tente outra vez.</string>
     <string name="library_unavailable_keeps">O Reveal nunca copia suas fotos, então não tem o que mostrar. A nota, a marca e as edições continuam guardadas.</string>
     <string name="library_unavailable_open_app">Abrir %1$s para compartilhar de novo</string>
@@ -211,8 +206,7 @@
     <string name="library_unavailable_remove">Remover do Reveal</string>
     <string name="library_unavailable_checked">Verificado de novo. Legíveis agora: %1$d. Ainda indisponíveis: %2$d.</string>
     <string name="library_forget_title">Remover do Reveal?</string>
-    <string name="library_forget_body_edited">As edições também somem, e isso não pode ser desfeito.</string>
-    <string name="library_forget_confirm">Remover</string>
+    <string name="library_forget_body_edited">Estrelas, marcações e edições também somem, e isso não pode ser desfeito. O arquivo original não é tocado.</string>
     <plurals name="library_forget_question">
         <item quantity="one">Remover %1$d foto do Reveal?</item>
         <item quantity="many">Remover %1$d fotos do Reveal?</item>
@@ -227,8 +221,8 @@
     <string name="viewer_unavailable_body">O Reveal não consegue mais ler esta foto e não tem uma prévia dela.</string>
     <string name="viewer_unavailable_details">O que posso fazer?</string>
     <!-- A visão do servidor (ADR 0018, FIX/V) -->
-    <string name="library_backup_title">Fazer backup desta pasta no seu servidor de sincronização?</string>
-    <string name="library_backup_body">Edições, estrelas e marcações sempre sincronizam. Os originais são enviados uma vez, por Wi-Fi por padrão. Dá para mudar depois em Configurações → Backup e sincronização.</string>
+    <string name="library_backup_title">O que salvar no servidor</string>
+    <string name="library_backup_body">Edições, estrelas e marcações sempre sincronizam. Dá para mudar depois no ⋯ da pasta.</string>
     <string name="library_backup_edited">Só as fotos que você editar</string>
     <string name="library_backup_edited_detail">O original de uma foto sobe na primeira vez que você a editar.</string>
     <string name="library_backup_everything">Tudo</string>
@@ -243,7 +237,6 @@
         <item quantity="other">Excluir %1$d fotos do servidor?</item>
     </plurals>
     <string name="library_delete_server_body">As edições, estrelas e originais com backup são excluídos do servidor e dos seus outros aparelhos. Os arquivos nas pastas dos seus aparelhos e nas pastas do NAS do servidor não são tocados.</string>
-    <string name="library_delete_server_confirm">Excluir</string>
     <plurals name="library_kept_by_phone_backup">
         <item quantity="one">%1$d arquivo continua no servidor: está no backup deste celular feito pelo Hoard</item>
         <item quantity="many">%1$d arquivos continuam no servidor: estão no backup deste celular feito pelo Hoard</item>
@@ -262,12 +255,11 @@
         <item quantity="other">%1$d fotos excluídas do servidor</item>
     </plurals>
     <string name="conflict_title">Duas versões desta foto</string>
-    <string name="conflict_body">Ela foi editada em dois aparelhos ao mesmo tempo. Mantenha uma: a outra é apagada em todos os aparelhos.</string>
+    <string name="conflict_body">Ela foi editada em dois aparelhos ao mesmo tempo. Escolha a que fica: a outra é excluída em todos os aparelhos. A foto não muda.</string>
     <string name="conflict_main">Versão principal</string>
     <string name="conflict_copy">Cópia de conflito</string>
     <string name="conflict_this_device">Este aparelho</string>
     <string name="conflict_device_unknown">Aparelho desconhecido</string>
-    <string name="conflict_keep">Manter esta</string>
     <string name="viewer_resolve_conflict">Resolver conflito</string>
 
     <!-- FIX/L: one library home with combinable filters -->
@@ -279,7 +271,6 @@
     <string name="library_filters">Filtros</string>
     <string name="library_filters_count">Filtros · %1$d</string>
     <string name="library_filters_clear_all">Limpar tudo</string>
-    <string name="library_filters_done">Concluído</string>
     <string name="library_filter_group_source">Origem</string>
     <string name="library_filter_group_culling">Avaliação</string>
     <string name="library_filter_group_edits">Edições</string>
@@ -348,6 +339,7 @@
     <string name="library_filter_group_camera">Câmera</string>
     <string name="library_filter_group_lens">Lente</string>
     <string name="library_date_range_title">Escolher datas</string>
+    <string name="library_date_range_hint">Toque no primeiro e no último dia</string>
     <string name="library_date_range_apply">Aplicar</string>
     <string name="handoff_server_title_not_paired">Abrir estas fotos pelo seu servidor</string>
     <string name="handoff_server_not_paired">Estas fotos estão no seu servidor Hoard. Pareie o Reveal com ele para abri-las.</string>
@@ -427,4 +419,29 @@
         <item quantity="many">Apagar %1$d indisponíveis e suas edições</item>
         <item quantity="other">Apagar %1$d indisponíveis e suas edições</item>
     </plurals>
+
+    <!-- ADR 0028 B: viewer and sheets -->
+    <string name="library_action_copy_one">Copia de uma foto só</string>
+    <string name="library_remove_folder_confirm_server">Remover daqui e do servidor</string>
+    <string name="library_forget_body">Estrelas e marcações também somem, e isso não pode ser desfeito. O arquivo original não é tocado.</string>
+    <plurals name="library_remove_photos_question">
+        <item quantity="one">Remover %1$d foto da biblioteca?</item>
+        <item quantity="many">Remover %1$d fotos da biblioteca?</item>
+        <item quantity="other">Remover %1$d fotos da biblioteca?</item>
+    </plurals>
+    <string name="library_remove_photos_body">O Reveal deixa de mostrar o que você selecionou. Os arquivos continuam onde estão.</string>
+    <plurals name="library_delete_conflicts_question">
+        <item quantity="one">Excluir %1$d cópia de conflito?</item>
+        <item quantity="many">Excluir %1$d cópias de conflito?</item>
+        <item quantity="other">Excluir %1$d cópias de conflito?</item>
+    </plurals>
+    <string name="library_delete_conflicts_body">As edições dessas cópias também somem, em todos os aparelhos sincronizados. As fotos e as versões principais continuam.</string>
+    <string name="conflict_delete_other">Excluir a outra</string>
+    <plurals name="library_paste_unchanged">
+        <item quantity="one">%d sem alterações</item>
+        <item quantity="many">%d sem alterações</item>
+        <item quantity="other">%d sem alterações</item>
+    </plurals>
+    <string name="library_paste_resets">Também volta ao padrão: %1$s</string>
+    <string name="library_paste_resets_none">Nenhum marcado: ficam como estão na foto</string>
 </resources>

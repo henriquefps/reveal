@@ -54,9 +54,11 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
  * [backContentDescription] before the [title]. The system's back is the caller's `BackHandler` in the [content].
  *
  * On wide windows (tablets, unfolded foldables, >= [DialogMinWidth]) the same content opens as a centred dialog
- * (docs/plan/ux.md: "dialogs/side sheets on tablets"), like [RevealBottomSheet]: a bottom drawer across a 1280dp
- * screen is far from the hand
+ * (docs/plan/ux.md: "dialogs/side sheets on tablets"): a bottom drawer across a 1280dp screen is far from the hand
  * and stretches the form.
+ *
+ * No sheet opens over another (ADR 0028 B): one that leads to a second gives it its place, and one that nobody asked
+ * for waits in [WaitForSheets].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,6 +72,7 @@ fun HfpsBottomSheet(
     sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    CountOpenSheet()
     val body: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
             if (title != null) SheetTitle(title, onBack, backContentDescription)
@@ -191,6 +194,10 @@ fun HfpsConfirmSheet(
         }
     }
 }
+
+/** From this window width the sheet is a dialog (the editor's and library's tablet layouts start here too). */
+val DialogMinWidth = 840.dp
+private val DialogMaxWidth = 560.dp
 
 /** The handle's colour: between the card and the muted text (the switch's off track too). */
 internal const val HANDLE_MIX = 0.45f

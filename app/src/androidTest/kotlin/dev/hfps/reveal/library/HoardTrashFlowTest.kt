@@ -191,7 +191,21 @@ class HoardTrashFlowTest {
             waitInCell(UnavailableTags.cell(lost))
             compose.onNodeWithTag(LibraryTags.cell(lost)).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(UnavailableTags.SHEET), TIMEOUT_MS)
-            compose.onNodeWithTag(UnavailableTags.REMOVE).assertExists()
+            // Removing asks in the sheet's place, also without edits; Cancel keeps the photo.
+            compose.onNodeWithTag(UnavailableTags.REMOVE).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(UnavailableTags.FORGET_CONFIRM), TIMEOUT_MS)
+            assertThat(compose.onAllNodes(hasTestTag(UnavailableTags.SHEET)).fetchSemanticsNodes()).isEmpty()
+            compose.onNodeWithTag(UnavailableTags.FORGET_CANCEL).performClick()
+            waitInCell(UnavailableTags.cell(lost))
+            compose.onNodeWithTag(LibraryTags.cell(lost)).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(UnavailableTags.REMOVE), TIMEOUT_MS)
+            compose.onNodeWithTag(UnavailableTags.REMOVE).performClick()
+            compose.waitUntilAtLeastOneExists(hasTestTag(UnavailableTags.FORGET_CONFIRM), TIMEOUT_MS)
+            compose.onNodeWithTag(UnavailableTags.FORGET_CONFIRM).performClick()
+            compose.waitUntil(TIMEOUT_MS) {
+                runBlocking { access.library().photoList(dev.hfps.reveal.data.model.PhotoQuery.SERVER_ONLY) }
+                    .none { it.id == lost }
+            }
         }
     }
 

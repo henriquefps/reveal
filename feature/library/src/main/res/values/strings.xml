@@ -23,7 +23,6 @@
     <string name="library_source_subtitle">%1$s · %2$s</string>
     <string name="library_remove_folder_title">Remove “%1$s”?</string>
     <string name="library_remove_folder_body">Reveal forgets this folder, its thumbnails and the edits made here. The files on the device are not touched.</string>
-    <string name="library_remove_folder_confirm">Remove</string>
     <string name="library_cancel">Cancel</string>
     <string name="library_add_folder_failed">That folder could not be read.</string>
     <string name="library_add_folder_exists">That folder is already in the library.</string>
@@ -96,7 +95,6 @@
     <!-- Viewer -->
     <string name="viewer_position">%1$d of %2$d</string>
     <string name="viewer_info_close">Close info</string>
-    <string name="viewer_info">Info</string>
     <string name="viewer_edit">Edit</string>
     <string name="viewer_unavailable">This photo’s folder is not available right now.</string>
     <string name="viewer_load_failed">This photo could not be shown.</string>
@@ -113,12 +111,10 @@
     <string name="info_dimensions">Dimensions</string>
     <string name="info_files">Files</string>
     <string name="info_rating">Rating</string>
-    <string name="info_unknown">Unknown</string>
     <string name="info_focal_value">%1$s mm</string>
     <string name="info_focal_value_35">%1$s mm (%2$d mm in 35 mm)</string>
     <string name="info_shutter_value">%1$s s</string>
     <string name="info_dimensions_value">%1$d × %2$d · %3$s MP</string>
-    <string name="info_file_value">%1$s · %2$s</string>
     <string name="info_original">Original</string>
     <string name="info_original_device">On this device</string>
     <string name="info_original_backed_up">On this device, and backed up on your sync server</string>
@@ -134,7 +130,6 @@
     </plurals>
     <string name="library_paste_all">All</string>
     <string name="library_paste_confirm">Paste</string>
-    <string name="library_paste_no_change">No change (pasting resets it)</string>
     <plurals name="library_paste_title_count">
         <item quantity="one">Paste onto %1$d photo</item>
         <item quantity="other">Paste onto %1$d photos</item>
@@ -197,7 +192,7 @@
     <string name="library_unavailable_title">This photo is unavailable</string>
     <string name="library_unavailable_reason_sender_named">%1$s shared it with Reveal and no longer gives access to it. Photos from other apps can only be read for a while.</string>
     <string name="library_unavailable_reason_sender">The app that shared it with Reveal no longer gives access to it. Photos from other apps can only be read for a while.</string>
-    <string name="library_unavailable_reason_file">The file is gone or was moved, so Reveal cannot read it. Its rating, flag and edits are kept.</string>
+    <string name="library_unavailable_reason_file">The file is gone or was moved, so Reveal cannot read it.</string>
     <string name="library_unavailable_reason_folder">Its folder is not mounted right now. Plug the drive back in and try again.</string>
     <string name="library_unavailable_keeps">Reveal never copies your photos, so it has nothing to show. Its rating, flag and edits are kept.</string>
     <string name="library_unavailable_open_app">Open %1$s to share it again</string>
@@ -206,8 +201,7 @@
     <string name="library_unavailable_remove">Remove from Reveal</string>
     <string name="library_unavailable_checked">Checked again. Readable now: %1$d. Still unavailable: %2$d.</string>
     <string name="library_forget_title">Remove from Reveal?</string>
-    <string name="library_forget_body_edited">Their edits go too, and this cannot be undone.</string>
-    <string name="library_forget_confirm">Remove</string>
+    <string name="library_forget_body_edited">Stars, flags and edits go too, and this cannot be undone. The original file is not touched.</string>
     <plurals name="library_forget_question">
         <item quantity="one">Remove %1$d photo from Reveal?</item>
         <item quantity="other">Remove %1$d photos from Reveal?</item>
@@ -220,8 +214,8 @@
     <string name="viewer_unavailable_body">Reveal can no longer read this photo and has no preview of it.</string>
     <string name="viewer_unavailable_details">What can I do?</string>
     <!-- The server's view (ADR 0018, FIX/V) -->
-    <string name="library_backup_title">Back up this folder to your sync server?</string>
-    <string name="library_backup_body">Edits, ratings and flags always sync. Originals are uploaded once, over Wi-Fi by default. You can change this later in Settings → Backup and sync.</string>
+    <string name="library_backup_title">What to back up</string>
+    <string name="library_backup_body">Edits, stars and flags always sync. You can change this later in the folder’s ⋯.</string>
     <string name="library_backup_edited">Only photos you edit</string>
     <string name="library_backup_edited_detail">A photo’s original goes up the first time you edit it.</string>
     <string name="library_backup_everything">Everything</string>
@@ -235,7 +229,6 @@
         <item quantity="other">Delete %1$d photos from the server?</item>
     </plurals>
     <string name="library_delete_server_body">Their edits, ratings and backed-up originals are deleted from the server and from your other devices. Files in folders on your devices and in the server’s NAS folders are not touched.</string>
-    <string name="library_delete_server_confirm">Delete</string>
     <plurals name="library_deleted_server">
         <item quantity="one">%1$d photo deleted from the server</item>
         <item quantity="other">%1$d photos deleted from the server</item>
@@ -252,12 +245,11 @@
     <string name="library_unavailable_reason_server">Its file is no longer on the server: it was deleted from the NAS or emptied from Hoard\'s trash.</string>
     <string name="library_backed_up_by_hoard">Backed up by Hoard</string>
     <string name="conflict_title">Two versions of this photo</string>
-    <string name="conflict_body">It was edited on two devices at the same time. Keep one: the other is deleted on every device.</string>
+    <string name="conflict_body">It was edited on two devices at the same time. Pick the one to keep: the other is deleted on every device. The photo does not change.</string>
     <string name="conflict_main">Main version</string>
     <string name="conflict_copy">Conflict copy</string>
     <string name="conflict_this_device">This device</string>
     <string name="conflict_device_unknown">Unknown device</string>
-    <string name="conflict_keep">Keep this one</string>
     <string name="viewer_resolve_conflict">Resolve conflict</string>
 
     <!-- FIX/L: one library home with combinable filters -->
@@ -269,7 +261,6 @@
     <string name="library_filters">Filters</string>
     <string name="library_filters_count">Filters · %1$d</string>
     <string name="library_filters_clear_all">Clear all</string>
-    <string name="library_filters_done">Done</string>
     <string name="library_filter_group_source">Source</string>
     <string name="library_filter_group_culling">Rating</string>
     <string name="library_filter_group_edits">Edits</string>
@@ -334,6 +325,7 @@
     <string name="library_filter_group_camera">Camera</string>
     <string name="library_filter_group_lens">Lens</string>
     <string name="library_date_range_title">Choose dates</string>
+    <string name="library_date_range_hint">Tap the first and the last day</string>
     <string name="library_date_range_apply">Apply</string>
     <string name="handoff_server_title_not_paired">Open these photos from your server</string>
     <string name="handoff_server_not_paired">These photos are on your Hoard server. Pair Reveal with it to open them.</string>
@@ -406,4 +398,26 @@
         <item quantity="one">Delete %1$d unavailable photo and its edits</item>
         <item quantity="other">Delete %1$d unavailable photos and their edits</item>
     </plurals>
+
+    <!-- ADR 0028 B: viewer and sheets -->
+    <string name="library_action_copy_one">Copies from one photo</string>
+    <string name="library_remove_folder_confirm_server">Remove here and on the server</string>
+    <string name="library_forget_body">Stars and flags go too, and this cannot be undone. The original file is not touched.</string>
+    <plurals name="library_remove_photos_question">
+        <item quantity="one">Remove %1$d photo from the library?</item>
+        <item quantity="other">Remove %1$d photos from the library?</item>
+    </plurals>
+    <string name="library_remove_photos_body">Reveal stops showing them. The files stay where they are.</string>
+    <plurals name="library_delete_conflicts_question">
+        <item quantity="one">Delete %1$d conflict copy?</item>
+        <item quantity="other">Delete %1$d conflict copies?</item>
+    </plurals>
+    <string name="library_delete_conflicts_body">Their edits go too, on every synced device. The photos and their main versions stay.</string>
+    <string name="conflict_delete_other">Delete the other one</string>
+    <plurals name="library_paste_unchanged">
+        <item quantity="one">%d without changes</item>
+        <item quantity="other">%d without changes</item>
+    </plurals>
+    <string name="library_paste_resets">Also back to default: %1$s</string>
+    <string name="library_paste_resets_none">None ticked: they stay as they are in the photo</string>
 </resources>

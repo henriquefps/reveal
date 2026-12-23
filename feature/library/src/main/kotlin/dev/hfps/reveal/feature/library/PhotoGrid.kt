@@ -115,7 +115,7 @@ object LibraryTags {
     const val FILTERS = "library-filters"
     const val FILTERS_CLEAR = "library-filters-clear"
     const val FILTER_SHEET = "library-filter-sheet"
-    const val FILTER_SHEET_DONE = "library-filter-sheet-done"
+    const val FILTER_SHEET_CLEAR = "library-filter-sheet-clear"
     const val FOLDERS_PAGE = "library-folders-page"
     const val FROM_APPS = "library-from-apps"
     const val SERVER_ONLY = "library-server-only"
@@ -145,6 +145,7 @@ object LibraryTags {
     const val UNFLAG = "library-unflag"
     const val MORE_SHEET = "library-more-sheet"
     const val REMOVE = "library-remove"
+    const val REMOVE_CONFIRM = "library-remove-confirm"
     const val APPLY_PRESET = "library-apply-preset"
     const val EXPORT_XMP = "library-export-xmp"
     const val MENU_EXPORT_XMP = "library-menu-export-xmp"
@@ -164,9 +165,11 @@ object LibraryTags {
     const val COPY_EDITS = "library-copy-edits"
     const val PASTE_EDITS = "library-paste-edits"
     const val PASTE_CHOOSER = "library-paste"
+    const val PASTE_UNCHANGED = "library-paste-unchanged"
     const val RESET_EDITS = "library-reset-edits"
 
     const val DELETE_CONFLICTS = "library-delete-conflicts"
+    const val DELETE_CONFLICTS_CONFIRM = "library-delete-conflicts-confirm"
 
     fun cell(id: Long) = "library-cell-$id"
 

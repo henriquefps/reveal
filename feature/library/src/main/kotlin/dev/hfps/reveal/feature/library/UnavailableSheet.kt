@@ -2,19 +2,13 @@ package dev.hfps.reveal.feature.library
 
 import android.content.Context
 import android.content.Intent
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -27,12 +21,14 @@ import dev.hfps.reveal.data.handoff.HandoffApps
 import dev.hfps.reveal.data.library.LibraryRepository
 import dev.hfps.reveal.data.model.SourceKind
 import dev.hfps.reveal.data.model.SourceState
-import dev.hfps.reveal.designsystem.components.GhostButton
-import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
-import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsIntro
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.RowMark
+import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
-import dev.hfps.reveal.designsystem.theme.RevealTheme
 import javax.inject.Inject
 
 /** Test tags of the "unavailable photo" explanation. */
@@ -114,7 +110,7 @@ class UnavailableHelper @Inject constructor(
     }
 }
 
-/** What happened to the photo and what can be done, as a sheet (a centred dialog on wide windows). */
+/** What happened to the photo and what can be done; removing it is alone at the end. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun UnavailableSheet(
@@ -124,77 +120,54 @@ fun UnavailableSheet(
     onTryAgain: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
-) {
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        UnavailableContent(info, onOpenApp, onGallery, onTryAgain, onRemove)
-    }
-}
-
-@Composable
-fun UnavailableContent(
-    info: UnavailableInfo,
-    onOpenApp: () -> Unit,
-    onGallery: () -> Unit,
-    onTryAgain: () -> Unit,
-    onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = RevealTheme.colors
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .testTag(UnavailableTags.SHEET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+    HfpsBottomSheet(
+        onDismiss,
+        title = stringResource(R.string.library_unavailable_title),
+        subtitle = info.name,
+        modifier = modifier,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Icon(
-                PhosphorRegular.ImageBroken,
-                contentDescription = null,
-                tint = colors.mutedForeground,
-                modifier = Modifier.size(28.dp),
-            )
-            Text(
-                stringResource(R.string.library_unavailable_title),
-                style = RevealTheme.typography.title,
-                color = colors.foreground,
-            )
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag(UnavailableTags.SHEET),
+        ) {
+            HfpsIntro(reasonText(info), Modifier.padding(top = 8.dp))
+            HfpsIntro(stringResource(R.string.library_unavailable_keeps), Modifier.padding(top = 8.dp))
+            HfpsGroup {
+                if (info.appLabel != null && info.appLaunch != null) {
+                    HfpsListRow(
+                        stringResource(R.string.library_unavailable_open_app, info.appLabel),
+                        Modifier.testTag(UnavailableTags.OPEN_APP),
+                        icon = PhosphorRegular.ArrowSquareOut,
+                        mark = RowMark.External,
+                        onClick = onOpenApp,
+                    )
+                }
+                if (info.gallery) {
+                    HfpsListRow(
+                        stringResource(R.string.library_unavailable_gallery),
+                        Modifier.testTag(UnavailableTags.GALLERY),
+                        icon = PhosphorRegular.Image,
+                        onClick = onGallery,
+                    )
+                }
+                HfpsListRow(
+                    stringResource(R.string.library_unavailable_try_again),
+                    Modifier.testTag(UnavailableTags.TRY_AGAIN),
+                    icon = PhosphorRegular.ArrowsClockwise,
+                    onClick = onTryAgain,
+                )
+            }
+            HfpsGroup {
+                HfpsListRow(
+                    stringResource(R.string.library_unavailable_remove),
+                    Modifier.testTag(UnavailableTags.REMOVE),
+                    icon = PhosphorRegular.Trash,
+                    tone = RowTone.Danger,
+                    onClick = onRemove,
+                )
+            }
         }
-        Text(info.name, style = RevealTheme.typography.mono, color = colors.foreground, maxLines = 1)
-        Text(reasonText(info), style = RevealTheme.typography.body, color = colors.mutedForeground)
-        Text(
-            stringResource(R.string.library_unavailable_keeps),
-            style = RevealTheme.typography.body,
-            color = colors.mutedForeground,
-        )
-        if (info.appLabel != null && info.appLaunch != null) {
-            PrimaryButton(
-                text = stringResource(R.string.library_unavailable_open_app, info.appLabel),
-                onClick = onOpenApp,
-                icon = PhosphorRegular.ArrowSquareOut,
-                modifier = Modifier.fillMaxWidth().testTag(UnavailableTags.OPEN_APP),
-            )
-        }
-        if (info.gallery) {
-            PrimaryButton(
-                text = stringResource(R.string.library_unavailable_gallery),
-                onClick = onGallery,
-                icon = PhosphorRegular.Image,
-                modifier = Modifier.fillMaxWidth().testTag(UnavailableTags.GALLERY),
-            )
-        }
-        SecondaryButton(
-            text = stringResource(R.string.library_unavailable_try_again),
-            onClick = onTryAgain,
-            icon = PhosphorRegular.ArrowsClockwise,
-            modifier = Modifier.fillMaxWidth().testTag(UnavailableTags.TRY_AGAIN),
-        )
-        GhostButton(
-            text = stringResource(R.string.library_unavailable_remove),
-            onClick = onRemove,
-            icon = PhosphorRegular.Trash,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(UnavailableTags.REMOVE),
-        )
     }
 }
 
@@ -214,43 +187,50 @@ private fun reasonText(info: UnavailableInfo): String = when (info.reason) {
     UnavailableReason.SERVER -> stringResource(R.string.library_unavailable_reason_server)
 }
 
-/** The photos "Remove from Reveal" is about to forget; [edited] of them have edits, which go too. */
+/** The photos "Remove from Reveal" asks about; [edited] of them have edits, which go too. */
 @Immutable
 data class ForgetPrompt(val ids: List<Long>, val edited: Int)
 
-/** Asked before forgetting photos that have edits (the edits go too and cannot come back). */
+/** Asked before forgetting photos: what goes with them, and that their files stay. */
 @Composable
-fun ForgetDialog(prompt: ForgetPrompt, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = RevealTheme.colors.card,
-        shape = RevealTheme.shapes.card,
-        title = {
-            Text(
-                pluralStringResource(R.plurals.library_forget_question, prompt.ids.size, prompt.ids.size),
-                style = RevealTheme.typography.title,
-            )
-        },
-        text = {
-            Text(
-                stringResource(R.string.library_forget_body_edited),
-                style = RevealTheme.typography.body,
-                color = RevealTheme.colors.mutedForeground,
-            )
-        },
-        confirmButton = {
-            PrimaryButton(
-                stringResource(R.string.library_forget_confirm),
-                onConfirm,
-                modifier = Modifier.testTag(UnavailableTags.FORGET_CONFIRM),
-            )
-        },
-        dismissButton = {
-            GhostButton(
-                stringResource(R.string.library_cancel),
-                onDismiss,
-                modifier = Modifier.testTag(UnavailableTags.FORGET_CANCEL),
-            )
-        },
+fun ForgetSheet(prompt: ForgetPrompt, onConfirm: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) =
+    HfpsConfirmSheet(
+        title = pluralStringResource(R.plurals.library_forget_question, prompt.ids.size, prompt.ids.size),
+        body = stringResource(
+            if (prompt.edited > 0) R.string.library_forget_body_edited else R.string.library_forget_body,
+        ),
+        confirmLabel = stringResource(R.string.library_unavailable_remove),
+        cancelLabel = stringResource(R.string.library_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmModifier = Modifier.testTag(UnavailableTags.FORGET_CONFIRM),
+        cancelModifier = Modifier.testTag(UnavailableTags.FORGET_CANCEL),
+        destructive = true,
+        modifier = modifier,
     )
-}
+
+/** Asked before "Remove from library" stops showing [count] photos: their files stay. */
+@Composable
+internal fun RemovePhotosSheet(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) = HfpsConfirmSheet(
+    title = pluralStringResource(R.plurals.library_remove_photos_question, count, count),
+    body = stringResource(R.string.library_remove_photos_body),
+    confirmLabel = stringResource(R.string.library_action_remove),
+    cancelLabel = stringResource(R.string.library_cancel),
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+    confirmModifier = Modifier.testTag(LibraryTags.REMOVE_CONFIRM),
+    destructive = true,
+)
+
+/** Asked before deleting [count] sync conflict copies: the photos and their main versions stay. */
+@Composable
+internal fun DeleteConflictsSheet(count: Int, onConfirm: () -> Unit, onDismiss: () -> Unit) = HfpsConfirmSheet(
+    title = pluralStringResource(R.plurals.library_delete_conflicts_question, count, count),
+    body = stringResource(R.string.library_delete_conflicts_body),
+    confirmLabel = stringResource(R.string.library_action_delete_conflicts),
+    cancelLabel = stringResource(R.string.library_cancel),
+    onConfirm = onConfirm,
+    onDismiss = onDismiss,
+    confirmModifier = Modifier.testTag(LibraryTags.DELETE_CONFLICTS_CONFIRM),
+    destructive = true,
+)

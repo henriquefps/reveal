@@ -4,7 +4,6 @@ import android.text.format.DateFormat
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -12,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,6 +46,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
@@ -82,11 +81,13 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.data.db.PhotoQuerySql
 import dev.hfps.reveal.data.model.DateFilter
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
-import dev.hfps.reveal.designsystem.components.RevealChip
+import dev.hfps.reveal.designsystem.components.RowPadding
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -526,31 +527,19 @@ internal fun DateScroller(
 
 // ---------------------------------------------------------------------- go to date
 
-/** "Go to date" (W3/D): a centred dialog on wide windows, a bottom sheet on phones. */
+/**
+ * "Go to date" (W3/D): the years of the grid, newest first, each a card with its twelve months and their counts
+ * (months without photos greyed, not tappable), and "No date" when some photos have none. It opens at the year shown in
+ * the grid ([current]); a tap goes there.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun GoToDateSheet(
+fun GoToDateSheet(
     index: DateIndex,
     current: Int?,
     labels: DateLabels,
     onPick: (month: Int) -> Unit,
     onDismiss: () -> Unit,
-) {
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        GoToDateContent(index, current, labels, onPick)
-    }
-}
-
-/**
- * The years of the grid, newest first, each with its twelve months and their counts (months without photos greyed,
- * not tappable) and "No date" when some photos have none. Opens at the year shown in the grid ([current]).
- */
-@Composable
-fun GoToDateContent(
-    index: DateIndex,
-    current: Int?,
-    labels: DateLabels,
-    onPick: (month: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val years = remember(index) {
@@ -567,33 +556,19 @@ fun GoToDateContent(
     val noDate = index.countOf(DateIndex.NO_DATE)
     val startYear = current?.takeIf { it != DateIndex.NO_DATE }?.let { years.indexOf(DateIndex.year(it)) } ?: 0
     val list = rememberLazyListState(initialFirstVisibleItemIndex = startYear.coerceAtLeast(0))
-    Column(modifier.fillMaxWidth().testTag(LibraryTags.GO_TO_DATE_SHEET)) {
-        Text(
-            stringResource(R.string.library_go_to_date),
-            style = RevealTheme.typography.title,
-            color = RevealTheme.colors.foreground,
-            modifier = Modifier.padding(horizontal = 20.dp),
-        )
-        LazyColumn(
-            state = list,
-            modifier = Modifier.weight(1f, fill = false),
-            contentPadding = PaddingValues(bottom = 16.dp),
-        ) {
+    HfpsBottomSheet(onDismiss, title = stringResource(R.string.library_go_to_date), modifier = modifier) {
+        LazyColumn(state = list, modifier = Modifier.weight(1f, fill = false).testTag(LibraryTags.GO_TO_DATE_SHEET)) {
             items(years, key = { it }) { year ->
                 YearMonths(year, totals[year] ?: 0, index, current, labels, onPick)
             }
             if (noDate > 0) {
                 item(key = "nodate") {
-                    Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                        RevealChip(
-                            label = stringResource(
-                                R.string.library_filter_with_count,
-                                labels.monthTitle(DateIndex.NO_DATE),
-                                formatCount(noDate),
-                            ),
-                            selected = current == DateIndex.NO_DATE,
+                    HfpsGroup {
+                        HfpsListRow(
+                            labels.monthTitle(DateIndex.NO_DATE),
+                            Modifier.testTag(LibraryTags.month(DateIndex.NO_DATE)),
+                            value = formatCount(noDate),
                             onClick = { onPick(DateIndex.NO_DATE) },
-                            modifier = Modifier.testTag(LibraryTags.month(DateIndex.NO_DATE)),
                         )
                     }
                 }
@@ -615,33 +590,33 @@ private fun YearMonths(
     labels: DateLabels,
     onPick: (Int) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 18.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Eyebrow(year.toString(), Modifier.weight(1f).semantics { heading() })
+    HfpsGroup(
+        title = year.toString(),
+        action = {
             Text(
                 pluralStringResource(R.plurals.library_photo_count, total, formatCount(total)),
-                style = RevealTheme.typography.ui,
+                style = RevealTheme.typography.small,
                 color = RevealTheme.colors.mutedForeground,
+                modifier = Modifier.padding(end = RowPadding, top = 8.dp, bottom = 6.dp),
             )
-        }
-        for (row in 0 until MONTHS_IN_YEAR / MONTHS_PER_ROW) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (col in 0 until MONTHS_PER_ROW) {
-                    val month = DateIndex.of(year, row * MONTHS_PER_ROW + col + 1)
-                    MonthCell(
-                        month = month,
-                        count = index.countOf(month),
-                        current = month == current,
-                        labels = labels,
-                        onPick = onPick,
-                        modifier = Modifier.weight(1f),
-                    )
+        },
+    ) {
+        Column(Modifier.padding(6.dp)) {
+            for (row in 0 until MONTHS_IN_YEAR / MONTHS_PER_ROW) {
+                Row(Modifier.fillMaxWidth()) {
+                    for (col in 0 until MONTHS_PER_ROW) {
+                        val month = DateIndex.of(year, row * MONTHS_PER_ROW + col + 1)
+                        MonthCell(
+                            month = month,
+                            count = index.countOf(month),
+                            current = month == current,
+                            labels = labels,
+                            onPick = onPick,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                 }
             }
-            Box(Modifier.size(6.dp))
         }
     }
 }
@@ -672,8 +647,7 @@ private fun MonthCell(
             .testTag(LibraryTags.month(month))
             .heightIn(min = 52.dp)
             .clip(RevealTheme.shapes.control)
-            .background(if (current) colors.accent else colors.card)
-            .border(1.dp, if (current) colors.primary else colors.border, RevealTheme.shapes.control)
+            .background(if (current) colors.accent else Color.Transparent)
             .clickable(enabled = enabled) { onPick(month) }
             .alpha(if (enabled) 1f else EMPTY_ALPHA)
             .clearAndSetSemantics {
@@ -725,61 +699,65 @@ internal fun rangeLabel(range: DateFilter.Range): String {
     }
 }
 
-/** The Date filter's custom range (W3/D): a date range picker over the filter sheet; Apply adds the range. */
+/**
+ * The Date filter's custom range (W3/D), in the filter sheet's place; Apply adds the range. It opens on [selected],
+ * else on this month with nothing picked.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
+@Suppress("LongMethod")
 @Composable
-internal fun DateRangeSheet(onApply: (DateFilter.Range) -> Unit, onDismiss: () -> Unit) {
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        val picker = rememberDateRangePickerState()
-        val colors = RevealTheme.colors
-        Column(Modifier.fillMaxWidth().testTag(LibraryTags.DATE_RANGE_SHEET)) {
-            DateRangePicker(
-                state = picker,
-                modifier = Modifier.weight(1f, fill = false).heightIn(max = 520.dp),
-                title = {
-                    Text(
-                        stringResource(R.string.library_date_range_title),
-                        style = RevealTheme.typography.title,
-                        color = colors.foreground,
-                        modifier = Modifier.padding(start = 24.dp, end = 12.dp),
-                    )
-                },
-                showModeToggle = false,
-                colors = DatePickerDefaults.colors(
-                    containerColor = colors.card,
-                    titleContentColor = colors.foreground,
-                    headlineContentColor = colors.foreground,
-                    weekdayContentColor = colors.mutedForeground,
-                    dayContentColor = colors.foreground,
-                    selectedDayContainerColor = colors.primary,
-                    selectedDayContentColor = colors.primaryForeground,
-                    todayContentColor = colors.primary,
-                    todayDateBorderColor = colors.primary,
-                    dayInSelectionRangeContainerColor = colors.accent,
-                    dayInSelectionRangeContentColor = colors.accentForeground,
-                    dividerColor = colors.hairline,
-                ),
+fun DateRangeSheet(
+    onApply: (DateFilter.Range) -> Unit,
+    onDismiss: () -> Unit,
+    modifier: Modifier = Modifier,
+    selected: DateFilter.Range? = null,
+) {
+    val picker = rememberDateRangePickerState(
+        initialSelectedStartDateMillis = selected?.let { PhotoQuerySql.dayStart(it.from) },
+        initialSelectedEndDateMillis = selected?.let { PhotoQuerySql.dayStart(it.to) },
+    )
+    val from = picker.selectedStartDateMillis?.let(::utcDay)
+    val range = from?.let { DateFilter.Range(it, picker.selectedEndDateMillis?.let(::utcDay) ?: it) }
+    val colors = RevealTheme.colors
+    HfpsBottomSheet(
+        onDismiss,
+        title = stringResource(R.string.library_date_range_title),
+        subtitle = range?.let { rangeLabel(it) } ?: stringResource(R.string.library_date_range_hint),
+        modifier = modifier,
+    ) {
+        DateRangePicker(
+            state = picker,
+            modifier = Modifier.weight(1f, fill = false).heightIn(max = 520.dp).testTag(LibraryTags.DATE_RANGE_SHEET),
+            title = null,
+            headline = null,
+            showModeToggle = false,
+            colors = DatePickerDefaults.colors(
+                containerColor = colors.background,
+                weekdayContentColor = colors.mutedForeground,
+                dayContentColor = colors.foreground,
+                selectedDayContainerColor = colors.primary,
+                selectedDayContentColor = colors.primaryForeground,
+                todayContentColor = colors.primary,
+                todayDateBorderColor = colors.primary,
+                dayInSelectionRangeContainerColor = colors.primary.copy(alpha = RANGE_ALPHA),
+                dayInSelectionRangeContentColor = colors.foreground,
+                dividerColor = colors.hairline,
+            ),
+        )
+        HfpsSheetActions {
+            SecondaryButton(stringResource(R.string.library_cancel), onDismiss)
+            PrimaryButton(
+                text = stringResource(R.string.library_date_range_apply),
+                enabled = range != null,
+                onClick = { range?.let(onApply) },
+                modifier = Modifier.testTag(LibraryTags.DATE_RANGE_APPLY),
             )
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-            ) {
-                GhostButton(stringResource(R.string.library_cancel), onDismiss)
-                val start = picker.selectedStartDateMillis
-                PrimaryButton(
-                    text = stringResource(R.string.library_date_range_apply),
-                    enabled = start != null,
-                    onClick = {
-                        val from = utcDay(start ?: return@PrimaryButton)
-                        val to = picker.selectedEndDateMillis?.let(::utcDay) ?: from
-                        onApply(DateFilter.Range(minOf(from, to), maxOf(from, to)))
-                    },
-                    modifier = Modifier.testTag(LibraryTags.DATE_RANGE_APPLY),
-                )
-            }
         }
     }
 }
+
+/** The days between the two picked: the navigation's tint of the accent. */
+private const val RANGE_ALPHA = 0.14f
 
 /** The picker's dates are UTC midnights: the same wall-clock day as the grid's dates. */
 private fun utcDay(millis: Long): LocalDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()

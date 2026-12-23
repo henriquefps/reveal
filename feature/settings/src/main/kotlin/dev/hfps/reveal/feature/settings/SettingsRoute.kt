@@ -20,9 +20,6 @@ enum class SettingsLink(val page: SettingsEntry) {
     /** "Pair" in the hand-off sheet for server photos (ADR 0011 "Amendment W3/H"). */
     PAIR(SettingsEntry.SERVER),
 
-    /** About in the library's menu. */
-    ABOUT(SettingsEntry.ABOUT),
-
     /** The author and copyright an export writes (the export sheet's Metadata). */
     AUTHOR(SettingsEntry.EDITING),
     ;

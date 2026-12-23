@@ -100,12 +100,13 @@ Where editing differs:
   selected look is a tick in the top-left corner and an inset photo. The marks always sit on one dark scrim, never in the accent, so while
   selecting the accent is only the tick.
   Nothing above the grid changes height.
-- **Selection bars**: at the top ✕, the count and Select all; at the bottom `HfpsActionBar` in the pill's place, or under
-  the content next to a rail: **Export**, **Preset**, **Rate** (a sheet with stars, pick, reject, and clearing the stars or the flag), **Copy**
-  with one photo selected and nothing copied, or **Paste** once something is copied, and **More**. Labels are one word, so
-  the bar has one height, and an action that does not apply for now leaves its place empty: the others do not move. More is a sheet
-  with groups: edits (Copy, Paste, Reset, Create virtual copy), files (Export XMP, Try again), and removals alone at the
-  end. An action with nothing to act on is not listed, and what the bar shows is not repeated in More.
+- **Selection bars**: at the top ✕, the count and Select all; at the bottom `HfpsActionBar` in the pill's place, or
+  under the content next to a rail: **Export**, **Preset**, **Rate** (a sheet with stars, pick, reject, and clearing
+  the stars or the flag), **Copy** while nothing is copied (from one photo; with more it is disabled, and TalkBack
+  says why), or **Paste** once something is copied, and **More**. Labels are one word, so the bar has one height, and
+  an action that does not apply for now is muted in its place: the others do not move. More is a sheet with groups:
+  edits (Copy, Paste, Reset, Create virtual copy), files (Export XMP, Try again), and removals alone at the end. An
+  action with nothing to act on is not listed, and what the bar shows is not repeated in More.
 - **Messages** go through one host: above whatever bar is really at the bottom, one at a time; over the viewer and the
   editor a pill under the top bar (in the editor also under the histogram and Compare), a rounded rectangle of up to three
   lines when the text needs them. A short message takes the place of a short one; a long one, which says a consequence or
@@ -126,6 +127,26 @@ Where editing differs:
 - The filter sheet lists only choices that hold photos, and the active ones. It applies as it changes, so it has no Done.
 - Paste lists first the groups that carry a change; the others are under one collapsed row, "7 without changes", which says
   once that pasting them resets them. What is ticked by default, and what a paste writes, do not change.
+
+What building it settled:
+
+- In a short window (a phone in landscape) the bottom bar is one row: the marks, then the buttons. On a tablet the
+  marks and Edit stay together in the middle. A conflict's button is beside Edit, and above it with large fonts.
+- The marks answer before the database does, and writes go in the order of the taps.
+- The information is a panel beside the photo from 840 dp; Info at the top opens and closes it. With large fonts a
+  value goes under its label.
+- **No sheet opens over another.** One that leads to a second gives it its place and comes back after it: the date
+  range of the filters, renaming or deleting a version, typing a preset's strength. What nobody asked for (the gallery
+  access offer, the notice of a hand-off, a preset link) waits until no sheet is open.
+- Whatever deletes or forgets asks, also what used to act at once: Remove from library, Delete conflict copies, and
+  Remove from Reveal for a photo without edits. The text says what stays.
+- The conflict sheet is a choice and its own confirmation: a tap picks the version to keep, the red button deletes the
+  other. Nothing is picked beforehand.
+- In Versions, a copy's Rename and Delete are in its ⋯.
+- The filters are chips with their counts, as in Hoard, not rows: there are too many short choices for rows. "Custom
+  range…" has no count and is always there. A camera, lens or date appears once its count is known.
+- A sheet whose rows act on tap has no Cancel. Export XMP says in the sheet, which stays open, when the picked folder
+  is not the photos': a message would be behind it.
 
 ### C. Editor
 

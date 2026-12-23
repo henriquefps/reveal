@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package dev.hfps.reveal.designsystem.components
 
 import androidx.compose.foundation.layout.size
@@ -12,6 +14,9 @@ import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.icons.PhosphorFill
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
+
+/** One row of an [HfpsChecklist]: a stable [key] (test tag suffix), its [label] and an optional muted [detail]. */
+data class ChecklistItem<K>(val key: K, val label: String, val detail: String? = null)
 
 /**
  * A chooser of several items (what to include), for an [HfpsBottomSheet]: one [HfpsGroup] under the eyebrow [title]

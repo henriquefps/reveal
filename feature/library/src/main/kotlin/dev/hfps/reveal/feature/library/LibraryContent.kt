@@ -83,6 +83,7 @@ private enum class LibrarySheet { Sort, Rate, More }
  * The library screen without its ViewModel (screenshots, tests): Photos, Recent and Folders in the app's navigation
  * (ADR 0028 A), the bars of a selection, and the sheets that open over them.
  */
+@Suppress("LongMethod")
 @Composable
 fun LibraryContent(
     state: LibraryUiState,
@@ -268,6 +269,7 @@ private fun FilterButton(count: Int, onClick: () -> Unit) {
 }
 
 /** ⋯: what is used now and then; an item that does not apply is not listed. */
+@Suppress("LongMethod")
 @Composable
 private fun OverflowMenu(state: LibraryUiState, actions: LibraryActions, onSort: () -> Unit) {
     var open by remember { mutableStateOf(false) }

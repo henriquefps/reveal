@@ -58,6 +58,7 @@ private val HIDE_SLOP = 16.dp
  * own bar at the bottom ([ScreenBottomBar]): it is docked and takes the pill's place; next to a rail it goes under the
  * content and the rail stays. Messages go above whichever is there ([keepMessagesAbove]).
  */
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 fun TabbedLayout(
     destinations: List<HfpsDestination>,

@@ -388,8 +388,8 @@ data class LibraryActions(
 data class RemovePrompt(val sourceId: Long, val name: String, val server: Boolean, val edited: Int)
 
 /**
- * The grid entries of [rows]: the filters' row while any is on, date headers (only in capture-time order) between the photos; "Opened from other apps"
- * alone groups them by hand-off instead.
+ * The grid entries of [rows]: the filters' row while any is on, date headers (only in capture-time order) between the
+ * photos; "Opened from other apps" alone groups them by hand-off instead.
  */
 fun buildGridEntries(
     rows: List<PhotoRow>,

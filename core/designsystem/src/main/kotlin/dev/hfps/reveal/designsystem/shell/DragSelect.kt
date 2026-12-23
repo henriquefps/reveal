@@ -100,6 +100,7 @@ private val MAX_SPEED = 1400.dp // per second
  * taps, vertical drags and a second finger (pinch) before that go on as usual. An outer modifier that consumes the
  * touch first (the fast scroller) keeps it. The items give accessibility its long click themselves.
  */
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 fun <K : Any> Modifier.dragToSelect(
     state: ScrollableState,

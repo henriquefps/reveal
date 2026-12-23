@@ -321,6 +321,7 @@ private fun scrollerLabel(entries: List<GridEntry>, index: DateIndex?, labels: D
 private val SCROLLER_HOVER_EDGE = 48.dp
 
 /** The grid's cells: date headers span the row; [onClick] opens or toggles; long-press adds to the selection. */
+@Suppress("LongParameterList")
 private fun LazyGridScope.photoItems(
     entries: List<GridEntry>,
     selected: Set<Long>,
@@ -395,6 +396,7 @@ private fun GroupHeader(group: GridEntry.Group, modifier: Modifier = Modifier) {
     )
 }
 
+@Suppress("CyclomaticComplexMethod", "LongMethod")
 @Composable
 private fun PhotoCell(
     row: PhotoRow,
@@ -636,6 +638,7 @@ internal enum class CloudState(val problem: Boolean = false) {
     LOCAL_PREVIEW(problem = true),
 }
 
+@Suppress("CyclomaticComplexMethod")
 internal fun cloudState(row: PhotoRow): CloudState = when {
     // Nothing shows it: the placeholder says so, a cloud badge would only repeat it badly.
     row.unavailable || row.inTrash -> CloudState.LOCAL

@@ -82,7 +82,7 @@ fun ScreenBottomBar(visible: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-/** On the main list ([state]) of a screen with the navigation, while it is on show: scrolling it hides the navigation. */
+/** On the main list ([state]) of a destination, while it is on show: scrolling it hides the navigation. */
 @Composable
 fun HideNavigationWith(state: ScrollableState) {
     val slot = LocalBottomBar.current ?: return

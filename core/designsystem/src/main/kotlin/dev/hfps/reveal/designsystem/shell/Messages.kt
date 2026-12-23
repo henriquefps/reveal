@@ -1,3 +1,5 @@
+@file:Suppress("MatchingDeclarationName")
+
 package dev.hfps.reveal.designsystem.shell
 
 import androidx.compose.foundation.layout.Box

@@ -2,12 +2,10 @@
 
 package dev.hfps.reveal.feature.editor.crop
 
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -20,17 +18,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealChip
 import dev.hfps.reveal.designsystem.components.RevealIconButton
@@ -41,10 +39,12 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorPhase
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
-import dev.hfps.reveal.feature.editor.canvas.holdForOriginal
+import dev.hfps.reveal.feature.editor.canvas.CompareButton
+import dev.hfps.reveal.feature.editor.canvas.textWidth
 import dev.hfps.reveal.feature.editor.layout.ActionStrip
+import dev.hfps.reveal.feature.editor.layout.ChipStrip
 import dev.hfps.reveal.feature.editor.layout.LabelledAction
-import dev.hfps.reveal.feature.editor.layout.LabelledIcon
+import dev.hfps.reveal.feature.editor.layout.scrolledIntoView
 import dev.hfps.reveal.feature.editor.sheets.EditorSheet
 import dev.hfps.reveal.feature.editor.tools.ModeHost
 import dev.hfps.reveal.pipeline.geometry.CropEditing
@@ -54,9 +54,9 @@ import dev.hfps.reveal.pipeline.recipe.Geometry
 
 /**
  * The Crop mode's controls in place of the tool strip (docs/plan/ux.md): the Crop | Transform tabs; Crop shows the
- * straighten dial, the aspect chips (after Auto straighten) and the labelled actions: rotate left/right, mirror, flip,
- * the horizon line, lock, swap orientation, keep inside the photo, reset, and hold for the original. Portrait lays the
- * chips and buttons out in scrolling rows; the landscape/tablet column wraps them.
+ * straighten dial, the aspect chips (after Auto straighten) and the labelled actions: rotate left/right, the two flips,
+ * the horizon line, lock, swap orientation, keep inside the photo and reset. Both tabs have Compare, held for the
+ * original. On a phone the chips and actions are rows that scroll and show it; the tablet column wraps them.
  */
 @Composable
 fun CropControls(host: ModeHost, modifier: Modifier = Modifier) {
@@ -68,7 +68,7 @@ fun CropControls(host: ModeHost, modifier: Modifier = Modifier) {
     val set = host.actions.onGeometry
     var dialStart by remember { mutableStateOf<Geometry?>(null) }
     Column(modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Tabs(session)
+        Tabs(session, host.actions.onShowOriginal)
         if (session.tab == CropTab.TRANSFORM) {
             TransformControls(host)
             return@Column
@@ -89,8 +89,19 @@ fun CropControls(host: ModeHost, modifier: Modifier = Modifier) {
             },
             onReset = { set(CropEditing.straighten(g, 0f, w, h)) },
         )
-        AspectChips(g, w, h, session, set, host.vertical, host.actions.onAutoStraighten)
-        CropActions(g, w, h, session, set, host.actions.onShowOriginal, host.vertical)
+        // The rows get what they show and an edit of the geometry as it is then: a drag does not recompose them.
+        val current by rememberUpdatedState(g)
+        val edit = remember(set) { { change: (Geometry) -> Geometry -> set(change(current)) } }
+        AspectChips(g.aspect.preset, w, h, session, edit, host.wrap, host.actions.onAutoStraighten)
+        CropActions(
+            locked = g.aspect.locked || g.aspect.preset != AspectPreset.FREE,
+            constrain = g.constrain,
+            w = w,
+            h = h,
+            session = session,
+            edit = edit,
+            wrap = host.wrap,
+        )
     }
     if (session.customAspect) {
         CustomAspectSheet(
@@ -104,13 +115,29 @@ fun CropControls(host: ModeHost, modifier: Modifier = Modifier) {
     }
 }
 
-/** Crop | Transform. */
+/** Crop | Transform, and Compare at the end. With a large font Compare's word goes first, then the tabs' icons. */
 @Composable
-private fun Tabs(session: CropSession) {
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+private fun Tabs(session: CropSession, onShowOriginal: (Boolean) -> Unit) {
+    val style = RevealTheme.typography.uiMedium
+    val tabs = textWidth(stringResource(R.string.editor_crop_tab_crop), style) +
+        textWidth(stringResource(R.string.editor_crop_tab_transform), style) + TAB_EXTRA * 2
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
+        val room = (maxWidth - tabs).coerceAtLeast(48.dp)
+        val icons = tabs + 48.dp <= maxWidth
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TabChips(
+                session,
+                icons = icons,
+                Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            )
+            CompareButton(onShowOriginal, Modifier.widthIn(max = room))
+        }
+    }
+}
+
+@Composable
+private fun TabChips(session: CropSession, icons: Boolean, modifier: Modifier = Modifier) {
+    Row(modifier, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         RevealChip(
             label = stringResource(R.string.editor_crop_tab_crop),
             selected = session.tab == CropTab.CROP,
@@ -118,7 +145,7 @@ private fun Tabs(session: CropSession) {
                 session.tab = CropTab.CROP
                 session.guideTool = false
             },
-            icon = PhosphorRegular.Crop,
+            icon = PhosphorRegular.Crop.takeIf { icons },
             modifier = Modifier.testTag(EditorTags.CROP_TAB_CROP),
         )
         RevealChip(
@@ -128,33 +155,23 @@ private fun Tabs(session: CropSession) {
                 session.tab = CropTab.TRANSFORM
                 session.horizonTool = false
             },
-            icon = PhosphorRegular.Perspective,
+            icon = PhosphorRegular.Perspective.takeIf { icons },
             modifier = Modifier.testTag(EditorTags.CROP_TAB_TRANSFORM),
         )
     }
 }
 
-/** One row scrolling sideways (portrait), or wrapping into lines in the side column ([vertical]). */
-private fun Modifier.cropRow(vertical: Boolean, scroll: ScrollState): Modifier = this
-    .fillMaxWidth()
-    .then(if (vertical) Modifier else Modifier.horizontalScroll(scroll))
-    .padding(horizontal = 8.dp)
-
-@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongParameterList")
 @Composable
 private fun AspectChips(
-    g: Geometry,
+    selected: AspectPreset,
     w: Int,
     h: Int,
     session: CropSession,
-    set: (Geometry) -> Unit,
-    vertical: Boolean,
+    edit: ((Geometry) -> Geometry) -> Unit,
+    wrap: Boolean,
     onAutoStraighten: () -> Unit,
-) = FlowRow(
-    Modifier.cropRow(vertical, rememberScrollState()),
-    horizontalArrangement = Arrangement.spacedBy(4.dp),
-) {
+) = ChipStrip(wrap) {
     // Auto-straighten (docs/adr/0015): the dial's angle from the photo's own lines.
     RevealChip(
         label = stringResource(R.string.editor_crop_auto),
@@ -166,38 +183,37 @@ private fun AspectChips(
     for (preset in AspectPreset.entries) {
         RevealChip(
             label = stringResource(preset.label()),
-            selected = g.aspect.preset == preset,
+            selected = selected == preset,
             onClick = {
                 if (preset == AspectPreset.CUSTOM) {
                     session.customAspect = true
                 } else {
-                    set(CropEditing.withAspect(g, Aspect(preset, locked = preset != AspectPreset.FREE), w, h))
+                    edit { CropEditing.withAspect(it, Aspect(preset, locked = preset != AspectPreset.FREE), w, h) }
                 }
             },
-            modifier = Modifier.testTag(EditorTags.aspect(preset)),
+            modifier = Modifier.scrolledIntoView(selected == preset).testTag(EditorTags.aspect(preset)),
         )
     }
 }
 
-/** The crop's actions, the most used first. The last is held to see the photo without its edits. */
+/** The crop's actions, the most used first. */
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 private fun CropActions(
-    g: Geometry,
+    locked: Boolean,
+    constrain: Boolean,
     w: Int,
     h: Int,
     session: CropSession,
-    set: (Geometry) -> Unit,
-    onShowOriginal: (Boolean) -> Unit,
-    vertical: Boolean,
+    edit: ((Geometry) -> Geometry) -> Unit,
+    wrap: Boolean,
 ) {
-    val locked = g.aspect.locked || g.aspect.preset != AspectPreset.FREE
-    ActionStrip(vertical) {
+    ActionStrip(wrap) {
         LabelledAction(
             icon = PhosphorRegular.DeviceRotate,
             label = stringResource(R.string.editor_crop_rotate_left_short),
             description = stringResource(R.string.editor_crop_rotate_left),
-            onClick = { set(CropEditing.rotate90(g, clockwise = false)) },
+            onClick = { edit { CropEditing.rotate90(it, clockwise = false) } },
             modifier = Modifier.testTag(EditorTags.CROP_ROTATE_LEFT),
         )
         LabelledAction(
@@ -205,21 +221,21 @@ private fun CropActions(
             mirrored = true,
             label = stringResource(R.string.editor_crop_rotate_right_short),
             description = stringResource(R.string.editor_crop_rotate_right),
-            onClick = { set(CropEditing.rotate90(g, clockwise = true)) },
+            onClick = { edit { CropEditing.rotate90(it, clockwise = true) } },
             modifier = Modifier.testTag(EditorTags.CROP_ROTATE_RIGHT),
         )
         LabelledAction(
             icon = PhosphorRegular.FlipHorizontal,
             label = stringResource(R.string.editor_crop_flip_h_short),
             description = stringResource(R.string.editor_crop_flip_h),
-            onClick = { set(CropEditing.flip(g, horizontal = true)) },
+            onClick = { edit { CropEditing.flip(it, horizontal = true) } },
             modifier = Modifier.testTag(EditorTags.CROP_FLIP_H),
         )
         LabelledAction(
             icon = PhosphorRegular.FlipVertical,
             label = stringResource(R.string.editor_crop_flip_v_short),
             description = stringResource(R.string.editor_crop_flip_v),
-            onClick = { set(CropEditing.flip(g, horizontal = false)) },
+            onClick = { edit { CropEditing.flip(it, horizontal = false) } },
             modifier = Modifier.testTag(EditorTags.CROP_FLIP_V),
         )
         LabelledAction(
@@ -234,7 +250,7 @@ private fun CropActions(
             icon = if (locked) PhosphorFill.LockSimple else PhosphorRegular.LockSimpleOpen,
             label = stringResource(R.string.editor_crop_lock_short),
             description = stringResource(R.string.editor_crop_lock),
-            onClick = { set(CropEditing.setLocked(g, !locked)) },
+            onClick = { edit { CropEditing.setLocked(it, !locked) } },
             checked = locked,
             modifier = Modifier.testTag(EditorTags.CROP_LOCK),
         )
@@ -242,32 +258,23 @@ private fun CropActions(
             icon = PhosphorRegular.Swap,
             label = stringResource(R.string.editor_crop_swap_short),
             description = stringResource(R.string.editor_crop_swap),
-            onClick = { set(CropEditing.swapOrientation(g, w, h)) },
+            onClick = { edit { CropEditing.swapOrientation(it, w, h) } },
             modifier = Modifier.testTag(EditorTags.CROP_SWAP),
         )
         LabelledAction(
-            icon = if (g.constrain) PhosphorFill.FrameCorners else PhosphorRegular.FrameCorners,
+            icon = if (constrain) PhosphorFill.FrameCorners else PhosphorRegular.FrameCorners,
             label = stringResource(R.string.editor_crop_constrain_short),
             description = stringResource(R.string.editor_crop_constrain),
-            onClick = { set(CropEditing.setConstrain(g, !g.constrain, w, h)) },
-            checked = g.constrain,
+            onClick = { edit { CropEditing.setConstrain(it, !constrain, w, h) } },
+            checked = constrain,
             modifier = Modifier.testTag(EditorTags.CROP_CONSTRAIN),
         )
         LabelledAction(
             icon = PhosphorRegular.ArrowCounterClockwise,
             label = stringResource(R.string.editor_crop_reset_short),
             description = stringResource(R.string.editor_crop_reset),
-            onClick = { set(CropEditing.reset(g)) },
+            onClick = { edit { CropEditing.reset(it) } },
             modifier = Modifier.testTag(EditorTags.CROP_RESET),
-        )
-        val original = stringResource(R.string.editor_crop_original)
-        LabelledIcon(
-            icon = PhosphorRegular.CircleHalf,
-            label = stringResource(R.string.editor_crop_original_short),
-            modifier = Modifier
-                .holdForOriginal(onShowOriginal)
-                .semantics { contentDescription = original }
-                .testTag(EditorTags.CROP_ORIGINAL),
         )
     }
 }
@@ -277,14 +284,17 @@ private fun CropActions(
 private fun CustomAspectSheet(initial: Aspect?, onDismiss: () -> Unit, onApply: (Int, Int) -> Unit) {
     var cw by remember { mutableIntStateOf(initial?.w ?: DEFAULT_W) }
     var ch by remember { mutableIntStateOf(initial?.h ?: DEFAULT_H) }
-    EditorSheet(onDismissRequest = onDismiss, title = stringResource(R.string.editor_crop_custom_title)) {
+    EditorSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.editor_crop_custom_title),
+        actions = {
+            SecondaryButton(stringResource(R.string.editor_cancel), onDismiss)
+            PrimaryButton(stringResource(R.string.editor_crop_custom_apply), { onApply(cw, ch) })
+        },
+    ) {
         HfpsGroup {
             Stepper(stringResource(R.string.editor_crop_custom_width), cw) { cw = it }
             Stepper(stringResource(R.string.editor_crop_custom_height), ch) { ch = it }
-        }
-        HfpsSheetActions {
-            SecondaryButton(stringResource(R.string.editor_cancel), onDismiss)
-            PrimaryButton(stringResource(R.string.editor_crop_custom_apply), { onApply(cw, ch) })
         }
     }
 }
@@ -331,3 +341,6 @@ private fun AspectPreset.label(): Int = when (this) {
 private const val DEFAULT_W = 7
 private const val DEFAULT_H = 5
 private const val MAX_SIDE = 99
+
+/** What a tab adds to its word: the chip's sides, its icon and the gap after it. */
+private val TAB_EXTRA = 56.dp

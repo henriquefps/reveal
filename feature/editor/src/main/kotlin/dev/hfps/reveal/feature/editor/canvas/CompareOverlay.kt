@@ -3,7 +3,6 @@ package dev.hfps.reveal.feature.editor.canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,28 +40,29 @@ import dev.hfps.reveal.pipeline.gl.CompareMode
 
 /**
  * The chrome of the before/after views over the photo frame: for a split, the divider with a handle (drag it, or
- * TalkBack adjust); in both, "Before" in the top start corner and "After" in the bottom end one, clear of the
- * histogram and the compare button. The pixels themselves are drawn by
+ * TalkBack adjust); in both, "Before" and "After" as a pair, each on its own side: on one line under the compare button
+ * for sides left and right, one above the other at the end edge for top and bottom. The pixels themselves are drawn by
  * the renderer ([CompareLayout]).
  */
 @Composable
 fun CompareOverlay(mode: CompareMode, onCompare: (CompareMode) -> Unit, modifier: Modifier = Modifier) {
-    when (mode) {
-        CompareMode.Off -> Unit
-
-        is CompareMode.Split -> Box(modifier.fillMaxSize()) {
-            SplitDivider(mode, onCompare)
-            CompareLabels()
+    if (mode == CompareMode.Off) return
+    BoxWithConstraints(modifier.fillMaxSize()) {
+        val split = mode as? CompareMode.Split
+        if (split != null) SplitDivider(split, onCompare)
+        // Side by side puts the panes left and right in a frame at least as wide as tall (CompareLayout.sideBySide).
+        val leftRight = split?.leftRight ?: (maxWidth >= maxHeight)
+        if (leftRight) {
+            CompareLabel(R.string.editor_before, Modifier.align(Alignment.TopStart).padding(top = COMPARE_ROOM))
+            CompareLabel(R.string.editor_after, Modifier.align(Alignment.TopEnd).padding(top = COMPARE_ROOM))
+        } else {
+            CompareLabel(R.string.editor_before, Modifier.align(Alignment.TopEnd).padding(top = COMPARE_ROOM))
+            CompareLabel(
+                R.string.editor_after,
+                Modifier.align(Alignment.TopEnd).padding(top = maxHeight * (split?.position ?: HALF)),
+            )
         }
-
-        CompareMode.SideBySide -> Box(modifier.fillMaxSize()) { CompareLabels() }
     }
-}
-
-@Composable
-private fun BoxScope.CompareLabels() {
-    CompareLabel(R.string.editor_before, Modifier.align(Alignment.TopStart))
-    CompareLabel(R.string.editor_after, Modifier.align(Alignment.BottomEnd))
 }
 
 @Composable
@@ -151,6 +151,9 @@ private fun SplitDivider(mode: CompareMode.Split, onCompare: (CompareMode) -> Un
     }
 }
 
+/** The compare button's height with its margin: the labels go under it. */
+private val COMPARE_ROOM = 48.dp
+private const val HALF = 0.5f
 private const val LABEL_ALPHA = 0.7f
 private const val MIN_POS = 0.02f
 private const val MAX_POS = 0.98f

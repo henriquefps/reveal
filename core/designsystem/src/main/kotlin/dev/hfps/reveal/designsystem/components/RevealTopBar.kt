@@ -60,11 +60,15 @@ fun RevealTopBar(
         Column(
             Modifier
                 .weight(1f)
-                .padding(horizontal = 4.dp)
-                .semantics(mergeDescendants = subtitle != null) { heading() },
+                .padding(horizontal = 4.dp),
         ) {
             if (titleIsFileName) {
-                FileNameText(name = title, style = titleStyle, color = RevealTheme.colors.foreground)
+                FileNameText(
+                    name = title,
+                    style = titleStyle,
+                    color = RevealTheme.colors.foreground,
+                    modifier = Modifier.semantics { heading() },
+                )
             } else {
                 Text(
                     text = title,
@@ -72,6 +76,7 @@ fun RevealTopBar(
                     color = RevealTheme.colors.foreground,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { heading() },
                 )
             }
             if (subtitle != null) {

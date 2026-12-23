@@ -23,7 +23,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.reveal.data.preset.PresetLinks
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -75,24 +74,44 @@ internal fun PresetLinkSheet(
     onCancel: () -> Unit,
 ) {
     if (state is PresetLinkState.Closed) return
-    EditorSheet(onDismissRequest = onCancel, title = stringResource(R.string.presets_link_title)) {
+    EditorSheet(
+        onDismissRequest = onCancel,
+        title = stringResource(R.string.presets_link_title),
+        actions = {
+            SecondaryButton(
+                stringResource(R.string.presets_cancel),
+                onCancel,
+                Modifier.testTag(EditorTags.PRESET_LINK_CANCEL),
+            )
+            when (state) {
+                is PresetLinkState.Entering -> PrimaryButton(
+                    stringResource(R.string.presets_link_continue),
+                    onSubmit,
+                    Modifier.testTag(EditorTags.PRESET_LINK_CONTINUE),
+                )
+
+                is PresetLinkState.Confirming -> PrimaryButton(
+                    stringResource(R.string.presets_link_download),
+                    onConfirm,
+                    Modifier.testTag(EditorTags.PRESET_LINK_CONFIRM),
+                )
+
+                else -> Unit
+            }
+        },
+    ) {
         when (state) {
-            is PresetLinkState.Entering -> Entering(state, onText, onSubmit, onCancel)
-            is PresetLinkState.Confirming -> Confirming(state, onConfirm, onCancel)
-            is PresetLinkState.Downloading -> Downloading(state.host, state.received, state.total, onCancel)
-            is PresetLinkState.Importing -> Downloading(state.host, null, null, onCancel)
+            is PresetLinkState.Entering -> Entering(state, onText)
+            is PresetLinkState.Confirming -> Confirming(state)
+            is PresetLinkState.Downloading -> Downloading(state.host, state.received, state.total)
+            is PresetLinkState.Importing -> Downloading(state.host, null, null)
             PresetLinkState.Closed -> Unit
         }
     }
 }
 
 @Composable
-private fun Entering(
-    state: PresetLinkState.Entering,
-    onText: (String) -> Unit,
-    onSubmit: () -> Unit,
-    onCancel: () -> Unit,
-) {
+private fun Entering(state: PresetLinkState.Entering, onText: (String) -> Unit) {
     SheetTextField(
         label = stringResource(R.string.presets_link_field),
         value = state.text,
@@ -111,16 +130,10 @@ private fun Entering(
     } else {
         Body(stringResource(R.string.presets_link_hint), muted = true)
     }
-    Buttons(
-        confirm = stringResource(R.string.presets_link_continue),
-        onConfirm = onSubmit,
-        onCancel = onCancel,
-        confirmTag = EditorTags.PRESET_LINK_CONTINUE,
-    )
 }
 
 @Composable
-private fun Confirming(state: PresetLinkState.Confirming, onConfirm: () -> Unit, onCancel: () -> Unit) {
+private fun Confirming(state: PresetLinkState.Confirming) {
     Column {
         val context = LocalContext.current
         Body(
@@ -135,17 +148,11 @@ private fun Confirming(state: PresetLinkState.Confirming, onConfirm: () -> Unit,
             ),
             muted = true,
         )
-        Buttons(
-            confirm = stringResource(R.string.presets_link_download),
-            onConfirm = onConfirm,
-            onCancel = onCancel,
-            confirmTag = EditorTags.PRESET_LINK_CONFIRM,
-        )
     }
 }
 
 @Composable
-private fun Downloading(host: String, received: Long?, total: Long?, onCancel: () -> Unit) {
+private fun Downloading(host: String, received: Long?, total: Long?) {
     Column {
         val context = LocalContext.current
         Body(stringResource(R.string.presets_link_downloading, host))
@@ -176,13 +183,6 @@ private fun Downloading(host: String, received: Long?, total: Long?, onCancel: (
             )
             if (received != null && received > 0) Body(Formatter.formatShortFileSize(context, received), muted = true)
         }
-        HfpsSheetActions {
-            SecondaryButton(
-                stringResource(R.string.presets_cancel),
-                onCancel,
-                Modifier.testTag(EditorTags.PRESET_LINK_CANCEL),
-            )
-        }
     }
 }
 
@@ -199,16 +199,4 @@ private fun Body(
         color = color ?: if (muted) RevealTheme.colors.mutedForeground else RevealTheme.colors.foreground,
         modifier = modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
     )
-}
-
-@Composable
-private fun Buttons(confirm: String, onConfirm: () -> Unit, onCancel: () -> Unit, confirmTag: String) {
-    HfpsSheetActions {
-        SecondaryButton(
-            stringResource(R.string.presets_cancel),
-            onCancel,
-            Modifier.testTag(EditorTags.PRESET_LINK_CANCEL),
-        )
-        PrimaryButton(confirm, onConfirm, Modifier.testTag(confirmTag))
-    }
 }

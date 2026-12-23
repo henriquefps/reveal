@@ -1,10 +1,8 @@
 package dev.hfps.reveal.feature.editor.layout
 
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,13 +13,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.RevealTopBar
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorActions
@@ -33,17 +30,17 @@ import dev.hfps.reveal.feature.editor.tools.EditorTool
 /**
  * The editor's top bar (56dp): back, the file name (13sp mono) with a virtual copy's name under it, undo, redo, more ⋯
  * and the labelled Export. The controls keep their size; the name gives way: first its extension goes, a long stem is
- * shortened in its middle, and where not even eight characters fit (a large font) the name takes a line of its own
- * under the bar ([nameBelow]) or, in the landscape phone, is only the title of the ⋯ sheet. [filmstrip] (tablet,
- * opened from the library): `true` = it is shown, `null` = there is none. The state changes every frame of a slider
- * drag: [Bar] gets only what it shows, so a drag does not recompose it.
+ * shortened in its middle, and where not even eight characters fit (a large font) the bar has no name: the ⋯ sheet
+ * always has it whole, as its title. In a mode ([inMode]) Export is neutral: Done is the one primary button.
+ * [filmstrip] (tablet, opened from the library): `true` = it is shown, `null` = there is none. The state changes every
+ * frame of a slider drag: [Bar] gets only what it shows, so a drag does not recompose it.
  */
 @Composable
 fun EditorTopBar(
     state: EditorUiState,
     actions: EditorActions,
     modifier: Modifier = Modifier,
-    nameBelow: Boolean = true,
+    inMode: Boolean = false,
     onHistory: () -> Unit = {},
     filmstrip: Boolean? = null,
     onTool: (EditorTool) -> Unit = {},
@@ -57,7 +54,7 @@ fun EditorTopBar(
         canUndo = history.canUndo,
         canRedo = history.canRedo,
         actions = actions,
-        nameBelow = nameBelow,
+        inMode = inMode,
         modifier = modifier,
         more = { onDismiss -> MoreSheet(current, actions, onHistory, filmstrip, onTool, onDismiss) },
     )
@@ -72,7 +69,7 @@ private fun Bar(
     canUndo: Boolean,
     canRedo: Boolean,
     actions: EditorActions,
-    nameBelow: Boolean,
+    inMode: Boolean,
     modifier: Modifier = Modifier,
     more: @Composable (onDismiss: () -> Unit) -> Unit,
 ) {
@@ -81,45 +78,35 @@ private fun Bar(
     val room = nameRoom(export)
     BoxWithConstraints(modifier.testTag(EditorTags.TOP_BAR)) {
         val name = room(fileName, constraints.maxWidth)
-        Column {
-            RevealTopBar(
-                title = name.orEmpty(),
-                onBack = actions.onBack,
-                backContentDescription = stringResource(R.string.editor_back),
-                titleStyle = style,
-                titleIsFileName = true,
-                subtitle = copyName.takeIf { name != null },
-            ) {
-                RevealIconButton(
-                    icon = PhosphorRegular.ArrowUUpLeft,
-                    contentDescription = stringResource(R.string.editor_undo),
-                    onClick = actions.onUndo,
-                    enabled = ready && canUndo,
-                    modifier = Modifier.testTag(EditorTags.UNDO),
-                )
-                RevealIconButton(
-                    icon = PhosphorRegular.ArrowUUpRight,
-                    contentDescription = stringResource(R.string.editor_redo),
-                    onClick = actions.onRedo,
-                    enabled = ready && canRedo,
-                    modifier = Modifier.testTag(EditorTags.REDO),
-                )
-                MoreButton(more)
-                PrimaryButton(
-                    text = export,
-                    onClick = actions.onExport,
-                    enabled = ready,
-                    contentPadding = PaddingValues(horizontal = EXPORT_PADDING, vertical = 8.dp),
-                    modifier = Modifier.testTag(EditorTags.EXPORT),
-                )
-            }
-            if (name == null && nameBelow) {
-                Text(
-                    text = listOfNotNull(fileName, copyName).joinToString(" · "),
-                    style = style,
-                    color = RevealTheme.colors.foreground,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 4.dp).semantics { heading() },
-                )
+        RevealTopBar(
+            title = name.orEmpty(),
+            onBack = actions.onBack,
+            backContentDescription = stringResource(R.string.editor_back),
+            titleStyle = style,
+            titleIsFileName = true,
+            subtitle = copyName.takeIf { name != null },
+        ) {
+            RevealIconButton(
+                icon = PhosphorRegular.ArrowUUpLeft,
+                contentDescription = stringResource(R.string.editor_undo),
+                onClick = actions.onUndo,
+                enabled = ready && canUndo,
+                modifier = Modifier.testTag(EditorTags.UNDO),
+            )
+            RevealIconButton(
+                icon = PhosphorRegular.ArrowUUpRight,
+                contentDescription = stringResource(R.string.editor_redo),
+                onClick = actions.onRedo,
+                enabled = ready && canRedo,
+                modifier = Modifier.testTag(EditorTags.REDO),
+            )
+            MoreButton(more)
+            val padding = PaddingValues(horizontal = EXPORT_PADDING, vertical = 8.dp)
+            val place = Modifier.padding(end = EXPORT_EDGE).testTag(EditorTags.EXPORT)
+            if (inMode) {
+                SecondaryButton(export, actions.onExport, place, enabled = ready, contentPadding = padding)
+            } else {
+                PrimaryButton(export, actions.onExport, place, enabled = ready, contentPadding = padding)
             }
         }
     }
@@ -166,5 +153,8 @@ private fun MoreButton(sheet: @Composable (onDismiss: () -> Unit) -> Unit) {
 private const val MIN_NAME = 8
 private val EXPORT_PADDING = 12.dp
 
-/** The bar's 4dp edges, four 48dp icon buttons, the name's 4dp sides and Export's padding. */
-private val CONTROLS = 8.dp + 48.dp * 4 + 8.dp + EXPORT_PADDING * 2
+/** With the bar's own 4dp: Export ends where the panel does. */
+private val EXPORT_EDGE = 4.dp
+
+/** The bar's 4dp edges, four 48dp icon buttons, the name's 4dp sides, Export's padding and its edge. */
+private val CONTROLS = 8.dp + 48.dp * 4 + 8.dp + EXPORT_PADDING * 2 + EXPORT_EDGE

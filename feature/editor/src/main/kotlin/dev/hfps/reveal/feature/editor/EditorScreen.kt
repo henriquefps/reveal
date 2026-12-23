@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -357,12 +358,14 @@ internal fun EditorChrome.modeHost(
     actions: EditorActions,
     photo: PhotoController,
     vertical: Boolean,
+    wrap: Boolean = vertical,
 ) = ModeHost(
     state = state,
     actions = actions,
     photo = photo,
     crop = crop,
     vertical = vertical,
+    wrap = wrap,
     onDone = {
         mode.done(actions)
         activeMode = null
@@ -477,6 +480,7 @@ private fun PortraitLayout(
                 EditorTopBar(
                     state,
                     actions,
+                    inMode = mode != null,
                     onHistory = { select(EditorTools.history) },
                     onTool = { select(it) },
                 )
@@ -595,7 +599,7 @@ private fun SideLayout(
                     EditorTopBar(
                         state,
                         actions,
-                        nameBelow = false,
+                        inMode = mode != null,
                         onHistory = { select(EditorTools.history) },
                         onTool = { select(it) },
                     )
@@ -660,7 +664,7 @@ private fun SideLayout(
                             .width(kind.panelWidth)
                             .padding(8.dp),
                     ) {
-                        ModeControls(mode, chrome.modeHost(mode, state, actions, photo, vertical = true))
+                        ModeControls(mode, chrome.modeHost(mode, state, actions, photo, vertical = true, wrap = false))
                     }
                 } else {
                     ToolStrip(tools = EditorTools.all, active = chrome.activeTool, onSelect = select, vertical = true)
@@ -687,21 +691,20 @@ internal fun PanelSurface(modifier: Modifier = Modifier, content: @Composable ()
 @Composable
 internal fun ModeControls(mode: ToolBehaviour.Mode, host: ModeHost, modifier: Modifier = Modifier) {
     val title = stringResource(mode.title)
+    val scroll = rememberScrollState()
     Column(modifier.testTag(EditorTags.MODE_CONTROLS).semantics { paneTitle = title }) {
         Box(
             Modifier
                 .fillMaxWidth()
                 .then(
                     // The side column of a landscape phone is lower than a mode's controls.
-                    if (host.vertical) {
-                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())
-                    } else {
-                        Modifier
-                    },
+                    if (host.vertical) Modifier.weight(1f, fill = false).verticalScroll(scroll) else Modifier,
                 ),
         ) { mode.controls(host) }
+        // The controls go on under the bar.
+        if (host.vertical && scroll.canScrollForward) HorizontalDivider(color = RevealTheme.colors.hairline)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            Modifier.fillMaxWidth().padding(8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             SecondaryButton(

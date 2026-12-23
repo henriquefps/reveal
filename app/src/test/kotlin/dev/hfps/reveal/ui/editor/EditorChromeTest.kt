@@ -6,6 +6,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsProperties.StateDescription
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.center
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -92,29 +93,29 @@ class EditorChromeTest {
         }
     }
 
-    private fun assertHalfAToolAtTheEnd() {
+    private fun assertACutToolAtTheEnd() {
         val shares = visibleShares()
-        assertThat(shares.last { it > 0f }).isWithin(0.05f).of(0.5f)
+        assertThat(shares.last { it > 0f }).isWithin(0.21f).of(0.5f)
         assertThat(shares.last()).isEqualTo(0f)
     }
 
     @Test
-    fun theStripEndsInHalfAToolWhileMoreFollow() {
+    fun theStripEndsInACutToolWhileMoreFollow() {
         editor(tool = ToolId.PRESETS)
-        assertHalfAToolAtTheEnd()
+        assertACutToolAtTheEnd()
     }
 
     @Test
-    fun theStripEndsInHalfAToolAt200Percent() {
+    fun theStripEndsInACutToolAt200Percent() {
         editor(tool = ToolId.PRESETS, fontScale = 2f)
-        assertHalfAToolAtTheEnd()
+        assertACutToolAtTheEnd()
     }
 
     @Config(qualifiers = "en-w384dp-h832dp-xhdpi")
     @Test
-    fun theStripEndsInHalfAToolInEnglish() {
+    fun theStripEndsInACutToolInEnglish() {
         editor(tool = ToolId.PRESETS)
-        assertHalfAToolAtTheEnd()
+        assertACutToolAtTheEnd()
     }
 
     @Test
@@ -133,9 +134,9 @@ class EditorChromeTest {
     }
 
     @Test
-    fun at200PercentTheNameTakesItsOwnLine() {
+    fun at200PercentTheNameGivesWayToTheControls() {
         editor(fontScale = 2f)
-        compose.onNodeWithText("DSC01234.ARW").assertIsDisplayed()
+        compose.onNodeWithText("DSC01234", substring = true).assertDoesNotExist()
         assertThat(bounds(EditorTags.EXPORT).right).isAtMost(bounds(EditorTags.TOP_BAR).right)
     }
 
@@ -144,7 +145,7 @@ class EditorChromeTest {
     @Test
     fun everyCropActionIsReachableOnALandscapePhone() {
         editor(mode = ToolId.CROP)
-        compose.onNodeWithTag(EditorTags.CROP_ORIGINAL).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag(EditorTags.CROP_RESET).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag(EditorTags.MODE_DONE).assertIsDisplayed()
     }
 
@@ -162,6 +163,19 @@ class EditorChromeTest {
         compose.waitForIdle()
         assertThat(original).containsExactly(true, false).inOrder()
         assertThat(compared).hasSize(1)
+    }
+
+    /** A back swipe or palm rejection cancels the touch: the view must not change. */
+    @Test
+    fun aCancelledTouchOnCompareIsNotATap() {
+        editor()
+        compose.onNodeWithTag(EditorTags.COMPARE).performTouchInput {
+            down(center)
+            cancel()
+        }
+        compose.waitForIdle()
+        assertThat(original).containsExactly(true, false).inOrder()
+        assertThat(compared).isEmpty()
     }
 
     /** The button takes its own touches only: a tap just under it still hides the chrome. */

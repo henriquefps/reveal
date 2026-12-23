@@ -60,13 +60,13 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   (e.g. Tone curve inside Light, Colour mixer inside Colour) are rows that open a sub-panel with a
   back arrow, not long scrolls.
 - **What gives way in the top bar** (docs/adr/0028 C): the controls keep their size and Export its word. The name loses
-  its extension first, then the middle of a long stem; where not even eight characters fit (a large font) it takes a
-  line of its own under the bar, or in the landscape phone is only the title of the ⋯ sheet, which always has it whole.
+  its extension first, then the middle of a long stem; where not even eight characters fit (a large font) the bar has no
+  name. The ⋯ sheet always has it whole, as its title. In a mode, Export is neutral: Done is the one primary button.
 - **⋯** is one sheet (a centred dialog on tablets): History; Versions (Save snapshot, Create virtual copy); Edits (Copy,
   Paste, Previous, the resets); View (Compare, Histogram, clipping, and the Filmstrip on tablets). An action with nothing
   to act on is not listed; the view's switches leave the sheet open.
-- **The tool strip shows that there is more**: when the tools do not all fit, they share the room so that the last
-  visible one is cut in half, in every language and font size. The active tool is scrolled into view with part of its
+- **The tool strip shows that there is more**: when the tools do not all fit, they get the little extra room that cuts
+  the last visible one, in every language and font size; labels take two lines before a word is cut. The active tool is scrolled into view with part of its
   neighbours. The same strip holds the actions of Crop, Heal and a mask.
 - Crop and Heal are **modes**: entering one swaps the tool strip for that mode's own controls (straighten dial, aspect
   chips and labelled actions for crop; kind, size and labelled actions for heal) above **Cancel** and **Done** in words;
@@ -109,9 +109,10 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 - **Masks** (as built in M4/B, docs/adr/0022 "M4/B (editor)"): a panel, not a mode (the tool strip
   stays). At its top the masks as a row of coverage thumbnails and "+" (an empty panel lists the
   choices: Subject, Sky, Background, People and its parts; linear, radial, brush; colour and
-  luminance range). The selected mask: name, ⋯ (rename, duplicate, invert, move, delete); the labelled
-  Show mask, Hide effect and Invert; Amount; its parts (type and state; for the selected one how it
-  combines, invert, remove; Add / Subtract / Intersect another); the selected part's controls; the local sliders grouped
+  luminance range). The selected mask: what its AI is doing (looking, or failed with "Try again"); the
+  labelled Show mask, Hide effect and Invert with ⋯ (rename, duplicate, invert, move, delete); Amount;
+  its parts (type and state; with several, each has ⋯ to invert or remove it, and the selected one how
+  it combines; Add / Subtract / Intersect another); the selected part's controls; the local sliders grouped
   Light, Colour, Effects, Detail; "Reset this mask's adjustments". On the photo: gradient handles
   (pin, lines, radii, rotation knob, feather), the brush cursor, the eyedropper and subject taps,
   all following crop, rotation and zoom. Brush: size/feather/flow/density sliders, Paint/Erase,
@@ -121,9 +122,10 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 - **Presets:** horizontal groups of large thumbnails rendered with the current photo, strength slider
   below the selected one, long-press for edit/rename/delete/favourite.
 - **Before/after:** Compare ◐ on the photo's top corner, opposite the histogram: hold it (or the photo) for the original,
-  tap it for the last compare view. The views (split, side by side) are in ⋯ › Compare. "Before" is labelled in the top
-  start corner and "After" in the bottom end one, so the four corners never overlap. While cropping, the frame's handles
-  own the corners and the original is the last of the crop's actions, held in the same way.
+  tap it for the last compare view. The views (split, side by side) are in ⋯ › Compare. "Before" and "After" are a pair:
+  on one line under the button for sides left and right, one above the other for top and bottom. Where its word does not
+  fit beside the histogram the button is its icon. While cropping, the frame's handles own the corners and Compare, only
+  held there, is at the end of the Crop | Transform row. It hides under the eyedropper's and the targeted hint.
 
 ## Library and other screens
 

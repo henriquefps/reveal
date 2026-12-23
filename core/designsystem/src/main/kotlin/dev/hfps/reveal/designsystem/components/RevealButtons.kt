@@ -61,6 +61,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     val c = RevealTheme.colors
     RevealButton(
@@ -76,6 +77,7 @@ fun SecondaryButton(
             disabledContentColor = c.mutedForeground,
         ),
         border = BorderStroke(1.dp, c.hairline),
+        contentPadding = contentPadding,
     )
 }
 

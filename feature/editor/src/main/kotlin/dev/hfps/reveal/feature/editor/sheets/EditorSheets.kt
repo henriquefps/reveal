@@ -65,7 +65,14 @@ internal fun NameSheet(
         onDismiss()
         onConfirm(name)
     }
-    EditorSheet(onDismissRequest = onDismiss, title = title) {
+    EditorSheet(
+        onDismissRequest = onDismiss,
+        title = title,
+        actions = {
+            SecondaryButton(stringResource(R.string.editor_cancel), onDismiss)
+            PrimaryButton(confirm, ::save, Modifier.testTag("$tag-confirm"), enabled = name.isNotEmpty())
+        },
+    ) {
         OutlinedTextField(
             value = value,
             onValueChange = { value = it.copy(text = it.text.take(maxLength)) },
@@ -81,10 +88,6 @@ internal fun NameSheet(
             colors = fieldColors(),
             modifier = Modifier.fillMaxWidth().padding(top = 12.dp).focusRequester(focus).testTag(tag),
         )
-        HfpsSheetActions {
-            SecondaryButton(stringResource(R.string.editor_cancel), onDismiss)
-            PrimaryButton(confirm, ::save, Modifier.testTag("$tag-confirm"), enabled = name.isNotEmpty())
-        }
         LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     }
 }

@@ -15,6 +15,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -78,13 +79,16 @@ fun SnapshotsSection(host: PanelHost, modifier: Modifier = Modifier) {
             )
         }
         for (snapshot in versions.snapshots) {
-            SnapshotRow(
-                snapshot = snapshot,
-                enabled = enabled,
-                onApply = { host.actions.onApplySnapshot(snapshot.id) },
-                onRename = { host.actions.onRenameSnapshot(snapshot.id, it) },
-                onDelete = { host.actions.onDeleteSnapshot(snapshot.id) },
-            )
+            // A snapshot that arrives by sync must not take over the open sheet of another.
+            key(snapshot.id) {
+                SnapshotRow(
+                    snapshot = snapshot,
+                    enabled = enabled,
+                    onApply = { host.actions.onApplySnapshot(snapshot.id) },
+                    onRename = { host.actions.onRenameSnapshot(snapshot.id, it) },
+                    onDelete = { host.actions.onDeleteSnapshot(snapshot.id) },
+                )
+            }
         }
     }
     if (saving) SaveSnapshotSheet(versions.snapshots.size, host.actions.onSaveSnapshot) { saving = false }

@@ -193,13 +193,15 @@ fun PhotoSlot(
             ) {
                 HistogramView(state.histogram, state.view.clipping, actions.onClipping)
             }
-            // Not while cropping: the frame's handles reach the corner (the crop's own row has the original).
+            // Not while cropping (the frame's handles reach the corner; the crop's tabs have it) or under a hint.
             val view = state.view
             AnimatedVisibility(
-                visible = chromeVisible && !view.cropping,
+                visible = chromeVisible && !view.cropping && !view.eyedropper && view.targeted == null,
                 enter = fadeIn(RevealMotion.standard()),
                 exit = fadeOut(RevealMotion.fast()),
-                modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 8.dp, vertical = 4.dp),
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(start = HISTOGRAM_WIDTH + 16.dp, top = 4.dp, end = 8.dp),
             ) {
                 CompareButton(
                     compare = view.compare,
@@ -213,13 +215,10 @@ fun PhotoSlot(
                 PreviewOnlyNote(previewOnly, Modifier.align(Alignment.BottomCenter))
             }
             if (state.view.eyedropper) {
-                EyedropperHint(
-                    actions,
-                    Modifier.align(Alignment.TopCenter).padding(top = COMPARE_ROOM),
-                )
+                EyedropperHint(actions, Modifier.align(Alignment.TopCenter))
             }
             if (state.view.targeted != null) {
-                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter).padding(top = COMPARE_ROOM))
+                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter))
                 TargetedHoverTooltip(state, controller, Modifier.matchParentSize())
             }
             EyedropperLoupe(controller)
@@ -738,9 +737,6 @@ private fun OpenError.strings(): Pair<Int, Int> = when (this) {
 }
 
 private const val PERCENT = 100
-
-/** The hints go below the compare button. */
-private val COMPARE_ROOM = 48.dp
 private val PROGRESS_WIDTH = 160.dp
 private val LOUPE_SIZE = 112.dp
 private val LOUPE_LIFT = 96.dp

@@ -179,6 +179,10 @@ class EditorPhoneScreenshotTest : EditorScreenshotBase("phone") {
         Editor(view = ViewOptions(compare = CompareMode.Split(leftRight = true, position = 0.5f)))
     }
 
+    @Test fun splitTopBottom() = shoot("split_top_bottom") {
+        Editor(view = ViewOptions(compare = CompareMode.Split(leftRight = false, position = 0.5f)))
+    }
+
     @Test fun sideBySide() = shoot("side_by_side") { Editor(view = ViewOptions(compare = CompareMode.SideBySide)) }
 
     @Test fun clippingOn() = shoot("clipping") {
@@ -471,6 +475,12 @@ class EditorPhoneScreenshotTest : EditorScreenshotBase("phone") {
     @Test fun snapshotOptions() = snapshotSheet("snapshot_options")
 
     @Test fun snapshotDelete() = snapshotSheet("snapshot_delete", EditorTags.SNAPSHOT_DELETE)
+
+    /** A part's own ⋯, in a mask with several. */
+    @Test fun maskPart() {
+        composeRule.setContent { MasksEditor(selected = "spot", component = 1, snap = PanelSnap.EXPANDED) }
+        openSheet("mask_part", MaskTags.componentMenu(0))
+    }
 
     @Test fun maskOptions() = maskSheet("mask_options")
 
@@ -770,6 +780,12 @@ abstract class EditorScreenshotBase(private val size: String) {
     }
 
     protected fun capture(name: String) {
+        runCatching {
+            // MEASURE
+            val b = composeRule.onNodeWithTag(EditorTags.CANVAS).fetchSemanticsNode().boundsInRoot
+            val d = composeRule.density.density
+            java.io.File("/tmp/slots-after.txt").appendText("${size}_$name ${b.width / d}x${b.height / d}\n")
+        } // END
         composeRule.onRoot().captureRoboImage(
             "src/test/screenshots/editor/${size}_$name.png",
             roborazziOptions = RoborazziOptions(

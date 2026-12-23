@@ -42,12 +42,13 @@
     <string name="editor_redo">Refazer</string>
     <string name="editor_compare">Antes e depois</string>
     <string name="editor_compare_short">Comparar</string>
+    <string name="editor_compare_hold">Segure para ver o original</string>
     <string name="editor_more">Mais</string>
     <string name="editor_export">Exportar</string>
     <string name="editor_menu_histogram">Histograma</string>
     <string name="editor_menu_shadow_clipping">Sombras cortadas</string>
     <string name="editor_menu_highlight_clipping">Realces cortados</string>
-    <string name="editor_menu_filmstrip">Filmstrip</string>
+    <string name="editor_menu_filmstrip">Tira de fotos</string>
     <string name="editor_compare_split_lr">Dividido, esquerda e direita</string>
     <string name="editor_compare_split_tb">Dividido, cima e baixo</string>
     <string name="editor_compare_side">Lado a lado</string>
@@ -140,8 +141,8 @@
         <item quantity="many">%d sem alterações</item>
         <item quantity="other">%d sem alterações</item>
     </plurals>
-    <string name="editor_paste_resets">Colar redefine: %1$s</string>
-    <string name="editor_paste_resets_none">Colar redefiniria estes ajustes. Nenhum está marcado.</string>
+    <string name="editor_paste_resets">Também volta ao padrão: %1$s</string>
+    <string name="editor_paste_resets_none">Nenhum marcado: ficam como estão na foto</string>
     <string name="editor_cancel">Cancelar</string>
     <string name="editor_name">Nome</string>
     <string name="editor_copied">Edições copiadas</string>
@@ -157,21 +158,19 @@
     <string name="editor_crop_rotate_right">Girar para a direita</string>
     <string name="editor_crop_rotate_right_short">Girar à direita</string>
     <string name="editor_crop_flip_h">Espelhar na horizontal</string>
-    <string name="editor_crop_flip_h_short">Espelhar</string>
+    <string name="editor_crop_flip_h_short">Espelhar horizontal</string>
     <string name="editor_crop_flip_v">Espelhar na vertical</string>
-    <string name="editor_crop_flip_v_short">Inverter</string>
+    <string name="editor_crop_flip_v_short">Espelhar vertical</string>
     <string name="editor_crop_horizon">Desenhar uma linha no horizonte</string>
     <string name="editor_crop_horizon_short">Horizonte</string>
     <string name="editor_crop_lock">Travar a proporção</string>
     <string name="editor_crop_lock_short">Travar proporção</string>
     <string name="editor_crop_swap">Trocar retrato e paisagem</string>
-    <string name="editor_crop_swap_short">Girar moldura</string>
+    <string name="editor_crop_swap_short">Trocar orientação</string>
     <string name="editor_crop_constrain">Restringir à imagem</string>
     <string name="editor_crop_constrain_short">Dentro da foto</string>
     <string name="editor_crop_reset">Redefinir corte e rotação</string>
     <string name="editor_crop_reset_short">Redefinir</string>
-    <string name="editor_crop_original_short">Original</string>
-    <string name="editor_crop_original">Segure para ver o original</string>
     <string name="editor_crop_custom_title">Proporção personalizada</string>
     <string name="editor_crop_custom_width">Largura</string>
     <string name="editor_crop_custom_height">Altura</string>
@@ -272,9 +271,9 @@
 
     <!-- Tablet layout (M2/E) -->
     <plurals name="editor_filmstrip">
-        <item quantity="one">Filmstrip, %d foto</item>
-        <item quantity="many">Filmstrip, %d fotos</item>
-        <item quantity="other">Filmstrip, %d fotos</item>
+        <item quantity="one">Tira de fotos, %d foto</item>
+        <item quantity="many">Tira de fotos, %d fotos</item>
+        <item quantity="other">Tira de fotos, %d fotos</item>
     </plurals>
     <plurals name="editor_filmstrip_stars">
         <item quantity="one">%d estrela</item>
@@ -505,6 +504,8 @@
     <string name="masks_options">Opções de %1$s</string>
     <string name="masks_overlay">Mostrar a máscara</string>
     <string name="masks_overlay_short">Mostrar máscara</string>
+    <string name="masks_overlay_hide">Ocultar a máscara</string>
+    <string name="masks_overlay_hide_short">Ocultar máscara</string>
     <string name="masks_overlay_colour">Cor da sobreposição</string>
     <string name="masks_overlay_grey">Preto e branco</string>
     <string name="masks_overlay_opacity">Opacidade da sobreposição</string>
@@ -560,20 +561,19 @@
     <string name="heal_feather">Suavização</string>
     <string name="heal_opacity">Opacidade</string>
     <string name="heal_darken">Escurecer</string>
-    <string name="heal_visualise">Visualizar manchas</string>
-    <string name="heal_visualise_short">Visualizar</string>
+    <string name="heal_visualise">Visualizar pontos</string>
     <string name="heal_visualise_strength">Contraste da visualização</string>
     <string name="heal_delete">Excluir ponto</string>
     <string name="heal_delete_short">Excluir</string>
     <string name="heal_new_source">Nova origem</string>
-    <string name="heal_hide_spots">Ocultar pontos</string>
-    <string name="heal_show_spots">Mostrar pontos</string>
+    <string name="heal_hide_spots">Ocultar contornos</string>
+    <string name="heal_show_spots">Mostrar contornos</string>
     <string name="heal_removing">Removendo…</string>
     <string name="heal_remove_failed">Não foi possível calcular esta remoção</string>
     <string name="heal_remove_ai">IA</string>
     <string name="heal_remove_patch">Amostras</string>
     <string name="heal_remove_fell_back">Sem memória para a IA: removido com Amostras</string>
-    <string name="heal_hint">Toque numa mancha ou pinte por cima. Arraste a origem de um ponto para escolher de onde ele copia.</string>
+    <string name="heal_hint">Toque num ponto ou pinte por cima. Arraste a origem de um ponto para escolher de onde ele copia.</string>
     <string name="heal_full">Esta foto já tem o máximo de pontos que pode ter</string>
     <string name="heal_source">Origem do ponto</string>
     <string name="heal_target">Ponto</string>

@@ -39,7 +39,6 @@ import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.HfpsChecklist
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealChip
 import dev.hfps.reveal.designsystem.components.RowMark
@@ -591,7 +590,16 @@ private fun ExportGroup(group: LibraryGroup, rowId: Long, actions: EditorActions
         onDismiss()
     }
     val name = groupName(group)
-    EditorSheet(onDismiss, title = stringResource(R.string.presets_export_group)) {
+    EditorSheet(
+        onDismiss,
+        title = stringResource(R.string.presets_export_group),
+        actions = {
+            SecondaryButton(stringResource(R.string.presets_cancel), onDismiss)
+            PrimaryButton(stringResource(R.string.presets_export), {
+                exporter.launch("$name.${PresetPacks.EXTENSION}")
+            })
+        },
+    ) {
         SheetTextField(
             stringResource(R.string.presets_export_author),
             author,
@@ -606,12 +614,6 @@ private fun ExportGroup(group: LibraryGroup, rowId: Long, actions: EditorActions
             "preset-export-licence",
             PresetLimits.NAME,
         )
-        HfpsSheetActions {
-            SecondaryButton(stringResource(R.string.presets_cancel), onDismiss)
-            PrimaryButton(stringResource(R.string.presets_export), {
-                exporter.launch("$name.${PresetPacks.EXTENSION}")
-            })
-        }
     }
 }
 

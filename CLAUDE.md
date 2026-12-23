@@ -463,9 +463,9 @@ committing control calls `onCommit` once on release, never per frame. The histor
 (opened from More ⋯, not in the strip); copy/paste/Previous/resets are in More ⋯ and in the library's selection menu.
 Chrome (ADR 0028 C, `docs/plan/ux.md`): `layout/EditorTopBar.kt` (one bar for every layout; the name gives way,
 `nameRoom`), `layout/MoreSheet.kt` (⋯: a new action goes in its group, listed only when it can act),
-`canvas/CompareButton.kt` (hold/tap on the photo's top end corner; the hints go under it), `layout/LabelledIcon.kt`
+`canvas/CompareButton.kt` (hold/tap on the photo's top end corner; hidden under a hint; only held in the Crop tabs), `layout/LabelledIcon.kt`
 (`LabelledAction` = an icon with its word, for every action of a mode; `PeekStrip` = a scrolling row whose last visible
-item is cut in half, also the tool strip). A name and a deletion have one shape,
+item is cut, also the tool strip; `ActionStrip`/`ChipStrip(host.wrap)` = that row, or lines in the tablet's column). A name and a deletion have one shape,
 `sheets/EditorSheets.kt` (`EditorSheet` scrolls and keeps its actions on screen; `NameSheet`, tags `<tag>` and `<tag>-confirm`; `DeleteSheet`). A value's `format` may write a
 decimal point: `RevealSlider` shows it in the app's language; text outside a slider goes through `localisedNumber`
 (history values: `HistoryLabels`; stored steps keep the point). Goldens are in pt-BR at 384 x 832 dp (the owner's phone);

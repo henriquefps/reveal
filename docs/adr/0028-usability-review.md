@@ -117,11 +117,11 @@ Where editing differs:
 
 - **Top bar on a phone**: back, the file name (without its extension when it does not fit), undo, redo, ⋯ and **Export** as
   a labelled button. On a tablet the filmstrip toggle moves to ⋯. The name is what gives way: at a font size where not
-  even `DSC01234` fits it takes a line of its own under the bar. A landscape phone has the same bar, without that line.
+  even `DSC01234` fits, the bar has none and ⋯ has it as its title. In a mode Export is neutral: Done is the primary button.
 - **Compare** is a button on the photo's top corner, opposite the histogram: hold shows the original, a tap toggles the last
   compare view. The views (split, side by side) are a labelled choice in ⋯ › Compare. Holding the photo still shows the
-  original. "Before" and "After" are labelled in the other two corners. While cropping, the frame's handles own the
-  corners: the original is the last of the crop's labelled actions, held in the same way.
+  original. "Before" and "After" are labelled as a pair under it. While
+  cropping, the frame's handles own the corners: Compare, held for the original, is at the end of the Crop | Transform row.
 - **⋯** is a sheet: History, Versions (Save snapshot, Create virtual copy), Edits (Copy, Paste, Previous, Reset), View (Compare,
   Histogram, clipping, Filmstrip).
 - **Tool strip**: on a phone the items are sized so that the last visible one is cut in half, in every language, whenever

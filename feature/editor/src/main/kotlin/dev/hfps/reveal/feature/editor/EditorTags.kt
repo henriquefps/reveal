@@ -122,7 +122,6 @@ object EditorTags {
     const val CROP_SWAP = "editor-crop-swap"
     const val CROP_CONSTRAIN = "editor-crop-constrain"
     const val CROP_RESET = "editor-crop-reset"
-    const val CROP_ORIGINAL = "editor-crop-original"
     const val CROP_AUTO = "editor-crop-auto"
     const val CROP_TAB_CROP = "editor-crop-tab-crop"
     const val CROP_TAB_TRANSFORM = "editor-crop-tab-transform"

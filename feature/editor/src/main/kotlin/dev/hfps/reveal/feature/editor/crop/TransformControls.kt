@@ -1,15 +1,12 @@
 package dev.hfps.reveal.feature.editor.crop
 
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,6 +25,8 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorPhase
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.layout.ChipStrip
+import dev.hfps.reveal.feature.editor.layout.scrolledIntoView
 import dev.hfps.reveal.feature.editor.panels.toSliderSpec
 import dev.hfps.reveal.feature.editor.tools.ModeHost
 import dev.hfps.reveal.pipeline.geometry.CropEditing
@@ -44,7 +43,6 @@ import dev.hfps.reveal.pipeline.recipe.UprightMode
  * constrained crop refits as the sliders move); the mode's Done commits it as one step. Guided arms drawing 2-4 guides
  * on the photo.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Suppress("LongMethod")
 @Composable
 fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
@@ -53,13 +51,7 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
     val t = g.transform
     val session = host.crop
     Column(modifier.fillMaxWidth()) {
-        FlowRow(
-            Modifier
-                .fillMaxWidth()
-                .then(if (host.vertical) Modifier else Modifier.horizontalScrollRow())
-                .padding(horizontal = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        ChipStrip(host.wrap) {
             for (mode in UprightMode.entries) {
                 RevealChip(
                     label = stringResource(mode.label()),
@@ -79,7 +71,9 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
                         }
                     },
                     icon = if (mode == UprightMode.GUIDED) PhosphorRegular.LineSegments else null,
-                    modifier = Modifier.testTag(EditorTags.upright(mode)),
+                    modifier = Modifier
+                        .scrolledIntoView(t.upright == mode)
+                        .testTag(EditorTags.upright(mode)),
                 )
             }
         }
@@ -98,12 +92,14 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
         }
         var start by remember { mutableStateOf<Geometry?>(null) }
         // Portrait: the sliders scroll in a bounded area so the photo keeps its room (the side column scrolls).
+        val scroll = rememberScrollState()
         val sliders = if (host.vertical) {
             Modifier
         } else {
-            Modifier.heightIn(max = SLIDERS_MAX_HEIGHT).verticalScroll(rememberScrollState())
+            Modifier.heightIn(max = SLIDERS_MAX_HEIGHT).verticalScroll(scroll)
         }
         Column(sliders) { Sliders(host, ready, g, start) { start = it } }
+        if (!host.vertical && scroll.canScrollForward) HorizontalDivider(color = RevealTheme.colors.hairline)
     }
 }
 
@@ -156,9 +152,6 @@ private fun Hint(text: String, tag: String, modifier: Modifier = Modifier) {
         modifier = modifier.padding(horizontal = 16.dp, vertical = 4.dp).testTag(tag),
     )
 }
-
-@Composable
-private fun Modifier.horizontalScrollRow(): Modifier = horizontalScroll(rememberScrollState())
 
 private fun UprightMode.label(): Int = when (this) {
     UprightMode.OFF -> R.string.editor_upright_off

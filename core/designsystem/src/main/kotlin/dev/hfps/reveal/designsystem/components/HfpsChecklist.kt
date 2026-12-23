@@ -15,9 +15,9 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 
 /**
  * A chooser of several items (what to include), for an [HfpsBottomSheet]: one [HfpsGroup] under the eyebrow [title]
- * with an "all" row that ticks or clears everything and one [HfpsCheckRow] per item. It goes in the
- * sheet's scrolling content; Cancel and the confirm (disabled while nothing is ticked) stay under it. Stateless: [checked]
- * in, [onCheckedChange] out. Tags: `<tagPrefix>-all`, `<tagPrefix>-<key>`.
+ * with an "all" row that ticks or clears everything and one [HfpsCheckRow] per item. It goes in the sheet's scrolling
+ * content; Cancel and the confirm (disabled while nothing is ticked) stay under it. Stateless: [checked] in,
+ * [onCheckedChange] out. Tags: `<tagPrefix>-all`, `<tagPrefix>-<key>`.
  */
 @Suppress("LongParameterList")
 @Composable

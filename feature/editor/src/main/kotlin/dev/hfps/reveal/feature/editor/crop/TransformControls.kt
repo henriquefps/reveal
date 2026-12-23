@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -17,13 +16,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.RevealChip
-import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.slider.RevealSlider
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -54,9 +52,7 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
     val g = host.state.edit.recipe.geometry
     val t = g.transform
     val session = host.crop
-    // The side column (landscape, tablet) scrolls the whole tab; portrait bounds the sliders below.
-    val scroll = if (host.vertical) Modifier.verticalScroll(rememberScrollState()) else Modifier
-    Column(modifier.fillMaxWidth().then(scroll)) {
+    Column(modifier.fillMaxWidth()) {
         FlowRow(
             Modifier
                 .fillMaxWidth()
@@ -91,23 +87,17 @@ fun TransformControls(host: ModeHost, modifier: Modifier = Modifier) {
             Hint(stringResource(R.string.editor_transform_no_lines), EditorTags.UPRIGHT_FAILED)
         }
         if (session.guideTool) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Hint(
-                    stringResource(R.string.editor_transform_guides_hint, t.guides.size),
-                    EditorTags.GUIDES_HINT,
-                    Modifier.weight(1f),
-                )
-                RevealIconButton(
-                    icon = PhosphorRegular.ArrowCounterClockwise,
-                    contentDescription = stringResource(R.string.editor_transform_guides_clear),
+            Hint(stringResource(R.string.editor_transform_guides_hint, t.guides.size), EditorTags.GUIDES_HINT)
+            if (t.guides.isNotEmpty()) {
+                GhostButton(
+                    text = stringResource(R.string.editor_transform_guides_clear),
                     onClick = host.actions.onClearGuides,
-                    enabled = t.guides.isNotEmpty(),
                     modifier = Modifier.testTag(EditorTags.GUIDES_CLEAR),
                 )
             }
         }
         var start by remember { mutableStateOf<Geometry?>(null) }
-        // Portrait: the sliders scroll in a bounded area so the photo keeps its room (the side column scrolls the tab).
+        // Portrait: the sliders scroll in a bounded area so the photo keeps its room (the side column scrolls).
         val sliders = if (host.vertical) {
             Modifier
         } else {

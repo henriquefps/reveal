@@ -77,7 +77,7 @@ object EditorTags {
     const val MENU_HISTOGRAM = "editor-menu-histogram"
     const val MENU_SHADOWS = "editor-menu-shadows"
     const val MENU_HIGHLIGHTS = "editor-menu-highlights"
-    const val COMPARE_MENU = "editor-compare-menu"
+    const val MENU_COMPARE = "editor-menu-compare"
     const val COMPARE_DIVIDER = "editor-compare-divider"
     const val EYEDROPPER = "editor-eyedropper"
     const val EYEDROPPER_HINT = "editor-eyedropper-hint"
@@ -93,6 +93,8 @@ object EditorTags {
     const val SNAPSHOT_SAVE = "editor-snapshot-save"
     const val SNAPSHOT_RENAME = "editor-snapshot-rename"
     const val SNAPSHOT_DELETE = "editor-snapshot-delete"
+    const val SNAPSHOT_DELETE_CONFIRM = "editor-snapshot-delete-confirm"
+    const val SNAPSHOT_NAME = "editor-snapshot-name"
 
     fun snapshot(id: Long): String = "editor-snapshot-$id"
 
@@ -104,6 +106,7 @@ object EditorTags {
     const val MENU_RESET_ALL = "editor-menu-reset-all"
     const val MENU_RESET_AS_OPENED = "editor-menu-reset-as-opened"
     const val PASTE_CHOOSER = "editor-paste"
+    const val PASTE_UNCHANGED = "$PASTE_CHOOSER-unchanged"
     const val PASTE_CONFIRM = "$PASTE_CHOOSER-confirm"
     const val MODE_CONTROLS = "editor-mode-controls"
     const val MODE_DONE = "editor-mode-done"
@@ -119,6 +122,7 @@ object EditorTags {
     const val CROP_SWAP = "editor-crop-swap"
     const val CROP_CONSTRAIN = "editor-crop-constrain"
     const val CROP_RESET = "editor-crop-reset"
+    const val CROP_ORIGINAL = "editor-crop-original"
     const val CROP_AUTO = "editor-crop-auto"
     const val CROP_TAB_CROP = "editor-crop-tab-crop"
     const val CROP_TAB_TRANSFORM = "editor-crop-tab-transform"

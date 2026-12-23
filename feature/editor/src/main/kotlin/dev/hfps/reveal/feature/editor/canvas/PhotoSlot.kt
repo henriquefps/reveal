@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -54,6 +52,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -67,6 +66,7 @@ import dev.hfps.reveal.designsystem.components.GhostButton
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.components.slider.localisedNumber
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealMotion
 import dev.hfps.reveal.designsystem.theme.RevealTheme
@@ -94,7 +94,7 @@ import kotlin.math.roundToInt
  * The photo slot: the empty space the layout leaves for the photo. It reports its bounds as the photo frame
  * ([PhotoController.onSlotPlaced]) and carries everything drawn or touched over the photo: gestures (zoom, pan,
  * hold = original, tap = immersive), the still preview, loading and error states, the histogram with its clipping
- * toggles, the before/after chrome and the eyedropper.
+ * toggles, the compare button in the opposite corner, the before/after chrome and the eyedropper.
  *
  * @param chromeVisible false in immersive mode: the histogram and hints hide with the rest of the chrome.
  * @param modeOverlay the active mode's overlay (Crop frame, mask pins), in frame coordinates.
@@ -193,13 +193,33 @@ fun PhotoSlot(
             ) {
                 HistogramView(state.histogram, state.view.clipping, actions.onClipping)
             }
+            // Not while cropping: the frame's handles reach the corner (the crop's own row has the original).
+            val view = state.view
+            AnimatedVisibility(
+                visible = chromeVisible && !view.cropping,
+                enter = fadeIn(RevealMotion.standard()),
+                exit = fadeOut(RevealMotion.fast()),
+                modifier = Modifier.align(Alignment.TopEnd).padding(horizontal = 8.dp, vertical = 4.dp),
+            ) {
+                CompareButton(
+                    compare = view.compare,
+                    lastCompare = view.lastCompare,
+                    onCompare = actions.onCompare,
+                    onShowOriginal = actions.onShowOriginal,
+                )
+            }
             val previewOnly = state.previewOnly
             if (previewOnly != null && chromeVisible && state.view.noHint) {
                 PreviewOnlyNote(previewOnly, Modifier.align(Alignment.BottomCenter))
             }
-            if (state.view.eyedropper) EyedropperHint(actions, Modifier.align(Alignment.TopCenter))
+            if (state.view.eyedropper) {
+                EyedropperHint(
+                    actions,
+                    Modifier.align(Alignment.TopCenter).padding(top = COMPARE_ROOM),
+                )
+            }
             if (state.view.targeted != null) {
-                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter))
+                TargetedHint(state, actions, Modifier.align(Alignment.TopCenter).padding(top = COMPARE_ROOM))
                 TargetedHoverTooltip(state, controller, Modifier.matchParentSize())
             }
             EyedropperLoupe(controller)
@@ -207,8 +227,9 @@ fun PhotoSlot(
     }
 }
 
-/** No eyedropper, targeted or crop hint is over the photo (the preview-only note may show). */
-private val ViewOptions.noHint: Boolean get() = !eyedropper && targeted == null && !cropping
+/** No eyedropper, targeted or crop hint and no compare label is over the photo (the preview-only note may show). */
+private val ViewOptions.noHint: Boolean
+    get() = !eyedropper && targeted == null && !cropping && compare == CompareMode.Off
 
 /** The still photo when there is no renderer (screenshot tests): the preview, split against [original]. */
 @Composable
@@ -375,7 +396,10 @@ private fun TargetedHoverTooltip(state: EditorUiState, controller: PhotoControll
         TargetedTarget.GREY -> "GREY"
     }
     val id = ControlId.valueOf("${prefix}_${band.name}")
-    val value = RecipeRanges[id].format(RecipeControls.get(state.edit.recipe, id, state.edit.asShot))
+    val value = localisedNumber(
+        RecipeRanges[id].format(RecipeControls.get(state.edit.recipe, id, state.edit.asShot)),
+        LocalConfiguration.current.locales[0],
+    )
     val text = stringResource(R.string.editor_hover_targeted, stringResource(HistoryLabels.bandName(band)), value)
     HoverTooltipLayer(text, at, modifier)
 }
@@ -714,6 +738,9 @@ private fun OpenError.strings(): Pair<Int, Int> = when (this) {
 }
 
 private const val PERCENT = 100
+
+/** The hints go below the compare button. */
+private val COMPARE_ROOM = 48.dp
 private val PROGRESS_WIDTH = 160.dp
 private val LOUPE_SIZE = 112.dp
 private val LOUPE_LIFT = 96.dp

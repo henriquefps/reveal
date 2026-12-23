@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package dev.hfps.reveal.feature.editor.panels
 
 import androidx.compose.foundation.background
@@ -9,8 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,12 +30,17 @@ import dev.hfps.reveal.data.edit.SnapshotInfo
 import dev.hfps.reveal.data.edit.VersionRepository
 import dev.hfps.reveal.designsystem.components.Eyebrow
 import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.RevealIconButton
-import dev.hfps.reveal.designsystem.components.RevealTextDialog
+import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.sheets.DeleteSheet
+import dev.hfps.reveal.feature.editor.sheets.EditorSheet
+import dev.hfps.reveal.feature.editor.sheets.NameSheet
 import java.text.DateFormat
 import java.util.Date
 
@@ -49,7 +54,6 @@ import java.util.Date
 fun SnapshotsSection(host: PanelHost, modifier: Modifier = Modifier) {
     val versions = host.state.versions
     var saving by remember { mutableStateOf(false) }
-    var renaming by remember { mutableStateOf<SnapshotInfo?>(null) }
     val enabled = host.state.ready
     Column(modifier.testTag(EditorTags.SNAPSHOTS)) {
         Row(
@@ -78,51 +82,75 @@ fun SnapshotsSection(host: PanelHost, modifier: Modifier = Modifier) {
                 snapshot = snapshot,
                 enabled = enabled,
                 onApply = { host.actions.onApplySnapshot(snapshot.id) },
-                onRename = { renaming = snapshot },
+                onRename = { host.actions.onRenameSnapshot(snapshot.id, it) },
                 onDelete = { host.actions.onDeleteSnapshot(snapshot.id) },
             )
         }
     }
-    if (saving) {
-        SnapshotNameDialog(
-            snapshots = versions.snapshots.size,
-            onSave = {
-                saving = false
-                host.actions.onSaveSnapshot(it)
-            },
-            onDismiss = { saving = false },
-        )
-    }
-    renaming?.let { snapshot ->
-        RevealTextDialog(
-            title = stringResource(R.string.editor_snapshot_rename_title),
-            label = stringResource(R.string.editor_snapshot_name),
-            initial = snapshot.name,
-            confirm = stringResource(R.string.editor_snapshot_rename),
-            cancel = stringResource(R.string.editor_snapshot_cancel),
-            onConfirm = {
-                renaming = null
-                host.actions.onRenameSnapshot(snapshot.id, it)
-            },
-            onDismiss = { renaming = null },
-            maxLength = VersionRepository.MAX_NAME,
-        )
-    }
+    if (saving) SaveSnapshotSheet(versions.snapshots.size, host.actions.onSaveSnapshot) { saving = false }
 }
 
 /** Asks for a new snapshot's name, starting at "Snapshot N" (N = how many this version has, plus one). */
 @Composable
-fun SnapshotNameDialog(snapshots: Int, onSave: (String) -> Unit, onDismiss: () -> Unit) {
-    RevealTextDialog(
+internal fun SaveSnapshotSheet(snapshots: Int, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    NameSheet(
         title = stringResource(R.string.editor_snapshot_save_title),
-        label = stringResource(R.string.editor_snapshot_name),
         initial = stringResource(R.string.editor_snapshot_default_name, snapshots + 1),
         confirm = stringResource(R.string.editor_snapshot_save_confirm),
-        cancel = stringResource(R.string.editor_snapshot_cancel),
+        tag = EditorTags.SNAPSHOT_NAME,
+        maxLength = VersionRepository.MAX_NAME,
         onConfirm = onSave,
         onDismiss = onDismiss,
-        maxLength = VersionRepository.MAX_NAME,
     )
+}
+
+/** What a snapshot's ⋯ shows. */
+private enum class SnapshotPage { MENU, RENAME, DELETE }
+
+/** A snapshot's ⋯: rename it, or delete it once confirmed. */
+@Composable
+private fun SnapshotSheet(name: String, onRename: (String) -> Unit, onDelete: () -> Unit, onDismiss: () -> Unit) {
+    var page by remember { mutableStateOf(SnapshotPage.MENU) }
+    when (page) {
+        SnapshotPage.MENU -> EditorSheet(onDismiss, title = name) {
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.editor_snapshot_rename),
+                    icon = PhosphorRegular.PencilSimple,
+                    onClick = { page = SnapshotPage.RENAME },
+                    modifier = Modifier.testTag(EditorTags.SNAPSHOT_RENAME),
+                )
+            }
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.editor_snapshot_delete),
+                    icon = PhosphorRegular.Trash,
+                    tone = RowTone.Danger,
+                    onClick = { page = SnapshotPage.DELETE },
+                    modifier = Modifier.testTag(EditorTags.SNAPSHOT_DELETE),
+                )
+            }
+        }
+
+        SnapshotPage.RENAME -> NameSheet(
+            title = stringResource(R.string.editor_snapshot_rename_title),
+            initial = name,
+            confirm = stringResource(R.string.editor_snapshot_rename),
+            tag = EditorTags.SNAPSHOT_NAME,
+            maxLength = VersionRepository.MAX_NAME,
+            onConfirm = onRename,
+            onDismiss = onDismiss,
+        )
+
+        SnapshotPage.DELETE -> DeleteSheet(
+            title = stringResource(R.string.editor_snapshot_delete_confirm, name),
+            detail = stringResource(R.string.editor_snapshot_delete_detail),
+            confirm = stringResource(R.string.editor_snapshot_delete),
+            tag = EditorTags.SNAPSHOT_DELETE_CONFIRM,
+            onConfirm = onDelete,
+            onDismiss = onDismiss,
+        )
+    }
 }
 
 @Suppress("LongMethod")
@@ -131,7 +159,7 @@ private fun SnapshotRow(
     snapshot: SnapshotInfo,
     enabled: Boolean,
     onApply: () -> Unit,
-    onRename: () -> Unit,
+    onRename: (String) -> Unit,
     onDelete: () -> Unit,
 ) {
     val colors = RevealTheme.colors
@@ -169,39 +197,13 @@ private fun SnapshotRow(
             )
             Text(text = date, style = RevealTheme.typography.ui, color = colors.mutedForeground, maxLines = 1)
         }
-        Box {
-            RevealIconButton(
-                icon = PhosphorRegular.DotsThree,
-                contentDescription = stringResource(R.string.editor_snapshot_menu, snapshot.name),
-                onClick = { menu = true },
-                enabled = enabled,
-                modifier = Modifier.testTag(EditorTags.snapshotMenu(snapshot.id)),
-            )
-            DropdownMenu(
-                expanded = menu,
-                onDismissRequest = { menu = false },
-                containerColor = colors.card,
-                shape = RevealTheme.shapes.control,
-            ) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.editor_snapshot_rename), style = RevealTheme.typography.ui) },
-                    onClick = {
-                        menu = false
-                        onRename()
-                    },
-                    leadingIcon = { Icon(PhosphorRegular.PencilSimple, null, Modifier.size(20.dp)) },
-                    modifier = Modifier.testTag(EditorTags.SNAPSHOT_RENAME),
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.editor_snapshot_delete), style = RevealTheme.typography.ui) },
-                    onClick = {
-                        menu = false
-                        onDelete()
-                    },
-                    leadingIcon = { Icon(PhosphorRegular.Trash, null, Modifier.size(20.dp)) },
-                    modifier = Modifier.testTag(EditorTags.SNAPSHOT_DELETE),
-                )
-            }
-        }
+        RevealIconButton(
+            icon = PhosphorRegular.DotsThree,
+            contentDescription = stringResource(R.string.editor_snapshot_menu, snapshot.name),
+            onClick = { menu = true },
+            enabled = enabled,
+            modifier = Modifier.testTag(EditorTags.snapshotMenu(snapshot.id)),
+        )
     }
+    if (menu) SnapshotSheet(snapshot.name, onRename, onDelete) { menu = false }
 }

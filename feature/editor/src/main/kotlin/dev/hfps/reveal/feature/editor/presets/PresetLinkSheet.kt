@@ -1,20 +1,18 @@
+@file:OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+
 package dev.hfps.reveal.feature.editor.presets
 
 import android.text.format.Formatter
 import android.widget.Toast
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -25,13 +23,14 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.reveal.data.preset.PresetLinks
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.sheets.EditorSheet
+import dev.hfps.reveal.feature.editor.sheets.SheetTextField
 import dev.hfps.reveal.pipeline.preset.PresetLimits
 
 /**
@@ -67,7 +66,6 @@ private fun problemText(problem: LinkProblem): Int = when (problem) {
     LinkProblem.NOT_HTTPS -> R.string.presets_link_not_https
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun PresetLinkSheet(
     state: PresetLinkState,
@@ -77,16 +75,13 @@ internal fun PresetLinkSheet(
     onCancel: () -> Unit,
 ) {
     if (state is PresetLinkState.Closed) return
-    RevealBottomSheet(onDismissRequest = onCancel) {
-        Column(Modifier.padding(bottom = 16.dp)) {
-            Eyebrow(stringResource(R.string.presets_link_title), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-            when (state) {
-                is PresetLinkState.Entering -> Entering(state, onText, onSubmit, onCancel)
-                is PresetLinkState.Confirming -> Confirming(state, onConfirm, onCancel)
-                is PresetLinkState.Downloading -> Downloading(state.host, state.received, state.total, onCancel)
-                is PresetLinkState.Importing -> Downloading(state.host, null, null, onCancel)
-                PresetLinkState.Closed -> Unit
-            }
+    EditorSheet(onDismissRequest = onCancel, title = stringResource(R.string.presets_link_title)) {
+        when (state) {
+            is PresetLinkState.Entering -> Entering(state, onText, onSubmit, onCancel)
+            is PresetLinkState.Confirming -> Confirming(state, onConfirm, onCancel)
+            is PresetLinkState.Downloading -> Downloading(state.host, state.received, state.total, onCancel)
+            is PresetLinkState.Importing -> Downloading(state.host, null, null, onCancel)
+            PresetLinkState.Closed -> Unit
         }
     }
 }
@@ -98,7 +93,7 @@ private fun Entering(
     onSubmit: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    PresetTextField(
+    SheetTextField(
         label = stringResource(R.string.presets_link_field),
         value = state.text,
         onChange = onText,
@@ -156,7 +151,7 @@ private fun Downloading(host: String, received: Long?, total: Long?, onCancel: (
         Body(stringResource(R.string.presets_link_downloading, host))
         val progress = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 8.dp)
+            .padding(vertical = 8.dp)
             .testTag(EditorTags.PRESET_LINK_PROGRESS)
         if (received != null && total != null && total > 0) {
             LinearProgressIndicator(
@@ -181,13 +176,8 @@ private fun Downloading(host: String, received: Long?, total: Long?, onCancel: (
             )
             if (received != null && received > 0) Body(Formatter.formatShortFileSize(context, received), muted = true)
         }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.End,
-        ) {
-            GhostButton(
+        HfpsSheetActions {
+            SecondaryButton(
                 stringResource(R.string.presets_cancel),
                 onCancel,
                 Modifier.testTag(EditorTags.PRESET_LINK_CANCEL),
@@ -207,19 +197,18 @@ private fun Body(
         text,
         style = if (muted) RevealTheme.typography.ui else RevealTheme.typography.body,
         color = color ?: if (muted) RevealTheme.colors.mutedForeground else RevealTheme.colors.foreground,
-        modifier = modifier.padding(horizontal = 24.dp, vertical = 4.dp),
+        modifier = modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
     )
 }
 
 @Composable
 private fun Buttons(confirm: String, onConfirm: () -> Unit, onCancel: () -> Unit, confirmTag: String) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-    ) {
-        GhostButton(stringResource(R.string.presets_cancel), onCancel, Modifier.testTag(EditorTags.PRESET_LINK_CANCEL))
+    HfpsSheetActions {
+        SecondaryButton(
+            stringResource(R.string.presets_cancel),
+            onCancel,
+            Modifier.testTag(EditorTags.PRESET_LINK_CANCEL),
+        )
         PrimaryButton(confirm, onConfirm, Modifier.testTag(confirmTag))
     }
 }

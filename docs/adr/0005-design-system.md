@@ -103,14 +103,16 @@ same names, on Reveal's theme objects:
   list, with `HfpsSheetActions` (cancel first, confirm last) under it.
 - `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
   `ConfirmDialog`), its button red when `destructive`.
+- `HfpsChecklist` (the kit's: an "all" row and one `HfpsCheckRow` per item, the check box at its end) is only the group:
+  it scrolls in the sheet, and Cancel and the confirm stay under it in `HfpsSheetActions`.
 
 What the rows say: a title and its value. A choice is one row that opens a sheet with its options, applied on tap. No
 intros and no subtitles on a page; a sentence stays only for a loss, an exposure or something broken, and what is worth
 explaining is in the sheet where the user decides (ADR 0028 E). A destructive action is alone in the last group and is
 confirmed in a sheet.
 
-The library's and the editor's sheets move to these components with ADR 0028 B and C; the last of them removes
-`RevealBottomSheet`, `RevealListRow`, `RevealRowDivider` and the other old pieces once nothing calls them. Component
+The editor's sheets are built from them too (ADR 0028 C). `RevealBottomSheet`, `RevealListRow`, `RevealRowDivider` and
+the other old pieces go once the library and Export stop calling them. Component
 goldens: `:core:designsystem` `gallery/GroupedScreenshots.kt` (`phone_grouped*`, `tablet_grouped*`).
 
 ## RevealSlider (M1)
@@ -122,7 +124,9 @@ the emitted value snaps to `step` (or `fineStep` in fine mode, anchored at neutr
 neutral inside an 8 dp snap zone. Fine control (`FineControl`) depends only on how far the finger is vertically from
 where the drag started: full speed within 40 dp, then the speed halves every 80 dp, never below 1/20; velocity plays
 no part. Haptics: `SegmentTick` crossing neutral, `SegmentFrequentTick` at the ends. Double-tap resets, a tap on the
-value opens `NumericInputSheet` (locale decimal separator, tolerant `NumericInput.parse`, ± by `step`). TalkBack:
+value opens `NumericInputSheet` (locale decimal separator, tolerant `NumericInput.parse`, ± by `step`). The slider writes
+whatever its `format` returns with the app language's decimal separator (`localisedNumber`), so a format may use a
+decimal point. TalkBack:
 label, "value, range" state, `setProgress`, custom actions for step / fine step / reset / type a value. Gradient
 tracks: `SliderGradients` (content colours, like `HistogramColors`).
 

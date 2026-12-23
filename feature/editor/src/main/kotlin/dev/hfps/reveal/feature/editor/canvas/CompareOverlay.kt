@@ -3,6 +3,7 @@ package dev.hfps.reveal.feature.editor.canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +30,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.components.Eyebrow
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
@@ -38,12 +38,11 @@ import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
 import dev.hfps.reveal.pipeline.gl.CompareLayout
 import dev.hfps.reveal.pipeline.gl.CompareMode
-import dev.hfps.reveal.pipeline.gl.ViewFrame
-import kotlin.math.roundToInt
 
 /**
  * The chrome of the before/after views over the photo frame: for a split, the divider with a handle (drag it, or
- * TalkBack adjust) and "Before"/"After" labels; for side by side, the two labels. The pixels themselves are drawn by
+ * TalkBack adjust); in both, "Before" in the top start corner and "After" in the bottom end one, clear of the
+ * histogram and the compare button. The pixels themselves are drawn by
  * the renderer ([CompareLayout]).
  */
 @Composable
@@ -51,26 +50,27 @@ fun CompareOverlay(mode: CompareMode, onCompare: (CompareMode) -> Unit, modifier
     when (mode) {
         CompareMode.Off -> Unit
 
-        is CompareMode.Split -> SplitDivider(mode, onCompare, modifier)
-
-        CompareMode.SideBySide -> BoxWithConstraints(modifier.fillMaxSize()) {
-            val density = LocalDensity.current
-            val (first, second) = with(density) {
-                CompareLayout.sideBySide(ViewFrame(0f, 0f, maxWidth.toPx(), maxHeight.toPx()))
-            }
-            CompareLabel(R.string.editor_before, first)
-            CompareLabel(R.string.editor_after, second)
+        is CompareMode.Split -> Box(modifier.fillMaxSize()) {
+            SplitDivider(mode, onCompare)
+            CompareLabels()
         }
+
+        CompareMode.SideBySide -> Box(modifier.fillMaxSize()) { CompareLabels() }
     }
 }
 
 @Composable
-private fun CompareLabel(label: Int, pane: ViewFrame, modifier: Modifier = Modifier) {
+private fun BoxScope.CompareLabels() {
+    CompareLabel(R.string.editor_before, Modifier.align(Alignment.TopStart))
+    CompareLabel(R.string.editor_after, Modifier.align(Alignment.BottomEnd))
+}
+
+@Composable
+private fun CompareLabel(label: Int, modifier: Modifier = Modifier) {
     Eyebrow(
         text = stringResource(label),
         color = RevealTheme.colors.foreground,
         modifier = modifier
-            .offset { IntOffset(pane.left.roundToInt(), pane.top.roundToInt()) }
             .padding(8.dp)
             .background(RevealTheme.colors.background.copy(alpha = LABEL_ALPHA), RevealTheme.shapes.chip)
             .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -94,25 +94,6 @@ private fun SplitDivider(mode: CompareMode.Split, onCompare: (CompareMode) -> Un
                 onCompare(currentMode.copy(position = (currentMode.position + delta).coerceIn(MIN_POS, MAX_POS)))
             }
         }
-        // Labels at the outer ends of each side.
-        Eyebrow(
-            text = stringResource(R.string.editor_before),
-            color = colors.foreground,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(8.dp)
-                .background(colors.background.copy(alpha = LABEL_ALPHA), RevealTheme.shapes.chip)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
-        Eyebrow(
-            text = stringResource(R.string.editor_after),
-            color = colors.foreground,
-            modifier = Modifier
-                .align(if (mode.leftRight) Alignment.TopEnd else Alignment.BottomStart)
-                .padding(8.dp)
-                .background(colors.background.copy(alpha = LABEL_ALPHA), RevealTheme.shapes.chip)
-                .padding(horizontal = 10.dp, vertical = 4.dp),
-        )
         val line = if (mode.leftRight) {
             Modifier
                 .fillMaxHeight()

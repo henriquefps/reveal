@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
@@ -50,6 +51,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -68,6 +70,8 @@ import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.OkLabColors
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.layout.LabelledAction
+import dev.hfps.reveal.feature.editor.layout.PeekStrip
 import dev.hfps.reveal.feature.editor.panels.FocusRow
 import dev.hfps.reveal.feature.editor.panels.PanelHost
 import dev.hfps.reveal.ml.MaskKind
@@ -83,9 +87,10 @@ import kotlin.math.roundToInt
 
 /**
  * The Masks panel (docs/plan/ux.md "Masks", docs/adr/0022 "M4/B (editor)"): the photo's masks as a row of coverage
- * thumbnails with "+", then the selected mask: its name, eye, overlay and ⋯ menu, its amount, its components (type,
- * how each combines, invert, delete; add / subtract / intersect another), the selected component's own controls
- * (brush, range, feather, subject taps) and the local adjustments grouped like the global panels.
+ * thumbnails with "+", then the selected mask: its name and ⋯, the labelled "Show mask", "Hide effect" and "Invert",
+ * its amount, its components (type and state; add / subtract / intersect another), the selected component's own
+ * controls (how it combines, invert, delete, brush, range, feather, subject taps) and the local adjustments grouped
+ * like the global panels.
  */
 @Composable
 fun MasksPanel(host: PanelHost, modifier: Modifier = Modifier) {
@@ -100,7 +105,9 @@ fun MasksPanel(host: PanelHost, modifier: Modifier = Modifier) {
             recipe.masks.isEmpty() -> FocusRow(host.focus, null) {
                 Column(Modifier.testTag(MaskTags.EMPTY)) {
                     Note(stringResource(R.string.masks_empty))
-                    MaskChoices(state.aiKinds, onPick = { kind -> actions.create(kind) })
+                    MaskChoices(state.aiKinds, onPick = { kind ->
+                        actions.create(kind)
+                    }, Modifier.padding(horizontal = 16.dp))
                 }
             }
 
@@ -262,21 +269,34 @@ private fun MaskCell(
 private fun AddCell(enabled: Boolean, onClick: () -> Unit) {
     val colors = RevealTheme.colors
     val description = stringResource(R.string.masks_add)
-    Box(
+    Column(
         modifier = Modifier
-            .size(CELL)
+            .widthIn(min = CELL)
             .clip(RevealTheme.shapes.control)
-            .border(BorderStroke(1.dp, colors.input), RevealTheme.shapes.control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description }
             .testTag(MaskTags.ADD),
-        contentAlignment = Alignment.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            PhosphorRegular.Plus,
-            contentDescription = null,
-            tint = if (enabled) colors.primary else colors.mutedForeground,
-            modifier = Modifier.size(24.dp),
+        Box(
+            Modifier
+                .size(CELL)
+                .border(BorderStroke(1.dp, colors.input), RevealTheme.shapes.control),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                PhosphorRegular.Plus,
+                contentDescription = null,
+                tint = if (enabled) colors.primary else colors.mutedForeground,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.masks_add_short),
+            style = RevealTheme.typography.eyebrow.copy(letterSpacing = RevealTheme.typography.ui.letterSpacing),
+            color = colors.mutedForeground,
+            maxLines = 1,
+            modifier = Modifier.padding(top = 2.dp).clearAndSetSemantics {},
         )
     }
 }
@@ -309,19 +329,6 @@ private fun SelectedMask(host: PanelHost, mask: Mask, state: MasksUiState) {
                     .testTag(MaskTags.NAME),
             )
             RevealIconButton(
-                icon = if (mask.enabled) PhosphorRegular.Eye else PhosphorRegular.EyeSlash,
-                contentDescription = stringResource(if (mask.enabled) R.string.masks_hide else R.string.masks_show),
-                onClick = { actions.setEnabled(mask.id, !mask.enabled) },
-                modifier = Modifier.testTag(MaskTags.EYE),
-            )
-            RevealIconButton(
-                icon = if (state.overlay.shown) PhosphorFill.SelectionAll else PhosphorRegular.SelectionAll,
-                contentDescription = stringResource(R.string.masks_overlay),
-                onClick = { actions.toggleOverlay() },
-                active = state.overlay.shown,
-                modifier = Modifier.testTag(MaskTags.OVERLAY),
-            )
-            RevealIconButton(
                 icon = PhosphorRegular.DotsThree,
                 contentDescription = stringResource(R.string.masks_options, mask.name),
                 onClick = { options = true },
@@ -329,6 +336,7 @@ private fun SelectedMask(host: PanelHost, mask: Mask, state: MasksUiState) {
             )
         }
     }
+    FocusRow(host.focus, null) { MaskActionsRow(mask, state.overlay.shown, actions) }
     if (state.overlay.shown) FocusRow(host.focus, null) { OverlayOptions(state.overlay, actions) }
     MaskSlider(
         host = host,
@@ -371,6 +379,35 @@ private fun SelectedMask(host: PanelHost, mask: Mask, state: MasksUiState) {
             count = host.state.edit.recipe.masks.size,
             actions = actions,
             onDismiss = { options = false },
+        )
+    }
+}
+
+/** What is done to the whole mask, in words: show where it is, hide what it does, invert it. */
+@Composable
+private fun MaskActionsRow(mask: Mask, overlay: Boolean, actions: MaskActions) {
+    PeekStrip(Modifier.fillMaxWidth()) {
+        LabelledAction(
+            icon = if (overlay) PhosphorFill.SelectionAll else PhosphorRegular.SelectionAll,
+            label = stringResource(R.string.masks_overlay_short),
+            description = stringResource(R.string.masks_overlay),
+            onClick = { actions.toggleOverlay() },
+            checked = overlay,
+            modifier = Modifier.testTag(MaskTags.OVERLAY),
+        )
+        LabelledAction(
+            icon = if (mask.enabled) PhosphorRegular.EyeSlash else PhosphorRegular.Eye,
+            label = stringResource(if (mask.enabled) R.string.masks_hide_short else R.string.masks_show_short),
+            description = stringResource(if (mask.enabled) R.string.masks_hide else R.string.masks_show),
+            onClick = { actions.setEnabled(mask.id, !mask.enabled) },
+            modifier = Modifier.testTag(MaskTags.EYE),
+        )
+        LabelledAction(
+            icon = PhosphorRegular.SelectionInverse,
+            label = stringResource(R.string.masks_invert),
+            description = stringResource(R.string.masks_invert_mask),
+            onClick = { actions.invert(mask.id) },
+            modifier = Modifier.testTag(MaskTags.INVERT),
         )
     }
 }
@@ -437,7 +474,7 @@ private fun swatch(rgb: Int): Color = Color(OPAQUE or rgb)
 
 // ---------------------------------------------------------------------------------------------- components
 
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 private fun Components(mask: Mask, state: MasksUiState, actions: MaskActions) {
     val colors = RevealTheme.colors
@@ -484,6 +521,13 @@ private fun Components(mask: Mask, state: MasksUiState, actions: MaskActions) {
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (c.invert) {
+                        Text(
+                            text = stringResource(R.string.masks_component_inverted),
+                            style = RevealTheme.typography.small,
+                            color = colors.mutedForeground,
+                        )
+                    }
                     aiStatus(ai, c)?.let { status ->
                         Text(
                             text = stringResource(status),
@@ -496,27 +540,12 @@ private fun Components(mask: Mask, state: MasksUiState, actions: MaskActions) {
                     }
                 }
                 if (ai == AiMaskState.FAILED) {
-                    RevealIconButton(
-                        icon = PhosphorRegular.ArrowsClockwise,
-                        contentDescription = stringResource(R.string.masks_ai_retry),
+                    GhostButton(
+                        text = stringResource(R.string.masks_ai_retry),
                         onClick = { actions.retryAi() },
                         modifier = Modifier.testTag(MaskTags.AI_RETRY),
                     )
                 }
-                RevealIconButton(
-                    icon = PhosphorRegular.SelectionInverse,
-                    contentDescription = stringResource(R.string.masks_component_invert),
-                    onClick = { actions.toggleComponentInvert(index) },
-                    active = c.invert,
-                    modifier = Modifier.testTag(MaskTags.componentInvert(index)),
-                )
-                RevealIconButton(
-                    icon = PhosphorRegular.Trash,
-                    contentDescription = stringResource(R.string.masks_component_delete),
-                    onClick = { actions.removeComponent(index) },
-                    enabled = mask.components.size > 1,
-                    modifier = Modifier.testTag(MaskTags.componentDelete(index)),
-                )
             }
             if (ai == AiMaskState.COMPUTING) {
                 LinearProgressIndicator(
@@ -529,21 +558,36 @@ private fun Components(mask: Mask, state: MasksUiState, actions: MaskActions) {
             }
         }
         val index = state.component
-        if (index != null && index > 0) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                val current = mask.components.getOrNull(index)?.op
-                for (op in MaskOp.entries) {
+        val selected = index?.let { mask.components.getOrNull(it) }
+        if (index != null && selected != null) {
+            if (index > 0) {
+                ChipRow {
+                    for (op in MaskOp.entries) {
+                        RevealChip(
+                            label = stringResource(MaskLabels.op(op)),
+                            selected = op == selected.op,
+                            onClick = { actions.setComponentOp(index, op) },
+                            icon = MaskLabels.opIcon(op),
+                            modifier = Modifier.testTag(MaskTags.componentOp(index, op)),
+                        )
+                    }
+                }
+            }
+            ChipRow {
+                RevealChip(
+                    label = stringResource(R.string.masks_component_invert),
+                    selected = selected.invert,
+                    onClick = { actions.toggleComponentInvert(index) },
+                    icon = PhosphorRegular.SelectionInverse,
+                    modifier = Modifier.testTag(MaskTags.componentInvert(index)),
+                )
+                if (mask.components.size > 1) {
                     RevealChip(
-                        label = stringResource(MaskLabels.op(op)),
-                        selected = op == current,
-                        onClick = { actions.setComponentOp(index, op) },
-                        icon = MaskLabels.opIcon(op),
-                        modifier = Modifier.testTag(MaskTags.componentOp(index, op)),
+                        label = stringResource(R.string.masks_component_delete),
+                        selected = false,
+                        onClick = { actions.removeComponent(index) },
+                        icon = PhosphorRegular.Trash,
+                        modifier = Modifier.testTag(MaskTags.componentDelete(index)),
                     )
                 }
             }
@@ -677,9 +721,10 @@ private fun ComponentControls(host: PanelHost, mask: Mask, index: Int, c: MaskCo
                         )
                     }
                     if (c.samples.isNotEmpty()) {
-                        RevealIconButton(
+                        RevealChip(
+                            label = stringResource(R.string.masks_clear_colours),
+                            selected = false,
                             icon = PhosphorRegular.X,
-                            contentDescription = stringResource(R.string.masks_clear_colours),
                             onClick = {
                                 edit { (it as? MaskComponent.ColourRange)?.copy(samples = emptyList()) ?: it }
                                 actions.commit()

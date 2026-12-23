@@ -81,8 +81,8 @@ sealed interface ToolBehaviour {
     ) : ToolBehaviour
 
     /**
-     * A mode (docs/plan/ux.md: Crop, Masks, Heal): entering it swaps the tool strip for [controls] plus Cancel and a
-     * Done check under its [title], and draws [overlay] over the photo (in the photo frame's coordinates).
+     * A mode (docs/plan/ux.md: Crop, Masks, Heal): entering it swaps the tool strip for [controls] above Cancel and
+     * Done (TalkBack announces its [title]), and draws [overlay] over the photo (in the photo frame's coordinates).
      * [onActive] is told when the mode opens and closes; [done] and [cancel] run on its exits (Cancel, back).
      */
     class Mode(

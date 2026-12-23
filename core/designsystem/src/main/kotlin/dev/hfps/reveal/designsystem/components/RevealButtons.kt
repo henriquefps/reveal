@@ -22,7 +22,10 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 private val ButtonHeight = 44.dp
 private val ButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
 
-/** Filled accent button: the one primary action of a screen or sheet ("Export"). */
+/**
+ * Filled accent button: the one primary action of a screen or sheet ("Export"). [contentPadding] is narrower only in a
+ * phone's top bar.
+ */
 @Composable
 fun PrimaryButton(
     text: String,
@@ -30,6 +33,7 @@ fun PrimaryButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     enabled: Boolean = true,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     val c = RevealTheme.colors
     RevealButton(
@@ -45,6 +49,7 @@ fun PrimaryButton(
             disabledContentColor = c.mutedForeground,
         ),
         border = null,
+        contentPadding = contentPadding,
     )
 }
 
@@ -136,6 +141,7 @@ private fun RevealButton(
     icon: ImageVector?,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = ButtonPadding,
 ) {
     Button(
         onClick = onClick,
@@ -145,7 +151,7 @@ private fun RevealButton(
         colors = colors,
         border = border,
         elevation = null,
-        contentPadding = ButtonPadding,
+        contentPadding = contentPadding,
     ) {
         ButtonContent(text = text, icon = icon)
     }

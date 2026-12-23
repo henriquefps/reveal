@@ -11,7 +11,6 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import dev.hfps.reveal.data.handoff.GalleryAccessState
 import dev.hfps.reveal.data.storage.StorageKind
 import dev.hfps.reveal.designsystem.theme.RevealTheme
-import dev.hfps.reveal.designsystem.theme.ThemeMode
 import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.SettingsHubState
 import dev.hfps.reveal.feature.settings.SettingsPanes
@@ -19,7 +18,6 @@ import dev.hfps.reveal.feature.settings.appearance.AppearanceActions
 import dev.hfps.reveal.feature.settings.appearance.AppearanceContent
 import dev.hfps.reveal.feature.settings.appearance.AppearanceTags
 import dev.hfps.reveal.feature.settings.appearance.AppearanceUiState
-import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
 import dev.hfps.reveal.feature.settings.editing.EditingContent
 import dev.hfps.reveal.feature.settings.editing.EditingTags
 import dev.hfps.reveal.feature.settings.folders.BackupFolder
@@ -77,7 +75,9 @@ internal object SettingsSamples {
         storageBytes = 2_278_000_000,
         version = "0.11.0",
     )
+    val unpaired = hub.copy(server = null, status = SyncStatus())
     val server = SyncUiState(account = account, status = status, serverVersion = "0.15.0")
+    val http = server.copy(account = account.copy(url = "http://192.0.2.20:3471"))
     val backup = BackupUiState(paired = true, options = SyncOptions(), status = status, handoffBackup = false)
     val folders = FoldersUiState(
         paired = true,
@@ -114,10 +114,15 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     @Test fun hub() = page("settings", null) {}
 
-    @Test fun hubNotPaired() = page("settings_unpaired", null, hub = SettingsHubState(version = "0.11.0")) {}
+    @Test fun hubNotPaired() = page("settings_unpaired", null, hub = SettingsSamples.unpaired) {}
 
     private fun server(name: String, state: SyncUiState = SettingsSamples.server, tap: String? = null) =
-        page(name, SettingsEntry.SERVER, tap) { PhotoServerContent(state, SyncActions(onBack = it), now = now) }
+        page(name, SettingsEntry.SERVER, tap, hub(state.account != null)) {
+            PhotoServerContent(state, SyncActions(onBack = it), now = now)
+        }
+
+    /** The list next to a page that is [paired] or not. */
+    private fun hub(paired: Boolean) = if (paired) SettingsSamples.hub else SettingsSamples.unpaired
 
     @Test fun server() = server("server")
 
@@ -127,7 +132,13 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     @Test fun pairSheet() = server("server_pair", SyncUiState(), tap = SyncTags.PAIR_OPEN)
 
-    @Test fun unpairSheet() = server("server_unpair", tap = SyncTags.UNPAIR)
+    @Test fun addressSheet() = server("server_address", SettingsSamples.http, tap = SyncTags.ADDRESS)
+
+    @Test fun unpairSheet() = server(
+        "server_unpair",
+        SettingsSamples.server.copy(status = SettingsSamples.status.copy(pending = 3)),
+        tap = SyncTags.UNPAIR,
+    )
 
     @Test fun pairAgainSheet() = server("server_pair_again", tap = SyncTags.PAIR_AGAIN)
 
@@ -158,10 +169,16 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     @Test fun thisDeviceDetails() = thisPhone("this_device_details", tap = ThisDeviceTags.DEVICE)
 
+    @Test fun leaveSheet() = thisPhone("this_device_leave", tap = ThisDeviceTags.LEAVE)
+
+    @Test fun joinSheet() = thisPhone("this_device_join", tap = ThisDeviceTags.candidate("h2"))
+
     @Test fun claimFailedSheet() = thisPhone("this_device_claim_failed", ClaimProblem.SAME_APP)
 
     private fun backup(name: String, state: BackupUiState = SettingsSamples.backup, tap: String? = null) =
-        page(name, SettingsEntry.BACKUP, tap) { BackupSyncContent(state, BackupActions(onBack = it)) }
+        page(name, SettingsEntry.BACKUP, tap, hub(state.paired)) {
+            BackupSyncContent(state, BackupActions(onBack = it))
+        }
 
     @Test fun backup() = backup("backup")
 
@@ -177,6 +194,8 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     @Test fun folderMode() = folders("folders_mode", tap = FoldersTags.folder(2))
 
+    @Test fun folderByHoard() = folders("folders_by_hoard", tap = FoldersTags.folder(1))
+
     @Test fun galleryAccess() = folders("folders_gallery", tap = FoldersTags.GALLERY)
 
     private fun storage(name: String, tap: String? = null) = page(name, SettingsEntry.STORAGE, tap) {
@@ -191,7 +210,7 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
 
     private fun appearance(name: String, tap: String? = null) = page(name, SettingsEntry.APPEARANCE, tap) {
         AppearanceContent(
-            AppearanceUiState(ThemeMode.Dark, LanguageChoice.SYSTEM),
+            AppearanceUiState(),
             AppearanceActions(onBack = it),
         )
     }
@@ -278,6 +297,15 @@ class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = 
         FoldersAccessContent(FoldersUiState(gallery = GalleryAccessState.FULL), FoldersActions(onBack = it))
     }
 
+    /** A new address where the key is safe (https). */
+    @Test fun keyReuseProtected() = page("server_key_reuse_https", SettingsEntry.SERVER) {
+        PhotoServerContent(
+            SettingsSamples.server.copy(pairing = PairingState.ConfirmKeyReuse("nas.example.org", protected = true)),
+            SyncActions(onBack = it),
+            now = SettingsSamples.NOW,
+        )
+    }
+
     @Test fun hubFont200() = page("settings", null, file = "phone_settings_light_font200", fontScale = 2f) {}
 
     @Test fun serverFont200() = page(
@@ -309,8 +337,7 @@ class SettingsPhoneDarkScreenshotTest : SettingsScreenshotBase("phone", dark = t
     @Test
     fun serverSyncingWithProblem() = page("server_problem", SettingsEntry.SERVER) {
         PhotoServerContent(
-            SettingsSamples.server.copy(
-                account = SettingsSamples.account.copy(url = "http://192.0.2.20:3471"),
+            SettingsSamples.http.copy(
                 status = SettingsSamples.status.copy(running = true, problem = SyncProblem.OFFLINE),
             ),
             SyncActions(onBack = it),

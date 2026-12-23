@@ -4,6 +4,7 @@
 
     <!-- Sobre -->
     <string name="about_version">Versão</string>
+    <string name="about_source">Código-fonte</string>
     <string name="about_licence">Licença</string>
     <string name="about_licence_title">Livre e de código aberto</string>
     <string name="about_licence_body">GNU AGPL-3.0 ou posterior. Código-fonte: github.com/henriquefps/reveal</string>

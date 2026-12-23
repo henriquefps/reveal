@@ -133,7 +133,8 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   value. A row on a page is a title and its value; a choice or a text is one row that opens a sheet, applied on tap (a
   text with Save); on/off is a switch; the theme is a segmented control. No intros and no subtitles: a sentence stays
   only for a loss (Unpair), an exposure (plain HTTP) or something broken (a failed sync); the rest is in the sheet where
-  the user decides. A destructive action is alone at the end and confirmed in a sheet. Every page fits a phone without
+  the user decides. A destructive action (Unpair) is alone at the end, in red, and confirmed in a sheet; Clear cache asks
+  too, in the accent colour. Every page fits a phone without
   scrolling, except folders and licences, which grow. From 840 dp the list and the page are side by side, the first page
   selected.
 - Export: a bottom sheet on phones (format, size, quality, metadata, destination, export preset) with

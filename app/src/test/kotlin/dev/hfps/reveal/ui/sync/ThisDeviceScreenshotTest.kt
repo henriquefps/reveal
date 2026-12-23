@@ -6,15 +6,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import dev.hfps.reveal.designsystem.theme.RevealTheme
-import dev.hfps.reveal.feature.settings.sync.PhotoServerContent
-import dev.hfps.reveal.feature.settings.sync.SyncActions
-import dev.hfps.reveal.feature.settings.sync.SyncUiState
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceActions
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceContent
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceState
-import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.ThisDevice
-import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.api.DeviceCandidate
 import dev.hfps.reveal.sync.api.DeviceEntry
 import dev.hfps.reveal.sync.api.PhysicalDevice
@@ -50,7 +45,13 @@ internal object DeviceSamples {
     )
 
     val olderServer =
-        ThisDevice(supported = false, deviceId = "d1", name = "Galaxy S24 Ultra", app = null, model = null)
+        ThisDevice(
+            supported = false,
+            deviceId = "d1",
+            name = "Galaxy S24 Ultra",
+            app = "reveal",
+            model = "samsung SM-S928B",
+        )
 
     val samePhone = listOf(DeviceCandidate("h1", "Galaxy S24 Ultra", "model", listOf(hoard)))
 }

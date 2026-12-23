@@ -1031,9 +1031,9 @@ device: push the copies to `files/private` with `run-as`, run with `-e dir /data
 ## Settings (`:feature:settings`, ADR 0028 E)
 
 One destination, `SettingsRoute(page)`, holds the list and its pages: `SettingsPanes` (`SettingsScreen.kt`) keeps the
-stack of open pages; a phone shows the list or one page, from `DialogMinWidth` (840 dp) both, Photo server first. The list
+stack of open pages (on a wide window the default page is in it too, so narrowing keeps it); a phone shows the list or one page, from `DialogMinWidth` (840 dp) both, Photo server first. The list
 and the page have one call site each whatever the width, so nothing typed or scrolled is lost when the window changes
-(keep it that way). Pages are `SettingsEntry` constants (`parent` = opened from another page: This phone, Privacy,
+(keep it that way). `HfpsBottomSheet` is another composition on a wide window: keep what is typed in a sheet outside it. Pages are `SettingsEntry` constants (`parent` = opened from another page: This phone, Privacy,
 Licences); a new page = a constant + a branch in `settingsScreens`. About, Privacy and the licences are drawn by the app
 (`ui/about/AboutPages`). A door from outside is a `SettingsLink` (its `page`) opened with
 `navController.navigateToSettings(link)`; back from it leaves Settings. All pages share the destination's view model
@@ -1041,15 +1041,15 @@ store: a view model lives as long as the visit to Settings.
 
 Rows (`SettingsRows.kt`): `SettingsPage(title, onBack, tag)`, `HfpsGroup`s of `HfpsListRow` (title, value, `RowMark
 .Screen` when it opens something), `HfpsSwitchRow`, `ChoiceRow` (one row + a sheet of options, applied on tap, `hint` and
-per-option `detail`), `TextRow` (a sheet with a field and Save), `SettingsWarning`. **No intros and no subtitles**: a
+per-option `detail`), `InfoSheet`, `TextRow` (a sheet with a field and Save), `SettingsWarning`. **No intros and no subtitles**: a
 sentence stays on a page only for a loss (Unpair), an exposure (plain HTTP) or something broken or needed now; what is
 worth explaining goes in the sheet where the user decides. Group headings only where two groups need telling apart. A
 destructive action is alone in the last group and confirmed with `HfpsConfirmSheet`. A setting that does not apply or a
 busy action is `enabled = false`, never `onClick = null`. Every page fits 384 x 832 dp (`GroupedSettingsTest`), except
 lists that grow. A new setting goes into the page it belongs to, never onto the list.
 
-Pages: `sync/PhotoServerScreen` (server sheet: address, version asked with `GET /v1/server` when it opens, what waits;
-`PairSheet` for the first pairing and for a new code; `SyncTags`), `sync/ThisDeviceScreen` (This phone; what syncs with
+Pages: `sync/PhotoServerScreen` (server sheet: version asked with `GET /v1/server` when it opens, what waits;
+`PairSheet` for the first pairing and for a new code, shown by itself when a pairing fails; `SyncTags`), `sync/ThisDeviceScreen` (This phone; what syncs with
 Hoard is in the sheet of the phone's name, `ThisDeviceTags.CULLING`), `sync/BackupSyncScreen` (the `SyncOptions`;
 "What goes to the server" explains the switches), `folders/FoldersAccessScreen` (each folder's mode through
 `LibraryRepository.setBackup`, the same state as the library's Manage folders; `BackupModeRow` also for hand-offs; gallery

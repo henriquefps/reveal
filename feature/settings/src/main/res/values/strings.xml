@@ -23,9 +23,9 @@
     <string name="sync_pairing">Pairing…</string>
     <string name="sync_cancel">Cancel</string>
     <string name="sync_pair_again">Pair with a new code</string>
-    <string name="sync_pair_again_hint">The same server at a new address? Scan or paste its new pairing code: this device keeps its history and its edits.</string>
+    <string name="sync_pair_again_hint">The same server at a new address? Scan or paste its new code: this device keeps its history and its edits.</string>
     <string name="sync_key_reuse_title">Same server at %1$s?</string>
-    <string name="sync_key_reuse_body">Reveal will reuse this device\'s key, so it stays the same device. If you don\'t recognise this address, choose New device: Reveal pairs again without sending the key.</string>
+    <string name="sync_key_reuse_body">Reveal will use this device\'s key there, and stay the same device. Don\'t recognise the address? Choose New device: the key is not sent.</string>
     <string name="sync_key_reuse_yes">Same server</string>
     <string name="sync_key_reuse_no">New device</string>
     <string name="sync_key_reuse_cleartext">This address is neither https nor on a private network: the key would travel unencrypted.</string>
@@ -58,15 +58,15 @@
     <string name="sync_originals">Back up originals</string>
     <string name="sync_originals_subtitle">Photos only this device has are uploaded once: the ones you edit, and every photo of a folder set to “Everything”. Photos the server already has, and folders Hoard backs up on this phone, are left alone.</string>
     <string name="sync_folders_hint">Going back to “Only edited” never deletes originals already on the server.</string>
-    <string name="sync_wifi_only">Originals over Wi-Fi only</string>
+    <string name="sync_wifi_only">Upload over Wi-Fi only</string>
     <string name="sync_folder_hoard">By Hoard</string>
     <string name="sync_handoff_backup">Photos from other apps</string>
     <string name="sync_section_folders">Backup per folder</string>
     <string name="sync_folder_everything">Everything</string>
     <string name="sync_folder_edited">Only edited</string>
     <string name="sync_unpair">Unpair</string>
-    <string name="sync_unpair_title">Unpair this device?</string>
-    <string name="sync_unpair_body">Reveal forgets the server on this device: its key, and the photos only the server has. Your edits stay here and on the server.</string>
+    <string name="sync_unpair_title">Unpair from %1$s?</string>
+    <string name="sync_unpair_body">Reveal forgets the server\'s key, and the photos only the server has leave this device. Your edits stay here, and the server keeps everything it has; pair again at any time.</string>
     <plurals name="sync_pending">
         <item quantity="one">%d change</item>
         <item quantity="other">%d changes</item>
@@ -76,7 +76,7 @@
     <string name="storage_section_used">In use</string>
     <string name="storage_thumbnails">Thumbnails</string>
     <string name="storage_thumbnails_note">Grid and filmstrip pictures, made again when needed.</string>
-    <string name="storage_library_thumbs">Library thumbnails</string>
+    <string name="storage_library_thumbs">Server thumbnails</string>
     <string name="storage_library_thumbs_note">Small pictures of every photo on your server, so the grid works offline. Fetched on Wi-Fi while charging or idle, and the last to go when the cache is full.</string>
     <string name="storage_originals_kept">Originals kept</string>
     <string name="storage_originals_kept_note">Server originals you opened or edited lately, so they open again at once.</string>
@@ -102,7 +102,7 @@
     <string name="storage_max_note">Thumbnails and server files stay under this size together; the least recently used go first.</string>
     <string name="storage_clear">Clear cache</string>
     <string name="storage_clear_title">Clear the cache?</string>
-    <string name="storage_clear_body">Removes thumbnails, previews, server files and other cached files: they are made or fetched again when you need them.\n\nKeeps your edits, the library, originals from other apps and any preview that is a photo\'s only copy.</string>
+    <string name="storage_clear_body">Removes thumbnails, previews, server files and kept originals, masks and fills: all of it is made or downloaded again when needed.\n\nKeeps your edits, the library, originals from other apps and previews that are a photo\'s only copy.</string>
     <string name="storage_cancel">Cancel</string>
     <string name="storage_freed">Freed %1$s</string>
     <!-- This device (Hoard ADR 0017, Reveal ADR 0027) -->
@@ -114,10 +114,10 @@
     <string name="device_unsupported">This server is too old to group apps by phone. Update it.</string>
     <string name="device_culling">Ratings, picks and labels sync one by one with Hoard and your other devices through the server.</string>
     <string name="device_section_phone">Apps on this phone</string>
-    <string name="device_phone_hint">Each app pairs with its own key. Grouping them tells the server they run on the same phone.</string>
+    <string name="device_phone_hint">The server then shows both as one phone, and Reveal leaves the folders %1$s already backs up to it.</string>
     <string name="device_alone">Only Reveal</string>
-    <string name="device_leave">Not the same phone</string>
-    <string name="device_section_candidates">Is this one of these phones?</string>
+    <string name="device_leave">Separate from %1$s</string>
+    <string name="device_section_candidates">Other devices with %1$s</string>
     <string name="device_claim_failed">Could not group them</string>
     <string name="device_claim_same_app">That phone already has this app paired. Remove the old pairing on the server first.</string>
     <string name="device_claim_not_found">That phone is no longer on the server.</string>
@@ -128,13 +128,13 @@
     <string name="device_app_hoard" translatable="false">Hoard</string>
     <string name="device_app_variant">%1$s (%2$s)</string>
     <string name="device_same_phone_title">Same phone?</string>
-    <string name="device_same_phone_one">Is this the same phone as %1$s on %2$s?</string>
+    <string name="device_same_phone_one">%1$s is paired as “%2$s”. Is that this phone?</string>
     <string name="device_same_phone_many">Which of these is this phone?</string>
     <string name="device_same_phone_yes">Same phone</string>
     <string name="device_same_phone_no">Another device</string>
     <string name="device_same_phone_none">None</string>
-    <string name="sync_edited_previews">Edited photos for the gallery</string>
-    <string name="sync_edited_previews_subtitle">Your edits, rendered at 2560 px, so the server\'s web gallery and Hoard show them as you finished them. Sent under the originals\' Wi-Fi rule; only servers that support it.</string>
+    <string name="sync_edited_previews">Edited photos on the server</string>
+    <string name="sync_edited_previews_subtitle">Your edits, rendered at 2560 px, so the server\'s web gallery and Hoard show them as you finished them. Only on servers that support it.</string>
     <!-- Settings hub -->
     <string name="server_title">Photo server</string>
     <string name="hub_server_off">Not paired</string>
@@ -149,7 +149,7 @@
     <string name="appearance_theme_light">Light</string>
     <string name="appearance_theme_dark">Dark</string>
     <string name="appearance_language">Language</string>
-    <string name="appearance_language_system">System language</string>
+    <string name="appearance_language_system">System</string>
     <string name="appearance_language_help">Reveal opens again in the new language; open edits and exports carry on.</string>
     <string name="editing_title">Editing and XMP</string>
     <string name="hub_about">About</string>
@@ -182,16 +182,29 @@
     <string name="sync_version">Version</string>
     <string name="sync_waiting">Waiting to sync</string>
     <string name="sync_cleartext_advice">Plain HTTP is fine only on your home network or Tailscale. Anywhere else, use HTTPS (a tunnel or a reverse proxy).</string>
-    <string name="sync_unpair_note">Reveal forgets the server, and the photos only it has leave this device. Your edits stay.</string>
+    <string name="sync_unpair_note">Reveal forgets the server and what it kept from it; the server keeps everything it has.</string>
     <string name="sync_folder_everything_detail">Every photo the server does not have yet</string>
     <string name="sync_folder_edited_detail">The originals of the photos you edit</string>
     <string name="storage_section_keep">What to keep</string>
     <string name="device_name">Name on the server</string>
     <string name="device_app">App</string>
     <string name="device_model">Model</string>
-    <string name="device_leave_title">Not the same phone?</string>
-    <string name="device_leave_body">The server will show Reveal on a phone of its own. Each app keeps its own key, and nothing stops syncing.</string>
+    <string name="device_leave_title">Separate from %1$s?</string>
+    <string name="device_leave_body">The server will show Reveal on a phone of its own, and Reveal backs up again the folders it was leaving to %1$s. Each app keeps its own key.</string>
     <string name="device_leave_confirm">Separate</string>
     <string name="about_privacy">Privacy</string>
     <string name="about_third_party">Open source licences</string>
+    <string name="sync_wifi_only_subtitle">Rules the originals and the edited photos. Edits and smart previews go over any network.</string>
+    <string name="sync_address_change">To change it, pair with a new code.</string>
+    <string name="sync_folder_hoard_note">Hoard already backs up this folder on this phone, so Reveal leaves its originals to Hoard.</string>
+    <string name="storage_keep_library_thumbs">Download thumbnails from the server</string>
+    <string name="storage_nothing_yet">Nothing yet</string>
+    <string name="storage_up_to">Up to %1$s</string>
+    <string name="backup_state_waiting">%1$d queued</string>
+    <string name="backup_state_no_originals">No originals</string>
+    <string name="backup_state_done">Up to date</string>
+    <plurals name="sync_unpair_pending">
+        <item quantity="one">%d change has not gone up yet: sync first, or the server will not have it.</item>
+        <item quantity="other">%d changes have not gone up yet: sync first, or the server will not have them.</item>
+    </plurals>
 </resources>

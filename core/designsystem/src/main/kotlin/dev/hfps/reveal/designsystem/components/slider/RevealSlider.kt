@@ -37,6 +37,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -60,7 +61,7 @@ import dev.hfps.reveal.designsystem.theme.RevealTheme
 
 /**
  * The editor slider (docs/plan/ux.md, "Sliders"): a full-width row with the [label] (14sp) on the left, the value
- * (tabular 14sp, written by [format]) on the right and the track below.
+ * (tabular 14sp, written by [format], in the app's language: [localisedNumber]) on the right and the track below.
  *
  * - **Relative drag anywhere on the row**: the thumb never jumps to the finger; the value moves with the finger's
  *   travel ([SliderDrag]). Moving the finger vertically away from the row gives fine control, the further the finer,
@@ -116,14 +117,16 @@ fun RevealSlider(
             )
         }
     }
-    val valueText = format(value)
+    val locale = LocalConfiguration.current.locales[0]
+    val text = remember(format, locale) { { v: Float -> localisedNumber(format(v), locale) } }
+    val valueText = text(value)
     val increase = stringResource(R.string.slider_increase)
     val decrease = stringResource(R.string.slider_decrease)
     val increaseFine = stringResource(R.string.slider_increase_fine)
     val decreaseFine = stringResource(R.string.slider_decrease_fine)
     val reset = stringResource(R.string.slider_reset)
     val typeValue = stringResource(R.string.slider_type_value)
-    val rangeText = stringResource(R.string.slider_range, format(spec.min), format(spec.max))
+    val rangeText = stringResource(R.string.slider_range, text(spec.min), text(spec.max))
 
     fun nudge(by: Float, granularity: Float): Boolean {
         val next = spec.snap(currentValue + by, granularity)
@@ -243,7 +246,7 @@ fun RevealSlider(
             label = label,
             value = value,
             spec = spec,
-            format = format,
+            format = text,
             onDismiss = { showInput = false },
             onConfirm = { typed ->
                 showInput = false

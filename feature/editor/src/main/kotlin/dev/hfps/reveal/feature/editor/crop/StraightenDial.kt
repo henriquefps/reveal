@@ -22,6 +22,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.setProgress
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import dev.hfps.reveal.designsystem.components.slider.localisedNumber
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
@@ -61,6 +63,7 @@ fun StraightenDial(
     val colors = RevealTheme.colors
     val range = RecipeRanges.angle
     val label = stringResource(R.string.editor_crop_straighten)
+    val valueText = localisedNumber(range.format(value), LocalConfiguration.current.locales[0])
     val haptics = LocalHapticFeedback.current
     val currentValue by rememberUpdatedState(value)
     val change by rememberUpdatedState(onValueChange)
@@ -72,7 +75,7 @@ fun StraightenDial(
             .testTag(EditorTags.CROP_DIAL)
             .semantics {
                 contentDescription = label
-                stateDescription = range.format(value)
+                stateDescription = valueText
                 progressBarRangeInfo = ProgressBarRangeInfo(value, range.min..range.max)
                 setProgress { target ->
                     start()
@@ -84,7 +87,7 @@ fun StraightenDial(
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = RevealTheme.typography.ui, color = colors.foreground, modifier = Modifier.weight(1f))
-            Text(range.format(value), style = RevealTheme.typography.value, color = colors.foreground)
+            Text(valueText, style = RevealTheme.typography.value, color = colors.foreground)
         }
         Canvas(
             Modifier

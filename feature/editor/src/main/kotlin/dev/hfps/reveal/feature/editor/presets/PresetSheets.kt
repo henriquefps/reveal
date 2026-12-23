@@ -6,19 +6,14 @@ import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +22,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -42,17 +36,24 @@ import dev.hfps.reveal.data.preset.PresetLibrary
 import dev.hfps.reveal.designsystem.components.ChecklistItem
 import dev.hfps.reveal.designsystem.components.Eyebrow
 import dev.hfps.reveal.designsystem.components.GhostButton
+import dev.hfps.reveal.designsystem.components.HfpsChecklist
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
-import dev.hfps.reveal.designsystem.components.RevealChecklist
 import dev.hfps.reveal.designsystem.components.RevealChip
-import dev.hfps.reveal.designsystem.components.RevealListRow
-import dev.hfps.reveal.designsystem.components.RevealRowDivider
+import dev.hfps.reveal.designsystem.components.RowMark
+import dev.hfps.reveal.designsystem.components.RowPadding
+import dev.hfps.reveal.designsystem.components.RowTone
+import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorActions
 import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
+import dev.hfps.reveal.feature.editor.sheets.DeleteSheet
+import dev.hfps.reveal.feature.editor.sheets.EditorSheet
+import dev.hfps.reveal.feature.editor.sheets.NameSheet
+import dev.hfps.reveal.feature.editor.sheets.SheetTextField
 import dev.hfps.reveal.pipeline.preset.PresetFiles
 import dev.hfps.reveal.pipeline.preset.PresetLimits
 import dev.hfps.reveal.pipeline.preset.PresetPacks
@@ -91,40 +92,6 @@ internal fun sectionName(section: PresetSection): Int = when (section) {
     PresetSection.TRANSFORM -> R.string.presets_section_transform
 }
 
-/** A single-line text field in the editor's colours (as Settings' fields). */
-@Composable
-internal fun PresetTextField(
-    label: String,
-    value: String,
-    onChange: (String) -> Unit,
-    tag: String,
-    maxLength: Int = PresetLimits.NAME,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
-) {
-    val c = RevealTheme.colors
-    TextField(
-        value = value,
-        onValueChange = { onChange(it.take(maxLength)) },
-        keyboardOptions = keyboardOptions,
-        singleLine = true,
-        label = { Text(label, style = RevealTheme.typography.ui) },
-        textStyle = RevealTheme.typography.body.copy(color = c.foreground),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = c.primary,
-            unfocusedIndicatorColor = c.input,
-            cursorColor = c.primary,
-            focusedLabelColor = c.mutedForeground,
-            unfocusedLabelColor = c.mutedForeground,
-        ),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .testTag(tag),
-    )
-}
-
 /**
  * "Create preset" (docs/adr/0019 "Fields"): a name, the user group (or a new one) and the settings to include,
  * ticked from what the edit changed minus the photo-specific sections.
@@ -144,22 +111,31 @@ internal fun CreatePresetSheet(
     var sections by remember { mutableStateOf(draft.sections) }
     val changed = remember(recipe) { PresetSection.changedIn(recipe) }
     val edited = stringResource(R.string.presets_edited)
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        Eyebrow(stringResource(R.string.presets_create), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        PresetTextField(stringResource(R.string.presets_name), name, { name = it }, EditorTags.PRESET_NAME)
-        Text(
-            stringResource(R.string.presets_group),
-            style = RevealTheme.typography.ui,
-            color = RevealTheme.colors.mutedForeground,
-            modifier = Modifier.padding(start = 24.dp, top = 12.dp),
+    EditorSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.presets_create),
+        actions = {
+            SecondaryButton(stringResource(R.string.presets_cancel), onDismiss)
+            PrimaryButton(
+                text = stringResource(R.string.presets_save),
+                onClick = { onSave(name, groupId, newGroup, sections) },
+                enabled = name.isNotBlank() && newGroup?.isBlank() != true && sections.isNotEmpty(),
+                modifier = Modifier.testTag("${EditorTags.PRESET_SECTIONS}-confirm"),
+            )
+        },
+    ) {
+        SheetTextField(
+            stringResource(R.string.presets_name),
+            name,
+            { name = it },
+            EditorTags.PRESET_NAME,
+            PresetLimits.NAME,
         )
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        Eyebrow(
+            stringResource(R.string.presets_group),
+            Modifier.padding(start = RowPadding, top = 20.dp, bottom = 2.dp),
+        )
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (groups.isEmpty()) {
                 RevealChip(
                     label = stringResource(R.string.presets_group_default),
@@ -186,14 +162,15 @@ internal fun CreatePresetSheet(
             )
         }
         newGroup?.let { value ->
-            PresetTextField(
+            SheetTextField(
                 stringResource(R.string.presets_new_group_name),
                 value,
                 { newGroup = it },
                 "${EditorTags.PRESET_NEW_GROUP}-name",
+                PresetLimits.NAME,
             )
         }
-        RevealChecklist(
+        HfpsChecklist(
             title = stringResource(R.string.presets_include),
             allLabel = stringResource(R.string.presets_include_all),
             items = PresetSection.entries.map { section ->
@@ -201,22 +178,16 @@ internal fun CreatePresetSheet(
             },
             checked = sections,
             onCheckedChange = { sections = it },
-            confirm = stringResource(R.string.presets_save),
-            cancel = stringResource(R.string.presets_cancel),
-            onConfirm = {
-                if (name.isNotBlank() && (newGroup == null || newGroup!!.isNotBlank())) {
-                    onSave(name, groupId, newGroup, sections)
-                }
-            },
-            onCancel = onDismiss,
-            modifier = Modifier.padding(top = 12.dp),
             tagPrefix = EditorTags.PRESET_SECTIONS,
         )
     }
 }
 
+/** What the panel's ⋯ shows: its rows, or what one of them opens. */
+private enum class MenuPage { MENU, RENAME, EXPORT, ABOUT, DELETE_GROUP, REMOVE_PACK }
+
 /** The panel's ⋯: create, import, and the options of the group on screen (rename, order, export, delete; packs). */
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+@Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun PresetsMenuSheet(
     group: LibraryGroup?,
@@ -228,148 +199,174 @@ internal fun PresetsMenuSheet(
     onImportLink: () -> Unit = actions.onImportPresetLink,
     onDismiss: () -> Unit,
 ) {
-    var renaming by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var about by remember { mutableStateOf(false) }
-    var exporting by remember { mutableStateOf(false) }
-    val stored = library.groups.filter { it.rowId != null }
-    val index = group?.let { g -> stored.indexOfFirst { it.uuid == g.uuid } } ?: -1
+    var page by remember { mutableStateOf(MenuPage.MENU) }
     val rowId = group?.rowId
-    val pack = group?.pack
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            when {
-                renaming && group != null && rowId != null -> NameEditor(
-                    title = stringResource(R.string.presets_rename_group),
-                    initial = group.name,
-                    onDone = { name ->
-                        actions.onRenamePresetGroup(rowId, name)
+    if (page == MenuPage.MENU || group == null || rowId == null) {
+        EditorSheet(onDismiss, title = stringResource(R.string.editor_tool_presets)) {
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.presets_create),
+                    icon = PhosphorRegular.Plus,
+                    onClick = {
                         onDismiss()
+                        actions.onCreatePreset()
                     },
-                    onCancel = { renaming = false },
+                    enabled = canCreate,
+                    modifier = Modifier.testTag(EditorTags.presetOption("create")),
                 )
-
-                confirmDelete && group != null && rowId != null -> Confirm(
-                    text = pluralStringResource(
-                        R.plurals.presets_delete_group_confirm,
-                        group.presets.size,
-                        groupName(group),
-                        group.presets.size,
-                    ),
-                    confirm = stringResource(R.string.presets_delete),
-                    onConfirm = {
-                        actions.onDeletePresetGroup(rowId)
-                        onGroupRemove()
+                HfpsListRow(
+                    title = stringResource(R.string.presets_import),
+                    icon = PhosphorRegular.UploadSimple,
+                    onClick = {
                         onDismiss()
+                        onImport()
                     },
-                    onCancel = { confirmDelete = false },
+                    modifier = Modifier.testTag(EditorTags.PRESET_IMPORT),
                 )
-
-                about && pack != null -> PackAbout(pack)
-
-                exporting && group != null && rowId != null -> ExportGroup(group, actions, onDismiss)
-
-                else -> {
-                    RevealListRow(
-                        title = stringResource(R.string.presets_create),
-                        icon = PhosphorRegular.Plus,
-                        onClick = if (canCreate) {
-                            {
-                                onDismiss()
-                                actions.onCreatePreset()
-                            }
-                        } else {
-                            null
-                        },
-                        modifier = Modifier.testTag(EditorTags.presetOption("create")),
-                    )
-                    RevealListRow(
-                        title = stringResource(R.string.presets_import),
-                        icon = PhosphorRegular.UploadSimple,
-                        onClick = {
-                            onDismiss()
-                            onImport()
-                        },
-                        modifier = Modifier.testTag(EditorTags.PRESET_IMPORT),
-                    )
-                    RevealListRow(
-                        title = stringResource(R.string.presets_import_link),
-                        icon = PhosphorRegular.LinkSimple,
-                        onClick = {
-                            onDismiss()
-                            onImportLink()
-                        },
-                        modifier = Modifier.testTag(EditorTags.PRESET_IMPORT_LINK),
-                    )
-                    if (group != null && rowId != null) {
-                        RevealRowDivider()
-                        Eyebrow(groupName(group), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                        if (group.kind == GroupKind.USER) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_rename_group),
-                                icon = PhosphorRegular.PencilSimple,
-                                onClick = { renaming = true },
-                                modifier = Modifier.testTag(EditorTags.presetOption("rename-group")),
-                            )
-                        }
-                        if (index > 0) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_move_earlier),
-                                icon = PhosphorRegular.CaretLeft,
-                                onClick = { actions.onShiftPresetGroup(rowId, -1) },
-                            )
-                        }
-                        if (index in 0 until stored.lastIndex) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_move_later),
-                                icon = PhosphorRegular.CaretRight,
-                                onClick = { actions.onShiftPresetGroup(rowId, 1) },
-                            )
-                        }
-                        if (group.kind == GroupKind.USER && group.presets.isNotEmpty()) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_export_group),
-                                icon = PhosphorRegular.Export,
-                                onClick = { exporting = true },
-                            )
-                        }
-                        pack?.let { pack ->
-                            RevealListRow(
-                                title = stringResource(R.string.presets_pack_info),
-                                subtitle = listOf(pack.name, pack.author)
-                                    .filter { it.isNotBlank() }
-                                    .joinToString(" · "),
-                                icon = PhosphorRegular.Info,
-                                onClick = { about = true },
-                            )
-                            RevealListRow(
-                                title = stringResource(R.string.presets_pack_remove),
-                                icon = PhosphorRegular.Trash,
-                                onClick = {
-                                    actions.onRemovePack(pack.rowId)
-                                    onGroupRemove()
-                                    onDismiss()
-                                },
-                                modifier = Modifier.testTag(EditorTags.PRESET_REMOVE_PACK),
-                            )
-                        }
-                        if (pack == null) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_delete_group),
-                                icon = PhosphorRegular.Trash,
-                                onClick = { confirmDelete = true },
-                                modifier = Modifier.testTag(EditorTags.presetOption("delete-group")),
-                            )
-                        }
-                    }
-                }
+                HfpsListRow(
+                    title = stringResource(R.string.presets_import_link),
+                    icon = PhosphorRegular.LinkSimple,
+                    onClick = {
+                        onDismiss()
+                        onImportLink()
+                    },
+                    modifier = Modifier.testTag(EditorTags.PRESET_IMPORT_LINK),
+                )
             }
+            if (group != null && rowId != null) GroupOptions(group, rowId, library, actions) { page = it }
+        }
+        return
+    }
+    val pack = group.pack
+    when (page) {
+        MenuPage.RENAME -> NameSheet(
+            title = stringResource(R.string.presets_rename_group),
+            initial = group.name,
+            confirm = stringResource(R.string.presets_save),
+            tag = EditorTags.PRESET_NAME,
+            maxLength = PresetLimits.NAME,
+            onConfirm = { actions.onRenamePresetGroup(rowId, it) },
+            onDismiss = onDismiss,
+        )
+
+        MenuPage.DELETE_GROUP -> DeleteSheet(
+            title = pluralStringResource(
+                R.plurals.presets_delete_group_confirm,
+                group.presets.size,
+                groupName(group),
+                group.presets.size,
+            ),
+            detail = stringResource(R.string.presets_delete_detail),
+            confirm = stringResource(R.string.presets_delete),
+            tag = EditorTags.presetOption("confirm"),
+            onConfirm = {
+                actions.onDeletePresetGroup(rowId)
+                onGroupRemove()
+            },
+            onDismiss = onDismiss,
+        )
+
+        MenuPage.REMOVE_PACK -> DeleteSheet(
+            title = pluralStringResource(
+                R.plurals.presets_pack_remove_confirm,
+                group.presets.size,
+                groupName(group),
+                group.presets.size,
+            ),
+            detail = stringResource(R.string.presets_delete_detail),
+            confirm = stringResource(R.string.presets_pack_remove),
+            tag = EditorTags.presetOption("confirm"),
+            onConfirm = {
+                pack?.let { actions.onRemovePack(it.rowId) }
+                onGroupRemove()
+            },
+            onDismiss = onDismiss,
+        )
+
+        MenuPage.ABOUT -> if (pack != null) PackAbout(pack, onDismiss)
+
+        MenuPage.EXPORT -> ExportGroup(group, rowId, actions, onDismiss)
+
+        MenuPage.MENU -> Unit
+    }
+}
+
+/** The rows of the group on screen, in the panel's ⋯; what deletes is alone at the end. */
+@Suppress("LongMethod")
+@Composable
+private fun GroupOptions(
+    group: LibraryGroup,
+    rowId: Long,
+    library: PresetLibrary,
+    actions: EditorActions,
+    onPage: (MenuPage) -> Unit,
+) {
+    val stored = library.groups.filter { it.rowId != null }
+    val index = stored.indexOfFirst { it.uuid == group.uuid }
+    val pack = group.pack
+    HfpsGroup(title = groupName(group)) {
+        if (group.kind == GroupKind.USER) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_rename_group),
+                icon = PhosphorRegular.PencilSimple,
+                onClick = { onPage(MenuPage.RENAME) },
+                modifier = Modifier.testTag(EditorTags.presetOption("rename-group")),
+            )
+        }
+        if (index > 0) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_move_earlier),
+                icon = PhosphorRegular.CaretLeft,
+                onClick = { actions.onShiftPresetGroup(rowId, -1) },
+            )
+        }
+        if (index in 0 until stored.lastIndex) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_move_later),
+                icon = PhosphorRegular.CaretRight,
+                onClick = { actions.onShiftPresetGroup(rowId, 1) },
+            )
+        }
+        if (group.kind == GroupKind.USER && group.presets.isNotEmpty()) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_export_group),
+                icon = PhosphorRegular.Export,
+                onClick = { onPage(MenuPage.EXPORT) },
+            )
+        }
+        if (pack != null) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_pack_info),
+                icon = PhosphorRegular.Info,
+                onClick = { onPage(MenuPage.ABOUT) },
+            )
+        }
+    }
+    HfpsGroup {
+        if (pack != null) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_pack_remove),
+                icon = PhosphorRegular.Trash,
+                tone = RowTone.Danger,
+                onClick = { onPage(MenuPage.REMOVE_PACK) },
+                modifier = Modifier.testTag(EditorTags.presetOption("remove-pack")),
+            )
+        } else {
+            HfpsListRow(
+                title = stringResource(R.string.presets_delete_group),
+                icon = PhosphorRegular.Trash,
+                tone = RowTone.Danger,
+                onClick = { onPage(MenuPage.DELETE_GROUP) },
+                modifier = Modifier.testTag(EditorTags.presetOption("delete-group")),
+            )
         }
     }
 }
 
-/** A long-pressed preset's options: favourite, rename, duplicate, move, order, export, delete. */
-@Suppress("LongMethod", "CyclomaticComplexMethod")
+/** What a preset's options show: the rows, or what one of them opens. */
+private enum class PresetPage { MENU, RENAME, SMART, DELETE }
+
+/** A long-pressed preset's options: favourite, smart corrections, rename, duplicate, order, move, export, delete. */
 @Composable
 internal fun PresetOptionsSheet(
     preset: LibraryPreset,
@@ -377,138 +374,166 @@ internal fun PresetOptionsSheet(
     actions: EditorActions,
     onDismiss: () -> Unit,
 ) {
-    var renaming by remember { mutableStateOf(false) }
-    var confirmDelete by remember { mutableStateOf(false) }
-    var smartEditing by remember { mutableStateOf(false) }
-    val group = library.groups.firstOrNull { it.uuid == preset.groupUuid }
-    val index = group?.presets?.indexOfFirst { it.uuid == preset.uuid } ?: -1
-    val copyName = stringResource(R.string.presets_duplicate_name, preset.name)
+    var page by remember { mutableStateOf(PresetPage.MENU) }
     val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PresetFiles.MIME)) { uri ->
         uri?.let { actions.onExportPreset(preset.uuid, it) }
         onDismiss()
     }
-    RevealBottomSheet(onDismissRequest = onDismiss) {
-        Column(Modifier.verticalScroll(rememberScrollState())) {
-            when {
-                renaming -> NameEditor(
-                    title = stringResource(R.string.presets_rename),
-                    initial = preset.name,
-                    onDone = {
-                        actions.onRenamePreset(preset.uuid, it)
-                        onDismiss()
-                    },
-                    onCancel = { renaming = false },
+    when (page) {
+        PresetPage.MENU -> EditorSheet(onDismiss, title = preset.name) {
+            PresetOptions(preset, actions, onDismiss) { page = it }
+            PresetPlaces(preset, library, actions, onDismiss)
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.presets_export),
+                    icon = PhosphorRegular.Export,
+                    onClick = { exporter.launch("${preset.name}.${PresetFiles.EXTENSION}") },
+                    modifier = Modifier.testTag(EditorTags.presetOption("export")),
                 )
-
-                smartEditing -> SmartChooser(
-                    initial = preset.preset.smartRules?.kinds.orEmpty(),
-                    onSave = {
-                        actions.onSetPresetSmart(preset.uuid, it)
-                        onDismiss()
-                    },
-                    onCancel = { smartEditing = false },
-                )
-
-                confirmDelete -> Confirm(
-                    text = stringResource(R.string.presets_delete_confirm, preset.name),
-                    confirm = stringResource(R.string.presets_delete),
-                    onConfirm = {
-                        actions.onDeletePreset(preset.uuid)
-                        onDismiss()
-                    },
-                    onCancel = { confirmDelete = false },
-                )
-
-                else -> {
-                    Eyebrow(preset.name, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-                    RevealListRow(
-                        title = stringResource(
-                            if (preset.favourite) R.string.presets_unfavourite else R.string.presets_favourite,
-                        ),
-                        icon = PhosphorRegular.Star,
-                        onClick = {
-                            actions.onPresetFavourite(preset.uuid, !preset.favourite)
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag(EditorTags.presetOption("favourite")),
+            }
+            if (preset.rowId != null) {
+                HfpsGroup {
+                    HfpsListRow(
+                        title = stringResource(R.string.presets_delete),
+                        icon = PhosphorRegular.Trash,
+                        tone = RowTone.Danger,
+                        onClick = { page = PresetPage.DELETE },
+                        modifier = Modifier.testTag(EditorTags.presetOption("delete")),
                     )
-                    if (preset.origin.editable) {
-                        RevealListRow(
-                            title = stringResource(R.string.presets_smart),
-                            subtitle = stringResource(R.string.presets_smart_detail),
-                            icon = PhosphorRegular.MagicWand,
-                            onClick = { smartEditing = true },
-                            modifier = Modifier.testTag(EditorTags.presetOption("smart")),
-                        )
-                        if (preset.preset.smart != null) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_smart_remove),
-                                icon = PhosphorRegular.MagicWand,
-                                onClick = {
-                                    actions.onSetPresetSmart(preset.uuid, emptySet())
-                                    onDismiss()
-                                },
-                                modifier = Modifier.testTag(EditorTags.presetOption("smart-remove")),
-                            )
-                        }
-                        RevealListRow(
-                            title = stringResource(R.string.presets_rename),
-                            icon = PhosphorRegular.PencilSimple,
-                            onClick = { renaming = true },
-                            modifier = Modifier.testTag(EditorTags.presetOption("rename")),
-                        )
-                    }
-                    RevealListRow(
-                        title = stringResource(R.string.presets_duplicate),
-                        icon = PhosphorRegular.Copy,
-                        onClick = {
-                            actions.onDuplicatePreset(preset.uuid, copyName)
-                            onDismiss()
-                        },
-                        modifier = Modifier.testTag(EditorTags.presetOption("duplicate")),
-                    )
-                    if (preset.rowId != null && index > 0) {
-                        RevealListRow(
-                            title = stringResource(R.string.presets_move_earlier),
-                            icon = PhosphorRegular.CaretLeft,
-                            onClick = { actions.onShiftPreset(preset.uuid, -1) },
-                        )
-                    }
-                    if (preset.rowId != null && group != null && index in 0 until group.presets.lastIndex) {
-                        RevealListRow(
-                            title = stringResource(R.string.presets_move_later),
-                            icon = PhosphorRegular.CaretRight,
-                            onClick = { actions.onShiftPreset(preset.uuid, 1) },
-                        )
-                    }
-                    if (preset.origin.editable) {
-                        for (target in library.userGroups.filter { it.uuid != preset.groupUuid && it.rowId != null }) {
-                            RevealListRow(
-                                title = stringResource(R.string.presets_move_to, groupName(target)),
-                                icon = PhosphorRegular.Folder,
-                                onClick = {
-                                    actions.onMovePreset(preset.uuid, checkNotNull(target.rowId))
-                                    onDismiss()
-                                },
-                            )
-                        }
-                    }
-                    RevealListRow(
-                        title = stringResource(R.string.presets_export),
-                        icon = PhosphorRegular.Export,
-                        onClick = { exporter.launch("${preset.name}.${PresetFiles.EXTENSION}") },
-                        modifier = Modifier.testTag(EditorTags.presetOption("export")),
-                    )
-                    if (preset.rowId != null) {
-                        RevealListRow(
-                            title = stringResource(R.string.presets_delete),
-                            icon = PhosphorRegular.Trash,
-                            onClick = { confirmDelete = true },
-                            modifier = Modifier.testTag(EditorTags.presetOption("delete")),
-                        )
-                    }
                 }
             }
+        }
+
+        PresetPage.RENAME -> NameSheet(
+            title = stringResource(R.string.presets_rename),
+            initial = preset.name,
+            confirm = stringResource(R.string.presets_save),
+            tag = EditorTags.PRESET_NAME,
+            maxLength = PresetLimits.NAME,
+            onConfirm = { actions.onRenamePreset(preset.uuid, it) },
+            onDismiss = onDismiss,
+        )
+
+        PresetPage.SMART -> SmartChooser(
+            initial = preset.preset.smartRules?.kinds.orEmpty(),
+            onSave = {
+                onDismiss()
+                actions.onSetPresetSmart(preset.uuid, it)
+            },
+            onDismiss = onDismiss,
+        )
+
+        PresetPage.DELETE -> DeleteSheet(
+            title = stringResource(R.string.presets_delete_confirm, preset.name),
+            detail = stringResource(R.string.presets_delete_detail),
+            confirm = stringResource(R.string.presets_delete),
+            tag = EditorTags.presetOption("confirm"),
+            onConfirm = { actions.onDeletePreset(preset.uuid) },
+            onDismiss = onDismiss,
+        )
+    }
+}
+
+/** What the preset is: favourite, its smart corrections, its name, a copy of it. */
+@Suppress("LongMethod")
+@Composable
+private fun PresetOptions(
+    preset: LibraryPreset,
+    actions: EditorActions,
+    onDismiss: () -> Unit,
+    onPage: (PresetPage) -> Unit,
+) {
+    val copyName = stringResource(R.string.presets_duplicate_name, preset.name)
+    HfpsGroup {
+        HfpsListRow(
+            title = stringResource(
+                if (preset.favourite) R.string.presets_unfavourite else R.string.presets_favourite,
+            ),
+            icon = PhosphorRegular.Star,
+            onClick = {
+                actions.onPresetFavourite(preset.uuid, !preset.favourite)
+                onDismiss()
+            },
+            modifier = Modifier.testTag(EditorTags.presetOption("favourite")),
+        )
+        if (preset.origin.editable) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_smart),
+                subtitle = stringResource(R.string.presets_smart_detail),
+                icon = PhosphorRegular.MagicWand,
+                onClick = { onPage(PresetPage.SMART) },
+                modifier = Modifier.testTag(EditorTags.presetOption("smart")),
+            )
+            if (preset.preset.smart != null) {
+                HfpsListRow(
+                    title = stringResource(R.string.presets_smart_remove),
+                    icon = PhosphorRegular.MagicWand,
+                    onClick = {
+                        actions.onSetPresetSmart(preset.uuid, emptySet())
+                        onDismiss()
+                    },
+                    modifier = Modifier.testTag(EditorTags.presetOption("smart-remove")),
+                )
+            }
+            HfpsListRow(
+                title = stringResource(R.string.presets_rename),
+                icon = PhosphorRegular.PencilSimple,
+                onClick = { onPage(PresetPage.RENAME) },
+                modifier = Modifier.testTag(EditorTags.presetOption("rename")),
+            )
+        }
+        HfpsListRow(
+            title = stringResource(R.string.presets_duplicate),
+            icon = PhosphorRegular.Copy,
+            onClick = {
+                actions.onDuplicatePreset(preset.uuid, copyName)
+                onDismiss()
+            },
+            modifier = Modifier.testTag(EditorTags.presetOption("duplicate")),
+        )
+    }
+}
+
+/** Where the preset is: its place in the group, and the other groups it can go to. */
+@Composable
+private fun PresetPlaces(
+    preset: LibraryPreset,
+    library: PresetLibrary,
+    actions: EditorActions,
+    onDismiss: () -> Unit,
+) {
+    val group = library.groups.firstOrNull { it.uuid == preset.groupUuid }
+    val index = group?.presets?.indexOfFirst { it.uuid == preset.uuid } ?: -1
+    val earlier = preset.rowId != null && index > 0
+    val later = preset.rowId != null && group != null && index in 0 until group.presets.lastIndex
+    val targets = library.userGroups.filter {
+        preset.origin.editable && it.uuid != preset.groupUuid && it.rowId != null
+    }
+    if (!earlier && !later && targets.isEmpty()) return
+    HfpsGroup {
+        if (earlier) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_move_earlier),
+                icon = PhosphorRegular.CaretLeft,
+                onClick = { actions.onShiftPreset(preset.uuid, -1) },
+            )
+        }
+        if (later) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_move_later),
+                icon = PhosphorRegular.CaretRight,
+                onClick = { actions.onShiftPreset(preset.uuid, 1) },
+            )
+        }
+        for (target in targets) {
+            HfpsListRow(
+                title = stringResource(R.string.presets_move_to, groupName(target)),
+                icon = PhosphorRegular.Folder,
+                onClick = {
+                    actions.onMovePreset(preset.uuid, checkNotNull(target.rowId))
+                    onDismiss()
+                },
+            )
         }
     }
 }
@@ -518,20 +543,29 @@ internal fun PresetOptionsSheet(
  * drops the style's own values for what the corrections set (exposure, tone, white balance, vibrance).
  */
 @Composable
-private fun SmartChooser(initial: Set<SmartRules.Kind>, onSave: (Set<SmartRules.Kind>) -> Unit, onCancel: () -> Unit) {
+private fun SmartChooser(initial: Set<SmartRules.Kind>, onSave: (Set<SmartRules.Kind>) -> Unit, onDismiss: () -> Unit) {
     var checked by remember { mutableStateOf(initial.ifEmpty { DEFAULT_SMART }) }
-    RevealChecklist(
+    EditorSheet(
+        onDismissRequest = onDismiss,
         title = stringResource(R.string.presets_smart_title),
-        allLabel = stringResource(R.string.presets_include_all),
-        items = SmartRules.Kind.entries.map { ChecklistItem(it, stringResource(smartName(it))) },
-        checked = checked,
-        onCheckedChange = { checked = it },
-        confirm = stringResource(R.string.presets_save),
-        cancel = stringResource(R.string.presets_cancel),
-        onConfirm = { onSave(checked) },
-        onCancel = onCancel,
-        tagPrefix = EditorTags.PRESET_SMART,
-    )
+        actions = {
+            SecondaryButton(stringResource(R.string.presets_cancel), onDismiss)
+            PrimaryButton(
+                text = stringResource(R.string.presets_save),
+                onClick = { onSave(checked) },
+                enabled = checked.isNotEmpty(),
+                modifier = Modifier.testTag("${EditorTags.PRESET_SMART}-confirm"),
+            )
+        },
+    ) {
+        HfpsChecklist(
+            allLabel = stringResource(R.string.presets_include_all),
+            items = SmartRules.Kind.entries.map { ChecklistItem(it, stringResource(smartName(it))) },
+            checked = checked,
+            onCheckedChange = { checked = it },
+            tagPrefix = EditorTags.PRESET_SMART,
+        )
+    }
 }
 
 /** Every correction but straighten (a tilt may be wanted): what "Smart corrections" starts with. */
@@ -547,77 +581,70 @@ private fun smartName(kind: SmartRules.Kind): Int = when (kind) {
 
 /** Exporting a user group as a pack: the author and the licence shown to importers, then the file. */
 @Composable
-private fun ExportGroup(group: LibraryGroup, actions: EditorActions, onDismiss: () -> Unit) {
-    Column {
-        var author by rememberSaveable { mutableStateOf("") }
-        val defaultLicence = stringResource(R.string.presets_export_licence_default)
-        var licence by rememberSaveable { mutableStateOf(defaultLicence) }
-        val rowId = checkNotNull(group.rowId)
-        val exporter =
-            rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PresetPacks.MIME)) { uri ->
-                uri?.let { actions.onExportPresetGroup(rowId, it, author, licence.ifBlank { defaultLicence }) }
-                onDismiss()
-            }
-        val name = groupName(group)
-        Eyebrow(stringResource(R.string.presets_export_group), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        PresetTextField(stringResource(R.string.presets_export_author), author, { author = it }, "preset-export-author")
-        PresetTextField(stringResource(R.string.presets_export_licence), licence, {
-            licence = it
-        }, "preset-export-licence")
-        Buttons(
-            confirm = stringResource(R.string.presets_export),
-            onConfirm = { exporter.launch("$name.${PresetPacks.EXTENSION}") },
-            onCancel = onDismiss,
+private fun ExportGroup(group: LibraryGroup, rowId: Long, actions: EditorActions, onDismiss: () -> Unit) {
+    var author by rememberSaveable { mutableStateOf("") }
+    val defaultLicence = stringResource(R.string.presets_export_licence_default)
+    var licence by rememberSaveable { mutableStateOf(defaultLicence) }
+    val exporter = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PresetPacks.MIME)) { uri ->
+        uri?.let { actions.onExportPresetGroup(rowId, it, author, licence.ifBlank { defaultLicence }) }
+        onDismiss()
+    }
+    val name = groupName(group)
+    EditorSheet(
+        onDismiss,
+        title = stringResource(R.string.presets_export_group),
+        actions = {
+            SecondaryButton(stringResource(R.string.presets_cancel), onDismiss)
+            PrimaryButton(stringResource(R.string.presets_export), {
+                exporter.launch("$name.${PresetPacks.EXTENSION}")
+            })
+        },
+    ) {
+        SheetTextField(
+            stringResource(R.string.presets_export_author),
+            author,
+            { author = it },
+            "preset-export-author",
+            PresetLimits.NAME,
+        )
+        SheetTextField(
+            stringResource(R.string.presets_export_licence),
+            licence,
+            { licence = it },
+            "preset-export-licence",
+            PresetLimits.NAME,
         )
     }
 }
 
-/** A pack's details: name, author, version, licence text and its link. */
+/** A pack's details: name, author, licence (its text under it) and its link. */
 @Composable
-private fun PackAbout(pack: PackInfo) {
-    Column {
-        val context = LocalContext.current
-        val c = RevealTheme.colors
-        Eyebrow(stringResource(R.string.presets_pack_info), Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(pack.name, style = RevealTheme.typography.title, color = c.foreground)
-            if (pack.author.isNotBlank()) {
-                Text(
-                    stringResource(R.string.presets_pack_by, pack.author),
-                    style = RevealTheme.typography.body,
-                    color = c.mutedForeground,
+private fun PackAbout(pack: PackInfo, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    EditorSheet(
+        onDismissRequest = onDismiss,
+        title = pack.name,
+        subtitle = pack.author.takeIf { it.isNotBlank() }?.let { stringResource(R.string.presets_pack_by, it) },
+    ) {
+        HfpsGroup {
+            HfpsListRow(
+                title = stringResource(R.string.presets_pack_licence, pack.licenceName),
+                subtitle = pack.licenceText.ifBlank { null },
+            )
+            pack.link?.let { link ->
+                HfpsListRow(
+                    title = stringResource(R.string.presets_pack_link),
+                    subtitle = link,
+                    mark = RowMark.External,
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, link.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                            )
+                        }
+                    },
                 )
             }
-            Text(
-                stringResource(R.string.presets_pack_licence, pack.licenceName),
-                style = RevealTheme.typography.body,
-                color = c.foreground,
-            )
-            if (pack.licenceText.isNotBlank()) {
-                Text(
-                    pack.licenceText,
-                    style = RevealTheme.typography.mono,
-                    color = c.mutedForeground,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(c.muted, RoundedCornerShape(8.dp))
-                        .padding(12.dp),
-                )
-            }
-        }
-        pack.link?.let { link ->
-            RevealListRow(
-                title = stringResource(R.string.presets_pack_link),
-                subtitle = link,
-                icon = PhosphorRegular.LinkSimple,
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, link.toUri()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                        )
-                    }
-                },
-            )
         }
     }
 }
@@ -658,51 +685,5 @@ internal fun TrialPackBanner(pack: PackInfo, onKeep: () -> Unit, onRemove: () ->
                 Modifier.testTag(EditorTags.PRESET_KEEP_PACK),
             )
         }
-    }
-}
-
-@Composable
-private fun NameEditor(title: String, initial: String, onDone: (String) -> Unit, onCancel: () -> Unit) {
-    Column {
-        var name by rememberSaveable { mutableStateOf(initial) }
-        Eyebrow(title, Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
-        PresetTextField(stringResource(R.string.presets_name), name, { name = it }, EditorTags.PRESET_NAME)
-        Buttons(
-            confirm = stringResource(R.string.presets_save),
-            onConfirm = { if (name.isNotBlank()) onDone(name) },
-            onCancel = onCancel,
-        )
-    }
-}
-
-@Composable
-private fun Confirm(text: String, confirm: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
-    Column {
-        Text(
-            text,
-            style = RevealTheme.typography.body,
-            color = RevealTheme.colors.foreground,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-        )
-        Buttons(confirm, onConfirm, onCancel, confirmModifier = Modifier.testTag(EditorTags.presetOption("confirm")))
-    }
-}
-
-@Composable
-private fun Buttons(
-    confirm: String,
-    onConfirm: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-    confirmModifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
-    ) {
-        GhostButton(stringResource(R.string.presets_cancel), onCancel)
-        PrimaryButton(confirm, onConfirm, confirmModifier)
     }
 }

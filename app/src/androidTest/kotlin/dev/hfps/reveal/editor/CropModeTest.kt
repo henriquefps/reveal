@@ -7,6 +7,7 @@ import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,7 +56,7 @@ class CropModeTest {
         assertThat(crop.left).isWithin(0.01f).of(0f)
         assertThat(committed.geometry.crop).isNull()
 
-        compose.onNodeWithTag(EditorTags.CROP_ROTATE_RIGHT).performClick()
+        compose.onNodeWithTag(EditorTags.CROP_ROTATE_RIGHT).performScrollTo().performClick()
         compose.waitForIdle()
         assertThat(working.geometry.rotate).isEqualTo(1)
 
@@ -81,8 +82,8 @@ class CropModeTest {
     @Test
     fun cancelRevertsEverythingDoneInTheMode() = withPhoto {
         openCrop()
-        compose.onNodeWithTag(EditorTags.CROP_ROTATE_LEFT).performClick()
-        compose.onNodeWithTag(EditorTags.CROP_FLIP_H).performClick()
+        compose.onNodeWithTag(EditorTags.CROP_ROTATE_LEFT).performScrollTo().performClick()
+        compose.onNodeWithTag(EditorTags.CROP_FLIP_H).performScrollTo().performClick()
         compose.waitForIdle()
         assertThat(working.geometry.rotate).isEqualTo(3)
         assertThat(working.geometry.flipH).isTrue()

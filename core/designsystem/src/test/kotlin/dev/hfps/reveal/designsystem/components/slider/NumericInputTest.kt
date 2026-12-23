@@ -10,7 +10,7 @@ class NumericInputTest {
     @Test
     fun formatUsesTheLocaleSeparatorAndAPlainMinus() {
         assertThat(NumericInput.format(0.7f, 2, Locale.US)).isEqualTo("0.70")
-        assertThat(NumericInput.format(-0.7f, 2, ptBr)).isEqualTo("-0,70")
+        assertThat(NumericInput.format(-0.7f, 2, ptBr)).isEqualTo("−0,70")
         assertThat(NumericInput.format(-0.001f, 2, ptBr)).isEqualTo("0,00")
         assertThat(NumericInput.format(5600f, 0, ptBr)).isEqualTo("5600")
     }

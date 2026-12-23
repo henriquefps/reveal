@@ -42,7 +42,7 @@ class MaskLabTest {
                 compose.waitUntilAtLeastOneExists(hasTestTag(EditorTags.DEVELOPED), TIMEOUT_MS)
                 compose.onNodeWithTag(EditorTags.MORE).performClick()
                 compose.waitUntilExactlyOneExists(hasTestTag(EditorTags.MENU_MASK_LAB), TIMEOUT_MS)
-                compose.onNodeWithTag(EditorTags.MENU_MASK_LAB).performClick()
+                compose.onNodeWithTag(EditorTags.MENU_MASK_LAB).performScrollTo().performClick()
                 compose.waitUntilExactlyOneExists(hasTestTag("mask-lab-overlay"), TIMEOUT_MS)
 
                 // The default choice: the automatic subject (MagicTouch at the saliency peaks).

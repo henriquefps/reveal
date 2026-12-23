@@ -33,11 +33,11 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 
 ```
 ┌──────────────────────────────────────┐
-│ ←   DSC01234.ARW    ↶  ↷  ◐  ⋯  [Export] │  top bar 56dp: back, file name (13sp mono, ellipsised),
-├──────────────────────────────────────┤      undo, redo, before/after, more, primary Export
+│ ←  DSC01234     ↶   ↷   ⋯   [Export] │  top bar 56dp: back, file name (13sp mono), undo, redo,
+├──────────────────────────────────────┤      more, the labelled Export
+│ [histogram]              [◐ Compare] │  canvas: fit, neutral surround, pinch/double-tap zoom;
+│              PHOTO                   │  hold = original; tap = hide UI
 │                                      │
-│              PHOTO                   │  canvas: fit, neutral surround, pinch/double-tap zoom;
-│      (histogram, top-left, toggle)   │  hold = original; tap = hide UI
 │                                      │
 ├──────────────────────────────────────┤
 │ ╭──────────────────────────────────╮ │  panel card (bottom sheet with 3 snaps:
@@ -47,8 +47,8 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 │ │ Highlights          ●─────── −64 │ │
 │ │ …                                │ │
 │ ╰──────────────────────────────────╯ │
-│ Presets Auto Crop Light Colour Effects│  tool strip: horizontally scrolling icon + label,
-│ Detail Optics Masks Heal             │  active = primary colour + filled icon
+│ Presets Auto Crop Light Colour Eff|  │  tool strip: horizontally scrolling icon + label, the last
+│                                      │  one cut in half; active = primary colour + filled icon
 └──────────────────────────────────────┘
 ```
 
@@ -59,14 +59,28 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 - The panel title row: eyebrow name, a panel-level Auto where meaningful, reset (⟲). Sub-sections
   (e.g. Tone curve inside Light, Colour mixer inside Colour) are rows that open a sub-panel with a
   back arrow, not long scrolls.
-- Crop, Masks and Heal are **modes**: entering one swaps the tool strip for that mode's own controls
-  (aspect chips + straighten dial for crop; mask list + "+" for masks; heal/clone + size for heal)
-  and a "Done" check; the canvas shows the mode's overlays.
+- **What gives way in the top bar** (docs/adr/0028 C): the controls keep their size and Export its word. The name loses
+  its extension first, then the middle of a long stem; where not even eight characters fit (a large font) the bar has no
+  name. The ⋯ sheet always has it whole, as its title. In a mode, Export is neutral: Done is the one primary button.
+- **⋯** is one sheet (a centred dialog on tablets): History; Versions (Save snapshot, Create virtual copy); Edits (Copy,
+  Paste, Previous, the resets); View (Compare, Histogram, clipping, and the Filmstrip on tablets). An action with nothing
+  to act on is not listed; the view's switches leave the sheet open.
+- **The tool strip shows that there is more**: when the tools do not all fit, they get the little extra room that cuts
+  the last visible one, in every language and font size; labels take two lines before a word is cut. The active tool is scrolled into view with part of its
+  neighbours. The same strip holds the actions of Crop, Heal and a mask.
+- Crop and Heal are **modes**: entering one swaps the tool strip for that mode's own controls (straighten dial, aspect
+  chips and labelled actions for crop; kind, size and labelled actions for heal) above **Cancel** and **Done** in words;
+  the canvas shows the mode's overlays. Heal's hint shows until there is a spot.
+- **Numbers** are in the app's language (`+0,70` in Portuguese) with a real minus sign: sliders, the numeric sheet, the
+  history and the tooltips.
+- **Sheets** (presets, mask chooser, paste, snapshots, a slider's number) are `HfpsBottomSheet`s: title, groups of rows,
+  actions at the end. What deletes is alone in the last group, in red, and confirmed in a sheet. Paste lists the groups
+  that carry a change; the others are under one row that says pasting resets them and names the ticked ones.
 
 ## Landscape and tablets
 
 - **Landscape phone:** photo on the left, panel as a right column (360dp), tool rail vertical on the
-  far right; top bar collapses to icons.
+  far right; the same top bar.
 - **Tablet / foldable unfolded (≥ 840dp):** in landscape, photo centre, panel right (320-560dp,
   resizable, 400dp by default) and the tool rail; in portrait and on a foldable's almost square inner
   screen, the photo takes the whole width and the panel is docked at the bottom (full width, its top
@@ -95,9 +109,10 @@ slightly lighter than the surround, with the hfps hairline border and radius.
 - **Masks** (as built in M4/B, docs/adr/0022 "M4/B (editor)"): a panel, not a mode (the tool strip
   stays). At its top the masks as a row of coverage thumbnails and "+" (an empty panel lists the
   choices: Subject, Sky, Background, People and its parts; linear, radial, brush; colour and
-  luminance range). The selected mask: name (tap to rename), eye, overlay toggle, ⋯ (rename,
-  duplicate, invert, move, delete); Amount; its parts (type, how each combines, invert, remove;
-  Add / Subtract / Intersect another); the selected part's controls; the local sliders grouped
+  luminance range). The selected mask: what its AI is doing (looking, or failed with "Try again"); the
+  labelled Show mask, Hide effect and Invert with ⋯ (rename, duplicate, invert, move, delete); Amount;
+  its parts (type and state; with several, each has ⋯ to invert or remove it, and the selected one how
+  it combines; Add / Subtract / Intersect another); the selected part's controls; the local sliders grouped
   Light, Colour, Effects, Detail; "Reset this mask's adjustments". On the photo: gradient handles
   (pin, lines, radii, rotation knob, feather), the brush cursor, the eyedropper and subject taps,
   all following crop, rotation and zoom. Brush: size/feather/flow/density sliders, Paint/Erase,
@@ -106,7 +121,11 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   dragging, or always with the toggle / `O`. Brush size by `[` `]` (pinch stays zoom).
 - **Presets:** horizontal groups of large thumbnails rendered with the current photo, strength slider
   below the selected one, long-press for edit/rename/delete/favourite.
-- **Before/after:** hold the ◐ button or the photo; long-press ◐ for split / side-by-side modes.
+- **Before/after:** Compare ◐ on the photo's top corner, opposite the histogram: hold it (or the photo) for the original,
+  tap it for the last compare view. The views (split, side by side) are in ⋯ › Compare. "Before" and "After" are a pair:
+  on one line under the button for sides left and right, one above the other for top and bottom. Where its word does not
+  fit beside the histogram the button is its icon. While cropping, the frame's handles own the corners and Compare, only
+  held there, is at the end of the Crop | Transform row. It hides under the eyedropper's and the targeted hint.
 
 ## Library and other screens
 

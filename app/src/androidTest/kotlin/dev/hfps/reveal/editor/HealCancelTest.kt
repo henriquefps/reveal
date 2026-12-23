@@ -169,10 +169,15 @@ class HealCancelTest {
         .map { it.name }
         .toSet()
 
+    /** What the heal threads still alive are doing, for a failure's message. */
+    private fun healStacks(): String = Thread.getAllStackTraces()
+        .filterKeys { it.name.startsWith("reveal-heal-") }
+        .entries.joinToString("\n") { (thread, stack) -> "${thread.name}: ${stack.take(STACK).joinToString(" < ")}" }
+
     private fun waitFor(what: String, check: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_MS)
         while (!check()) {
-            check(System.nanoTime() < deadline) { "timed out waiting for $what" }
+            check(System.nanoTime() < deadline) { "timed out waiting for $what\n${healStacks()}" }
             Thread.sleep(POLL_MS)
         }
     }
@@ -195,6 +200,7 @@ class HealCancelTest {
         const val TIMEOUT_MS = 30_000L
         const val RAW_TIMEOUT_MS = 90_000L
         const val STOP_MS = 20_000L
+        const val STACK = 12
         const val POLL_MS = 50L
         const val MB = 1024 * 1024
         const val HEAP_SLACK = 16L * MB

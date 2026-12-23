@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -33,7 +34,6 @@ import dev.hfps.reveal.feature.editor.EditorTags
 import dev.hfps.reveal.feature.editor.R
 import dev.hfps.reveal.pipeline.gl.ClippingWarnings
 import dev.hfps.reveal.pipeline.gl.Histogram
-import java.util.Locale
 
 /**
  * The live histogram (RGB + luminance) over the top-left of the photo. Its two top corners are the clipping
@@ -109,7 +109,7 @@ private fun ClipCorner(
     modifier: Modifier = Modifier,
 ) {
     val muted = RevealTheme.colors.mutedForeground
-    val percent = String.format(Locale.ROOT, "%.1f %%", share * PERCENT)
+    val percent = String.format(LocalConfiguration.current.locales[0], "%.1f %%", share * PERCENT)
     Box(
         modifier = modifier
             .size(CORNER_TARGET)
@@ -172,7 +172,7 @@ private const val LUMA_ALPHA = 0.35f
 private const val RGB_ALPHA = 0.55f
 private const val CLIPPED_SHARE = 0.001f
 private const val PERCENT = 100f
-private val HISTOGRAM_WIDTH = 168.dp
+internal val HISTOGRAM_WIDTH = 168.dp
 private val HISTOGRAM_HEIGHT = 88.dp
 private val CORNER_TARGET = 48.dp
 private val CORNER_MARK = 12.dp

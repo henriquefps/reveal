@@ -35,7 +35,7 @@ import org.junit.runner.RunWith
  * The M1 editor on the real open flow (a synthetic JPEG through `ACTION_VIEW`, so it runs on any emulator): the
  * slider's relative drag, double-tap reset and numeric entry change the recipe (its value label) and the rendered
  * frame (screen pixels of the photo), the histogram updates, the clipping overlay shows, and holding ◐ shows the
- * original. Locale-independent: test tags and `ValueFormat` labels only.
+ * original. Locale-independent: test tags and values with a decimal point only.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -45,11 +45,11 @@ class EditorInteractionTest {
 
     private val exposure get() = compose.onNodeWithTag(EditorTags.EXPOSURE)
 
-    /** The exposure value label (`ValueFormat`, locale-independent): the first part of the row's state description. */
+    /** The exposure value with a decimal point, whatever the language: the start of the row's state description. */
     private val exposureValue: String
         get() = exposure.fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
             .orEmpty()
-            .substringBefore(", ")
+            .substringBefore(", ").replace(',', '.')
 
     @Test
     fun sliderDragDoubleTapAndNumericEntryDriveTheRecipeAndTheFrame() = withPhoto {
@@ -125,7 +125,7 @@ class EditorInteractionTest {
 
         val compare = compose.onNodeWithTag(EditorTags.COMPARE)
         compare.performTouchInput { down(center) }
-        // Past a tap, short of the long press: a peek (the Compose clock does not follow real sleeps).
+        // Past a tap: a look at the original (the Compose clock does not follow real sleeps).
         compose.mainClock.advanceTimeBy(HOLD_MS)
         compose.waitForIdle()
         val held = settledLuma()

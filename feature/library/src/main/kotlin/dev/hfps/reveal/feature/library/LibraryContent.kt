@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -509,6 +510,9 @@ private fun GridPane(
     contentPadding: PaddingValues,
     onGridDraw: (Int) -> Unit,
 ) {
+    // Reads the state where the chips are drawn: other updates (sync, counts) must not recompose the grid.
+    val current by rememberUpdatedState(state)
+    val chips: @Composable () -> Unit = remember(actions) { { FilterChips(current, actions) } }
     // The narrowed-to folder's banner; on the unfiltered home, the folder being indexed.
     val banner = state.currentSource ?: state.sources.firstOrNull { it.indexing != null }.takeIf { !state.recent }
     Column(Modifier.fillMaxSize()) {
@@ -535,7 +539,7 @@ private fun GridPane(
                     onDraw = onGridDraw,
                     dateIndex = state.dateIndex,
                     onMonthClick = { actions.onDateJumpOpen(true) },
-                    filters = { FilterChips(state, actions) },
+                    filters = chips,
                 )
             }
         }

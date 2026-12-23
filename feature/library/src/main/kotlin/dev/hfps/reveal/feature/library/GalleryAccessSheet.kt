@@ -2,21 +2,11 @@
 
 package dev.hfps.reveal.feature.library
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import dev.hfps.reveal.designsystem.components.GhostButton
-import dev.hfps.reveal.designsystem.components.PrimaryButton
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
-import dev.hfps.reveal.designsystem.theme.RevealTheme
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 
 /** Test tags of the gallery access offer. */
 object GalleryAccessTags {
@@ -39,57 +29,32 @@ enum class GalleryOffer {
  * says which (and its text). Allowing opens the system's permission dialog; "Not now" is remembered, and Settings can
  * turn it on later. Shown by the library, and by the app over the editor for a single photo from Hoard.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun GalleryAccessSheet(offer: GalleryOffer, partial: Boolean, onAllow: () -> Unit, onDecline: () -> Unit) {
-    RevealBottomSheet(onDismissRequest = onDecline) {
-        GalleryAccessContent(onAllow, onDecline, offer = offer, partial = partial)
-    }
-}
-
-@Composable
-fun GalleryAccessContent(
+fun GalleryAccessSheet(
+    offer: GalleryOffer,
+    partial: Boolean,
     onAllow: () -> Unit,
     onDecline: () -> Unit,
     modifier: Modifier = Modifier,
-    offer: GalleryOffer = GalleryOffer.SHARED,
-    partial: Boolean = false,
 ) {
     val hoard = offer == GalleryOffer.HOARD
-    Column(
-        modifier = modifier.fillMaxWidth().padding(
-            horizontal = 20.dp,
-            vertical = 8.dp,
-        ).testTag(GalleryAccessTags.SHEET),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(
-            stringResource(
-                if (hoard) R.string.library_gallery_access_hoard_title else R.string.library_gallery_access_title,
-            ),
-            style = RevealTheme.typography.title,
-            color = RevealTheme.colors.foreground,
-        )
-        Text(
-            stringResource(
-                when {
-                    !hoard -> R.string.library_gallery_access_body
-                    partial -> R.string.library_gallery_access_hoard_body_partial
-                    else -> R.string.library_gallery_access_hoard_body
-                },
-            ),
-            style = RevealTheme.typography.body,
-            color = RevealTheme.colors.mutedForeground,
-        )
-        PrimaryButton(
-            text = stringResource(R.string.library_gallery_access_allow),
-            onClick = onAllow,
-            modifier = Modifier.fillMaxWidth().testTag(GalleryAccessTags.ALLOW),
-        )
-        GhostButton(
-            text = stringResource(R.string.library_gallery_access_decline),
-            onClick = onDecline,
-            modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).testTag(GalleryAccessTags.DECLINE),
-        )
-    }
+    HfpsConfirmSheet(
+        title = stringResource(
+            if (hoard) R.string.library_gallery_access_hoard_title else R.string.library_gallery_access_title,
+        ),
+        body = stringResource(
+            when {
+                !hoard -> R.string.library_gallery_access_body
+                partial -> R.string.library_gallery_access_hoard_body_partial
+                else -> R.string.library_gallery_access_hoard_body
+            },
+        ),
+        confirmLabel = stringResource(R.string.library_gallery_access_allow),
+        cancelLabel = stringResource(R.string.library_gallery_access_decline),
+        onConfirm = onAllow,
+        onDismiss = onDecline,
+        modifier = modifier.testTag(GalleryAccessTags.SHEET),
+        confirmModifier = Modifier.testTag(GalleryAccessTags.ALLOW),
+        cancelModifier = Modifier.testTag(GalleryAccessTags.DECLINE),
+    )
 }

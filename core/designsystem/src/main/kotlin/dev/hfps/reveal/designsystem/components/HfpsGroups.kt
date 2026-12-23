@@ -126,6 +126,7 @@ fun HfpsGroup(
             title != null -> Eyebrow(
                 title,
                 Modifier.padding(start = RowPadding, end = RowPadding, top = 20.dp, bottom = 6.dp),
+                maxLines = 2,
             )
 
             else -> Spacer(Modifier.height(16.dp))

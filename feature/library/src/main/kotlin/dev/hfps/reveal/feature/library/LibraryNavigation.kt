@@ -7,6 +7,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -30,11 +31,12 @@ import dev.hfps.reveal.data.handoff.GalleryAccess
 import dev.hfps.reveal.data.library.XmpDestination
 import dev.hfps.reveal.data.model.PhotoListCodec
 import dev.hfps.reveal.data.thumb.ThumbnailRepository
+import dev.hfps.reveal.designsystem.components.WaitForSheets
 import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.feature.export.ui.ExportRequest
 import dev.hfps.reveal.feature.export.ui.ExportSheetHost
 import dev.hfps.reveal.feature.library.presets.ApplyPresetSheet
-import dev.hfps.reveal.feature.library.viewer.DeleteCopiesDialog
+import dev.hfps.reveal.feature.library.viewer.DeleteCopiesSheet
 import dev.hfps.reveal.feature.library.viewer.ViewerScreen
 import dev.hfps.reveal.feature.library.xmpexport.XmpExportSheet
 import kotlinx.coroutines.flow.Flow
@@ -106,7 +108,7 @@ fun NavGraphBuilder.libraryScreens(
 }
 
 /** The library screen with its ViewModel, pickers, messages and back handling. */
-@Suppress("LongMethod")
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun LibraryScreen(
     onOpen: (PhotoRow, LibraryUiState) -> Unit,
@@ -153,6 +155,8 @@ fun LibraryScreen(
             onRate = viewModel::rate,
             onFlag = viewModel::flag,
             onRemovePhotos = viewModel::removeSelected,
+            onRemovePhotosConfirm = viewModel::confirmRemovePhotos,
+            onRemovePhotosDismiss = viewModel::dismissRemovePhotos,
             onCopyEdits = viewModel::copyEdits,
             onPasteEdits = viewModel::openPaste,
             onPasteGroups = viewModel::setPasteGroups,
@@ -160,6 +164,8 @@ fun LibraryScreen(
             onPasteDismiss = viewModel::dismissPaste,
             onResetEdits = viewModel::resetEdits,
             onDeleteConflictCopies = viewModel::deleteConflictCopies,
+            onDeleteConflictsConfirm = viewModel::confirmDeleteConflicts,
+            onDeleteConflictsDismiss = viewModel::dismissDeleteConflicts,
             onCreateCopies = { viewModel.createCopies(copyNamer(context)) },
             onDeleteCopies = viewModel::deleteCopies,
             onDeleteCopiesConfirm = viewModel::confirmDeleteCopies,
@@ -203,21 +209,24 @@ fun LibraryScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
     val galleryPartial by viewModel.galleryPartial.collectAsStateWithLifecycle()
     galleryOffer?.let { offer ->
-        GalleryAccessSheet(
-            offer = offer,
-            partial = galleryPartial,
-            onAllow = {
-                galleryAskedBy = offer
-                galleryPermission.launch(GalleryAccess.permissions())
-            },
-            onDecline = { viewModel.declineGalleryAccess(offer) },
-        )
+        WaitForSheets {
+            GalleryAccessSheet(
+                offer = offer,
+                partial = galleryPartial,
+                onAllow = {
+                    galleryAskedBy = offer
+                    galleryPermission.launch(GalleryAccess.permissions())
+                },
+                onDecline = { viewModel.declineGalleryAccess(offer) },
+            )
+        }
     }
     state.unavailableInfo?.let { info ->
         UnavailableSheet(
             info = info,
             onOpenApp = actions.onOpenSender,
             onGallery = {
+                actions.onUnavailableDismiss()
                 galleryAskedBy = null
                 galleryPermission.launch(GalleryAccess.permissions())
             },
@@ -227,15 +236,21 @@ fun LibraryScreen(
         )
     }
     state.forgetPrompt?.let { prompt ->
-        ForgetDialog(prompt, onConfirm = actions.onForgetConfirm, onDismiss = actions.onForgetDismiss)
+        ForgetSheet(prompt, onConfirm = actions.onForgetConfirm, onDismiss = actions.onForgetDismiss)
     }
     state.deleteCopiesPrompt?.let { copies ->
-        DeleteCopiesDialog(
+        DeleteCopiesSheet(
             count = copies.size,
             name = null,
             onConfirm = actions.onDeleteCopiesConfirm,
             onDismiss = actions.onDeleteCopiesDismiss,
         )
+    }
+    state.removePhotosPrompt?.let { ids ->
+        RemovePhotosSheet(ids.size, actions.onRemovePhotosConfirm, actions.onRemovePhotosDismiss)
+    }
+    state.deleteConflictsPrompt?.let { copies ->
+        DeleteConflictsSheet(copies.size, actions.onDeleteConflictsConfirm, actions.onDeleteConflictsDismiss)
     }
     state.conflictChoice?.let { choice ->
         ConflictSheet(
@@ -247,22 +262,24 @@ fun LibraryScreen(
             onDismiss = actions.onConflictDismiss,
         )
     }
-    ServerViewDialogs(state, actions)
+    ServerViewSheets(state, actions)
     XmpExportHost(
         state.xmpExport,
         onRun = { viewModel.runXmpExport(context, it) },
         onDismiss = viewModel::dismissXmpExport,
     )
     if (choosingPreset) {
-        ApplyPresetSheet(
-            library = presetLibrary,
-            count = state.selected.size,
-            onApply = { uuid, strength ->
-                choosingPreset = false
-                viewModel.applyPreset(context, uuid, strength)
-            },
-            onDismiss = { choosingPreset = false },
-        )
+        key(state.selected) {
+            ApplyPresetSheet(
+                library = presetLibrary,
+                count = state.selected.size,
+                onApply = { uuid, strength ->
+                    choosingPreset = false
+                    viewModel.applyPreset(context, uuid, strength)
+                },
+                onDismiss = { choosingPreset = false },
+            )
+        }
     }
     BackHandler(enabled = state.selecting) { viewModel.setSelected(emptySet()) }
     val photos = state.tab == LibraryTab.Photos
@@ -309,6 +326,7 @@ fun XmpExportHost(sheet: XmpExportSheetState?, onRun: (XmpDestination) -> Unit, 
                 picker.launch(null)
             },
             onDismiss = onDismiss,
+            wrongFolder = it.wrongFolder,
         )
     }
 }
@@ -333,6 +351,8 @@ private fun LibraryMessages(events: Flow<LibraryMessage>, onKeptTell: () -> Unit
 
                 LibraryMessage.AlreadyAdded -> resources.getString(R.string.library_add_folder_exists)
 
+                LibraryMessage.ConflictResolved -> resources.getString(R.string.conflict_already_resolved)
+
                 LibraryMessage.Copied -> resources.getString(R.string.library_edits_copied)
 
                 is LibraryMessage.Reset -> resources.getQuantityString(
@@ -346,8 +366,6 @@ private fun LibraryMessages(events: Flow<LibraryMessage>, onKeptTell: () -> Unit
                     message.count,
                     message.count,
                 )
-
-                LibraryMessage.XmpWrongFolder -> resources.getString(R.string.xmp_export_wrong_folder)
 
                 is LibraryMessage.PresetQueued -> resources.getQuantityString(
                     R.plurals.presets_batch_queued,

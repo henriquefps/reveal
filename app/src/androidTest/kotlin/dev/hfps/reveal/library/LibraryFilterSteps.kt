@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -13,15 +14,20 @@ import androidx.compose.ui.test.performScrollToIndex
 import dev.hfps.reveal.data.model.PhotoFilters
 import dev.hfps.reveal.data.model.PhotoListCodec
 import dev.hfps.reveal.feature.library.LibraryTags
+import dev.hfps.reveal.library.SheetSteps.closeSheet
 
 /**
  * Drives the library home's filters (FIX/L) the way the owner does: the chips' ×, the Filters button, the sheet's
- * choices, Done. Choices go by their `PhotoListCodec` token (test tags), so the steps work in any language.
+ * choices, back. Choices go by their `PhotoListCodec` token (test tags), so the steps work in any language.
  */
 @OptIn(ExperimentalTestApi::class)
 object LibraryFilterSteps {
-    /** Removes every active filter (their chips), then sets exactly [filters]' choices in the sheet. */
+    /** Goes to Photos, removes every active filter (their chips), then sets exactly [filters]' choices in the sheet. */
     fun ComposeTestRule.showOnly(filters: PhotoFilters, timeoutMs: Long = 20_000L) {
+        waitUntilAtLeastOneExists(hasTestTag(LibraryTags.PHOTOS), timeoutMs)
+        // Already there, the pill may be out of sight (scrolled down): only another destination needs the tap.
+        val elsewhere = hasTestTag(LibraryTags.PHOTOS) and isNotSelected()
+        if (onAllNodes(elsewhere).fetchSemanticsNodes().isNotEmpty()) onNodeWithTag(LibraryTags.PHOTOS).performClick()
         waitUntilAtLeastOneExists(hasTestTag(LibraryTags.FILTERS), timeoutMs)
         clearFilters(timeoutMs)
         if (filters.isEmpty) return
@@ -31,8 +37,7 @@ object LibraryFilterSteps {
             waitUntilAtLeastOneExists(hasTestTag(LibraryTags.filterChoice(token)), timeoutMs)
             onNodeWithTag(LibraryTags.filterChoice(token)).performScrollTo().performClick()
         }
-        onNodeWithTag(LibraryTags.FILTER_SHEET_DONE).performClick()
-        waitUntil(timeoutMs) { onAllNodes(hasTestTag(LibraryTags.FILTER_SHEET)).fetchSemanticsNodes().isEmpty() }
+        closeSheet(LibraryTags.FILTER_SHEET, timeoutMs)
         waitUntil(timeoutMs) { activeTokens().toSet() == tokens(filters).toSet() }
     }
 

@@ -1402,10 +1402,14 @@ class SyncStore(
     /**
      * "Keep this one" in the conflict chooser: keeping the main version deletes the copy; keeping the copy makes its
      * edit (recipe, history, cursor) the main version's, as a change of this device, then deletes the copy. Either way
-     * the copy's tombstone and the main version's new state go to the other devices with the next sync.
+     * the copy's tombstone and the main version's new state go to the other devices with the next sync. False, and
+     * nothing changes, when either version is gone: another device resolved the conflict while the chooser was open.
      */
-    suspend fun keep(pair: ConflictPair, keepCopy: Boolean) {
-        db.withTransaction {
+    suspend fun keep(pair: ConflictPair, keepCopy: Boolean): Boolean {
+        val kept = db.withTransaction {
+            if (listOf(pair.main, pair.copy).any { photos.photoIdOfVersion(it.versionId) == null }) {
+                return@withTransaction false
+            }
             if (keepCopy) {
                 val from = pair.copy.versionId
                 val into = pair.main.versionId
@@ -1437,8 +1441,10 @@ class SyncStore(
                 photos.setHasEdit(pair.photoId, edits.photoHasEdit(pair.photoId))
             }
             deleteVersion(pair.copy.versionId)
+            true
         }
-        RemoteEdits.announce(setOf(pair.main.versionId))
+        if (kept) RemoteEdits.announce(setOf(pair.main.versionId))
+        return kept
     }
 
     // ------------------------------------------------------------------ NAS files and lookups

@@ -10,6 +10,7 @@ import androidx.navigation.toRoute
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.hfps.image.format.PhotoMetadata
 import dev.hfps.reveal.data.db.PhotoEntity
+import dev.hfps.reveal.data.di.DataScope
 import dev.hfps.reveal.data.edit.CopySource
 import dev.hfps.reveal.data.edit.HistoryWriter
 import dev.hfps.reveal.data.edit.VersionInfo
@@ -31,10 +32,13 @@ import dev.hfps.reveal.feature.library.ViewerRoute
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.engine.ConflictSide
 import javax.inject.Inject
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -71,7 +75,7 @@ data class ViewerUiState(
     val loaded: Boolean = false,
     /** The explanation of an unavailable photo (FIX/U); null = closed. */
     val unavailable: UnavailableInfo? = null,
-    /** Asking before forgetting a photo that has edits. */
+    /** Asking before forgetting a photo. */
     val forgetPrompt: ForgetPrompt? = null,
     /** Bumped when access was re-checked, so the pages try their image again. */
     val reloads: Int = 0,
@@ -85,6 +89,10 @@ data class ViewerUiState(
     val jumpTo: Int? = null,
 ) {
     val ids: List<Long> get() = pages.map { it.photoId }
+
+    /** One of the state's sheets is open: the information waits for its turn. */
+    val sheetOpen: Boolean
+        get() = unavailable != null || forgetPrompt != null || conflict != null || versions != null
 }
 
 /**
@@ -101,11 +109,23 @@ class ViewerViewModel @Inject constructor(
     private val sync: SyncRepository,
     private val writer: HistoryWriter,
     private val versions: VersionRepository,
+    @DataScope appScope: CoroutineScope,
 ) : ViewModel(),
     ViewerPages {
     private val route = savedState.toRoute<ViewerRoute>()
     private val _state = MutableStateFlow(ViewerUiState())
     val state: StateFlow<ViewerUiState> = _state.asStateFlow()
+
+    private val marks = PhotoMarks(
+        appScope,
+        setRating = { id, rating -> library.setRating(listOf(id), rating) },
+        setFlag = { id, flag -> library.setFlag(listOf(id), flag) },
+    )
+
+    private val notices = Channel<Unit>(Channel.BUFFERED)
+
+    /** The conflict on show was already resolved on another device: nothing changed. */
+    val alreadyResolved: Flow<Unit> = notices.receiveAsFlow()
 
     /** The grid's query (`PhotoListCodec`: view and filters), for the editor's filmstrip; `null` without one. */
     val strip: String? = PhotoListCodec.decode(route.query)?.let(PhotoListCodec::encode)
@@ -159,16 +179,15 @@ class ViewerViewModel @Inject constructor(
         }
     }
 
-    /** Deletes a virtual copy; its page leaves the viewer. */
+    /** Deletes a virtual copy; its page leaves the viewer, and the sheet closes. */
     fun deleteVersion(version: VersionInfo) {
         viewModelScope.launch {
             writer.flush()
             if (!versions.delete(version.id)) return@launch
             _state.update { s ->
                 val pages = s.pages.filter { it.versionId != version.id }
-                s.copy(pages = pages)
+                s.copy(pages = pages, versions = null)
             }
-            refreshVersions()
         }
     }
 
@@ -191,7 +210,8 @@ class ViewerViewModel @Inject constructor(
         return copy(pages = pages.toMutableList().apply { add(at, page) }, jumpTo = at)
     }
 
-    fun photo(id: Long): Flow<PhotoEntity?> = library.observePhoto(id)
+    /** The photo's row, with the marks just tapped. */
+    fun photo(id: Long): Flow<PhotoEntity?> = marks.over(id) { library.observePhoto(id) }
 
     override suspend fun display(id: Long, versionId: Long, longEdge: Int): DisplayImage? = runCatching {
         images.display(id, longEdge, versionId)
@@ -226,47 +246,41 @@ class ViewerViewModel @Inject constructor(
 
     fun openSender() {
         _state.value.unavailable?.let(unavailableHelper::openApp)
+        dismissUnavailable()
     }
 
     /** Re-checks access now: a photo readable again shows on its page. */
     fun tryAgain(id: Long) {
+        dismissUnavailable()
         viewModelScope.launch {
             library.recheckAccess(listOf(id), force = true)
-            _state.update { it.copy(unavailable = null, reloads = it.reloads + 1) }
+            _state.update { it.copy(reloads = it.reloads + 1) }
         }
     }
 
-    /** "Remove from Reveal": at once, or after asking when the photo has edits; [onDone] when it is gone. */
-    fun forget(id: Long, onDone: () -> Unit) {
+    /** "Remove from Reveal": asks, and says whether edits go too. */
+    fun forget(id: Long) {
         viewModelScope.launch {
-            if (library.editedCount(listOf(id)) == 0) {
-                library.forget(listOf(id))
-                _state.update { it.copy(unavailable = null) }
-                onDone()
-            } else {
-                _state.update { it.copy(unavailable = null, forgetPrompt = ForgetPrompt(listOf(id), 1)) }
-            }
+            val prompt = unavailableHelper.forgetPrompt(listOf(id))
+            _state.update { it.copy(unavailable = null, forgetPrompt = prompt) }
         }
     }
 
     fun confirmForget(onDone: () -> Unit) {
         val prompt = _state.value.forgetPrompt ?: return
+        // Gone before the work starts: a second tap finds nothing to confirm.
+        dismissForget()
         viewModelScope.launch {
             library.forget(prompt.ids)
-            _state.update { it.copy(forgetPrompt = null) }
             onDone()
         }
     }
 
     fun dismissForget() = _state.update { it.copy(forgetPrompt = null) }
 
-    fun rate(id: Long, rating: Int) {
-        viewModelScope.launch { library.setRating(listOf(id), rating) }
-    }
+    fun rate(id: Long, rating: Int) = marks.rate(id, rating)
 
-    fun flag(id: Long, flag: PickFlag) {
-        viewModelScope.launch { library.setFlag(listOf(id), flag) }
-    }
+    fun flag(id: Long, flag: PickFlag) = marks.flag(id, flag)
 
     /** True when [id] has a sync conflict copy (the "Resolve conflict" button). */
     suspend fun hasConflict(id: Long): Boolean = sync.conflictOfPhoto(id) != null
@@ -283,7 +297,7 @@ class ViewerViewModel @Inject constructor(
         _state.update { it.copy(conflict = null) }
         viewModelScope.launch {
             writer.flush()
-            sync.keep(choice.pair, keepCopy)
+            if (!sync.keep(choice.pair, keepCopy)) notices.send(Unit)
             _state.update { it.copy(conflictsResolved = it.conflictsResolved + 1, reloads = it.reloads + 1) }
         }
     }
@@ -293,7 +307,4 @@ class ViewerViewModel @Inject constructor(
     /** A conflict side's thumbnail (its own edit). */
     suspend fun conflictThumbnail(photoId: Long, side: ConflictSide): ImageBitmap? =
         thumbnails.thumbnail(photoId, side.versionId, side.editTime)?.asImageBitmap()
-
-    /** The version the editor opens for [id] (its first; a page knows its own version). */
-    suspend fun versionOf(id: Long): Long? = library.detail(id)?.versionId
 }

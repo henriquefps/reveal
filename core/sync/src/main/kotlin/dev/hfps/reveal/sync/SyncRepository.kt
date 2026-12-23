@@ -724,8 +724,8 @@ class SyncRepository(
     suspend fun conflictOfPhoto(photoId: Long): ConflictPair? =
         withContext(Dispatchers.IO) { store.conflictOfPhoto(photoId) }
 
-    /** "Keep this one": the other side goes here and, through sync, on every device. */
-    suspend fun keep(pair: ConflictPair, keepCopy: Boolean) = withContext(Dispatchers.IO) {
+    /** "Keep this one": the other side goes here and, through sync, on every device. False: already resolved. */
+    suspend fun keep(pair: ConflictPair, keepCopy: Boolean): Boolean = withContext(Dispatchers.IO) {
         store.keep(pair, keepCopy)
     }
 

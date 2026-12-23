@@ -79,8 +79,8 @@ in two weights. Decision: `scripts/icons/generate_icons.py` (Python 3, no depend
 `RevealScaffold` (top bar on `background` + ONE card, 8 dp side/bottom margins, 16 dp radius, hairline border,
 edge-to-edge insets via `safeDrawing`), `RevealTopBar` (56 dp, no bottom border), `RevealIconButton` (48 dp target,
 content description + long-press tooltip), `PrimaryButton`/`SecondaryButton`/`GhostButton` (44 dp min, 10 dp radius),
-`RevealChip`, `RevealListRow` (56 dp min), `Eyebrow` (`maxLines`), `RevealBottomSheet` (Material modal sheet with drag
-handle and hfps radius). Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `tween`s, so every change is interruptible).
+`RevealChip`, `Eyebrow` (`maxLines`). `RevealIconButton(selected)` is for one that says a state (a flag, a star): TalkBack
+says it too. Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `tween`s, so every change is interruptible).
 
 Hoard's shell pieces, under its names (ADR 0028 A):
 
@@ -89,9 +89,9 @@ Hoard's shell pieces, under its names (ADR 0028 A):
 - `HfpsNavigationPill` / `HfpsNavigationRail` over `HfpsDestination`s, on `HfpsFloatingSurface` (opaque `card`, hairline, soft
   shadow). Reveal's tabs are 12 dp from their edges with 6 dp between icon and label, so that three fit a phone.
 - `HfpsMenu` / `HfpsMenuItem`: a menu on `card` with a hairline; `destructive` in red, after a divider.
-- `HfpsActionBar(actions, onMore)`: up to four labelled actions and "More", which opens a sheet; `HfpsSelectionBar` at the
-  top, as tall as `RevealTopBar`. All labels of a bar have one size, which goes down before a word is broken (never under
-  12 dp).
+- `HfpsActionBar(actions, onMore)`: up to four labelled actions and "More", which opens a sheet; one with a
+  `disabledHint` is muted in its place and TalkBack reads the hint; `HfpsSelectionBar` at the top, as tall as
+  `RevealTopBar`. All labels of a bar have one size, which goes down before a word is broken (never under 12 dp).
 - `HfpsMedia`: the scrim of the marks on a photo and what is readable on it; it does not follow the theme.
   `RevealColors.placeholder` is where a photo is not drawn, visible on `background` in both themes.
 - `shell/`: `TabbedLayout` (the pill or rail around the content), `HideNavigationWith(list)`, `ScreenBottomBar`,
@@ -116,10 +116,15 @@ same names, on Reveal's theme objects:
 - `HfpsBottomSheet(title, subtitle)`: a 36 x 4 handle, 16 dp radius, its body on `background` with 16 dp sides. It opens
   fully expanded; from `DialogMinWidth` (840 dp) it is a centred dialog. **It does not scroll by itself**: content that
   can be taller than the window goes in a `Column(Modifier.weight(1f, fill = false).verticalScroll(...))` or a lazy
-  list, with `HfpsSheetActions` (cancel first, confirm last) under it. A sheet whose rows open their options inside it
+  list, with `HfpsSheetActions` (cancel first, confirm last; one under the other when they do not fit on one line each) under
+  it. Behind a phone's sheet there is a black scrim in both themes, and a hairline is its edge. A sheet whose rows open their options inside it
   (Export) passes `onBack` while one is open: an arrow before the title; the system's back is the caller's `BackHandler`.
 - `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
   `ConfirmDialog`), its button red when `destructive`.
+- `HfpsNameSheet(title, label, initial, confirm, …)`: asks for a name in the sheet's shape.
+- One sheet at a time (ADR 0028 B): `HfpsBottomSheet` counts itself (per activity), and a sheet nobody asked for goes in
+  `WaitForSheets { }`, which shows it once no other is open. A sheet with a slider gives its place to
+  `NumericInputPage`.
 - `HfpsChecklist` (the kit's: an "all" row and one `HfpsCheckRow` per item, the check box at its end) is only the group:
   it scrolls in the sheet, and Cancel and the confirm stay under it in `HfpsSheetActions`.
 
@@ -128,8 +133,7 @@ intros and no subtitles on a page; a sentence stays only for a loss, an exposure
 explaining is in the sheet where the user decides (ADR 0028 E). A destructive action is alone in the last group and is
 confirmed in a sheet.
 
-The editor's sheets are built from them too (ADR 0028 C). `RevealBottomSheet`, `RevealListRow`, `RevealRowDivider` and
-the other old pieces go once the library and Export stop calling them. Component
+Every sheet of the app is built from them. Component
 goldens: `:core:designsystem` `gallery/GroupedScreenshots.kt` (`phone_grouped*`, `tablet_grouped*`).
 
 ## RevealSlider (M1)

@@ -28,7 +28,9 @@ Start with `docs/plan/README.md` (the brief), then `docs/plan/` and `docs/adr/`.
 - Design system (`:core:designsystem`, ADR 0005): wrap screens in `RevealTheme` (the editor in `EditorTheme`), build
   them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`; lists, settings
   pages and sheets with the grouped components (`HfpsGroupedScaffold`/`HfpsGroup`/`HfpsListRow`/`HfpsSwitchRow`/
-  `HfpsChoiceRow`/`HfpsBottomSheet`/`HfpsConfirmSheet`, ADR 0005 "Grouped structure"; `RevealListRow` only where ADR 0028 has not moved yet).
+  `HfpsChoiceRow`/`HfpsBottomSheet`/`HfpsConfirmSheet`/`HfpsNameSheet`, ADR 0005 "Grouped structure"). No sheet opens over another: one that leads
+  to a second gives it its place (a `when`, never two `if`s), one nobody asked for goes in `WaitForSheets`; what deletes asks
+  in `HfpsConfirmSheet(destructive = true)` and says what stays.
   Colours only via `RevealTheme.colors` (no raw `Color(0x..)`, no `Color.White` in screens), text only via
   `RevealTheme.typography` (nothing under 12sp, uppercase only through `Eyebrow`), icons only Phosphor
   (`PhosphorRegular`/`PhosphorFill`, never `androidx.compose.material.icons`). New icon: add it to
@@ -188,6 +190,17 @@ the shell, top bars, `libraryNotice` (the line under the title), `SortChoices`; 
 `FoldersPage.kt`. Each destination hoists its own grid state; a new query (`entriesQuery`) or `toTop` shows Photos' top, a reload never
 moves it. Marks: `hasMarks`/`Marks`, `cloudState` (one mark, a problem first), `GridModel.kindMark` (the exception of a mixed grid).
 
+Viewer and sheets (ADR 0028 B): `viewer/ViewerBars.kt` = the stateless bars over the photo (`ViewerBarsState`/`ViewerBarsActions`;
+one row below 500 dp of height and from 840 dp of width), `ViewerScreen` = pager, sheets, side panel; `PhotoMarks` lays the marks just tapped over the row until
+their write has ended (in the app's scope). Every sheet of the library is one public `*Sheet` composable (no `*Content` twin):
+`LibrarySheetScreenshotTest` captures each as its window, `LibrarySheetsTest` and `ViewerBarsTest` use them. Instrumented steps:
+`library/SheetSteps` (`waitForFocus(tag)`, `closeSheet(tag)`: Back goes to a sheet only once its window has the focus).
+
+```sh
+./gradlew :app:testDebugUnitTest --tests '*LibrarySheetsTest*' --tests '*ViewerBarsTest*' --tests '*LibraryGesturesTest*'
+./gradlew :app:recordRoborazziDebug --tests 'dev.hfps.reveal.ui.library.*'
+```
+
 One home with combinable filters (FIX/L, ADR 0006 "Filters"): Photos is one grid of every photo
 (`LibraryScope.All` = this device's photos + the Server photos that open; `Recent` is its own view). Everything else is
 `PhotoFilters` (sealed groups: `SourceFilter.Folder/FromApps/ServerOnly`, `CullingFilter`, `EditFilter`, `TypeFilter`,
@@ -197,7 +210,7 @@ One home with combinable filters (FIX/L, ADR 0006 "Filters"): Photos is one grid
 `feature/library/LibraryFilters.kt` (`filterGroups`), its count in `PhotoDao.observeFilterCounts`, strings in both
 languages. The last filters live in `meta` `library.filters` (`LibraryRepository.lastFilters`); a multi-photo hand-off
 opens on `PhotoFilters.FROM_APPS`. UI: `FilterChips` (the grid's first entry, `GridEntry.Filters`, so `DateIndex` counts it) +
-`FilterSheet` (`LibraryFilters.kt`). The viewer and the filmstrip get the grid's query
+`FilterSheet` (`LibraryFilters.kt`: `filterGroups` keeps the choices with a count above 0 and the active ones). The viewer and the filmstrip get the grid's query
 (`PhotoListCodec.encode(state.gridQuery)`). Pending uploads: `CloudState.UPLOADING`. Instrumented steps that work in
 any language: `library/LibraryFilterSteps` (`showOnly`, `openFolder`, `activeTokens`).
 
@@ -250,10 +263,10 @@ there is no delete trigger on purpose), snapshots: `createSnapshot`, `renameSnap
 everywhere: `PhotoRow.versionName/edited` (edited = the cell's own non-default recipe, `PhotoQuerySql.EDITED_SQL`;
 counts over `CELLS_FROM`), the library's `selected` holds **version ids** (`selectedVersions` for edits/exports,
 `selectedPhotoIds` for rating/flag/remove, `selectedCopies`), the viewer pages `ViewerPage(photoId, versionId)`
-(`ViewerRoute.versionId`, `PhotoImages.display/developed(..., versionId)`) and has a Versions sheet
-(`viewer/VersionsSheet.kt`, `VersionsTags`); the editor's More ⋯ has "Save snapshot…" and "Create virtual copy"
+(`ViewerRoute.versionId`, `PhotoImages.display/developed(..., versionId)`) and has a Versions sheet in its ⋯
+(`viewer/VersionsSheet.kt`, `VersionsTags`; rename and delete in a copy's ⋯); the editor's More ⋯ has "Save snapshot…" and "Create virtual copy"
 (`EditorUiState.versions`, `EditorTags.MENU_*`), the History panel starts with `panels/SnapshotsSection.kt`. Culling
-stays per photo (XMP sidecars). Names in dialogs: `RevealTextDialog` (`:core:designsystem`).
+stays per photo (XMP sidecars). A name is asked in `HfpsNameSheet` (`:core:designsystem`).
 Export presets: `:feature:export/model/ExportPresets.kt` (`BuiltInExportPreset` instagram/web/full, `ExportPreset.User`,
 `ExportPresets.resolve` = this device's fallbacks), stored by `:core:data` `export/ExportPresetRepository`
 (`export_presets`, options = `ExportOptions` JSON); the sheet's preset chips and the preset row's
@@ -416,7 +429,7 @@ preview is a file: it clears the flag and drops the row from the filter). Also `
 chip), `recheckAccess(photoIds?, force)` (batch, once per 30 s unless forced), `unavailableDetail`, `editedCount`,
 `forget` (hand-off photos deleted with edits and local previews; folder/Server photos only hidden), `isUnavailable`
 (viewer). UI: `UnavailablePlaceholder` (`:core:designsystem`) in the grid cell, the filmstrip cell and the viewer page;
-`feature/library/UnavailableSheet.kt` (`UnavailableInfo`/`UnavailableHelper`, the sheet, `ForgetDialog`); a grid tap on
+`feature/library/UnavailableSheet.kt` (`UnavailableInfo`/`UnavailableHelper`, the sheet, `ForgetSheet`, `RemovePhotosSheet`); a grid tap on
 an unavailable photo opens the sheet, never the viewer. Goldens `phone_unavailable*`, `tablet_unavailable*`.
 
 ```sh
@@ -501,7 +514,7 @@ panel docked at the bottom with a drag-to-resize top edge, `dockRange`; tool str
 and filmstrip visibility: `EditorLayoutPreferences` (`:core:data`). Rotation/fold recreate the activity: chrome state
 (`rememberEditorChrome`: tool, mode, side panel, sub-panel stack via `SubPanels.byKey`, panel width and height) and
 zoom (`PhotoController.Saver`) are saved state; the ViewModel and renderer survive.
-`RevealBottomSheet` is a centred dialog from `DialogMinWidth` (840 dp); the viewer's info is a side panel there.
+`HfpsBottomSheet` is a centred dialog from `DialogMinWidth` (840 dp); the viewer's info is a side panel there.
 
 Filmstrip: `EditorRoute(versionId, strip, tool)`; `strip` = the grid's `PhotoQuery` (`PhotoListCodec`), passed by the
 viewer (and "Opened from other apps" for a multi-photo hand-off). `FilmstripViewModel` observes the list; moving (tap,

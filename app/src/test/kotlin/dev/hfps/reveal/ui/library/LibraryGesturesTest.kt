@@ -230,14 +230,18 @@ class LibraryGesturesTest {
     @Test
     fun theActionBarKeepsItsPlacesWhenASecondPhotoIsSelected() {
         start()
-        val tags = listOf(LibraryTags.EXPORT, LibraryTags.APPLY_PRESET, LibraryTags.RATE, SelectionTags.MORE)
+        val tags = listOf(
+            LibraryTags.EXPORT,
+            LibraryTags.APPLY_PRESET,
+            LibraryTags.RATE,
+            LibraryTags.COPY_EDITS,
+            SelectionTags.MORE,
+        )
         state = state.copy(selected = setOf(order[0]))
         compose.waitForIdle()
         val one = tags.map { compose.onNodeWithTag(it).getBoundsInRoot() }
-        compose.onNodeWithTag(LibraryTags.COPY_EDITS).assertExists()
         state = state.copy(selected = setOf(order[0], order[1]))
         compose.waitForIdle()
-        compose.onNodeWithTag(LibraryTags.COPY_EDITS).assertDoesNotExist()
         assertThat(tags.map { compose.onNodeWithTag(it).getBoundsInRoot() }).isEqualTo(one)
     }
 

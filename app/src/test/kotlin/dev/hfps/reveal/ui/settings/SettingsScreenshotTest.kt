@@ -50,7 +50,6 @@ import dev.hfps.reveal.ui.about.LicenceEntry
 import dev.hfps.reveal.ui.about.LicencesContent
 import dev.hfps.reveal.ui.about.PrivacyContent
 import dev.hfps.reveal.ui.sync.DeviceSamples
-import dev.hfps.reveal.ui.sync.PolishSamples
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -199,7 +198,7 @@ abstract class SettingsScreenshotBase(private val device: String, private val da
     @Test fun galleryAccess() = folders("folders_gallery", tap = FoldersTags.GALLERY)
 
     private fun storage(name: String, tap: String? = null) = page(name, SettingsEntry.STORAGE, tap) {
-        StorageContent(PolishSamples.storage, it, {}, {})
+        StorageContent(StorageSamples.storage, it, {}, {})
     }
 
     @Test fun storage() = storage("storage")
@@ -328,7 +327,7 @@ class SettingsPhoneLightScreenshotTest : SettingsScreenshotBase("phone", dark = 
         tap = StorageTags.CLEAR,
         file = "phone_storage_clear_light_font200",
         fontScale = 2f,
-    ) { StorageContent(PolishSamples.storage, it, {}, {}) }
+    ) { StorageContent(StorageSamples.storage, it, {}, {}) }
 }
 
 @Config(sdk = [35], qualifiers = PHONE)
@@ -350,7 +349,7 @@ class SettingsPhoneDarkScreenshotTest : SettingsScreenshotBase("phone", dark = t
     }
 
     @Test fun storageFreed() = page("storage_freed", SettingsEntry.STORAGE) {
-        StorageContent(PolishSamples.storage.copy(freed = 1_336_000_000), it, {}, {})
+        StorageContent(StorageSamples.storage.copy(freed = 1_336_000_000), it, {}, {})
     }
 }
 

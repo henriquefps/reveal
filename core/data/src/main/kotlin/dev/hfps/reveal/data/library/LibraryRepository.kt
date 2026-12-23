@@ -492,6 +492,12 @@ class LibraryRepository(
         PhotoAvailability.isUnavailable(true, false, false, local)
     }
 
+    /** The kind of source each of [photoIds] is in (what [forget] does depends on it). */
+    suspend fun sourceKinds(photoIds: List<Long>): List<SourceKind> = withContext(LIBRARY_IO) {
+        val kinds = sourceDao.all().associate { it.id to it.kind }
+        photoIds.chunked(SQL_ARGS).flatMap { photoDao.getAll(it) }.mapNotNull { kinds[it.sourceId] }
+    }
+
     /** How many of [photoIds] have edits (they go with "Remove from Reveal"). */
     suspend fun editedCount(photoIds: List<Long>): Int = withContext(LIBRARY_IO) {
         photoIds.chunked(SQL_ARGS).sumOf { photoDao.editedCount(it) }

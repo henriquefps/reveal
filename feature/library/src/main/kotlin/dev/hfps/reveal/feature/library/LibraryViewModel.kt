@@ -73,6 +73,9 @@ sealed interface LibraryMessage {
 
     data object Copied : LibraryMessage
 
+    /** The conflict on show was already resolved on another device: nothing changed. */
+    data object ConflictResolved : LibraryMessage
+
     /** Edits pasted onto [count] photos (the others already had them). */
     data class Pasted(val count: Int) : LibraryMessage
 
@@ -90,9 +93,6 @@ sealed interface LibraryMessage {
 
     /** Export XMP was queued for [count] photos (ADR 0026). */
     data class XmpQueued(val count: Int) : LibraryMessage
-
-    /** The folder picked for "next to the photos" is not (and does not contain) the photos' folder: nothing written. */
-    data object XmpWrongFolder : LibraryMessage
 
     /** [count] photos deleted from the sync server ("Delete from server"). */
     data class DeletedFromServer(val count: Int) : LibraryMessage
@@ -235,7 +235,8 @@ class LibraryViewModel @Inject constructor(
                     destination.oneOff.any { (sourceId, tree) -> !xmpExport.covers(sourceId, tree, isChild) }
                 }
                 if (wrong) {
-                    messages.send(LibraryMessage.XmpWrongFolder)
+                    // Said in the sheet, which stays open: a message would be behind it.
+                    _state.update { it.copy(xmpExport = it.xmpExport?.copy(wrongFolder = true)) }
                     return@launch
                 }
             }
@@ -387,10 +388,18 @@ class LibraryViewModel @Inject constructor(
         }
     }
 
-    /** Deletes the conflict copies among the selected photos (ADR 0018), here and, through sync, everywhere. */
+    /** "Delete conflict copies" on the selection: asks first. */
     fun deleteConflictCopies() {
-        val versions = _state.value.selectedConflictCopies
-        if (versions.isEmpty()) return
+        val copies = _state.value.selectedConflictCopies
+        if (copies.isNotEmpty()) _state.update { it.copy(deleteConflictsPrompt = copies) }
+    }
+
+    fun dismissDeleteConflicts() = _state.update { it.copy(deleteConflictsPrompt = null) }
+
+    /** Deletes the asked-about conflict copies (ADR 0018), here and, through sync, everywhere. */
+    fun confirmDeleteConflicts() {
+        val versions = _state.value.deleteConflictsPrompt ?: return
+        dismissDeleteConflicts()
         viewModelScope.launch {
             writer.flush()
             versions.forEach { sync.deleteVersion(it) }
@@ -611,16 +620,15 @@ class LibraryViewModel @Inject constructor(
 
     /** "Delete from server" for the selected Server photos: asks first. */
     fun deleteFromServer() {
-        val count = _state.value.selectedRemote.size
-        if (count > 0) _state.update { it.copy(deleteServerPrompt = count) }
+        val ids = _state.value.selectedRemote
+        if (ids.isNotEmpty()) _state.update { it.copy(deleteServerPrompt = ids) }
     }
 
     fun dismissDeleteFromServer() = _state.update { it.copy(deleteServerPrompt = null) }
 
     fun confirmDeleteFromServer() {
-        val ids = _state.value.selectedRemote
-        _state.update { it.copy(deleteServerPrompt = null) }
-        if (ids.isEmpty()) return
+        val ids = _state.value.deleteServerPrompt ?: return
+        dismissDeleteFromServer()
         viewModelScope.launch {
             writer.flush()
             val count = sync.deleteFromServer(ids)
@@ -663,7 +671,7 @@ class LibraryViewModel @Inject constructor(
         _state.update { it.copy(conflictChoice = null) }
         viewModelScope.launch {
             writer.flush()
-            sync.keep(choice.pair, keepCopy)
+            if (!sync.keep(choice.pair, keepCopy)) messages.send(LibraryMessage.ConflictResolved)
         }
     }
 
@@ -671,30 +679,27 @@ class LibraryViewModel @Inject constructor(
 
     fun openSender() {
         _state.value.unavailableInfo?.let(unavailable::openApp)
+        dismissUnavailable()
     }
 
     /** Re-checks access to [ids] now (not rate limited) and says what changed. */
     fun tryAgain(ids: List<Long>) {
         if (ids.isEmpty()) return
+        dismissUnavailable()
         viewModelScope.launch {
             library.recheckAccess(ids, force = true)
-            _state.update { it.copy(unavailableInfo = null) }
             val still = library.photoList(PhotoQuery(unavailableOnly = true)).mapTo(HashSet()) { it.id }
                 .count { it in ids }
             messages.send(LibraryMessage.Rechecked((ids.size - still).coerceAtLeast(0), still))
         }
     }
 
-    /** "Remove from Reveal": forgets [ids] at once, or asks first when any has edits (they go too). */
+    /** "Remove from Reveal": asks, and says whether edits go too. */
     fun forget(ids: List<Long>) {
         if (ids.isEmpty()) return
         viewModelScope.launch {
-            val edited = library.editedCount(ids)
-            if (edited == 0) {
-                doForget(ids)
-            } else {
-                _state.update { it.copy(forgetPrompt = ForgetPrompt(ids, edited), unavailableInfo = null) }
-            }
+            val prompt = unavailable.forgetPrompt(ids)
+            _state.update { it.copy(forgetPrompt = prompt, unavailableInfo = null) }
         }
     }
 
@@ -709,17 +714,25 @@ class LibraryViewModel @Inject constructor(
     private suspend fun doForget(ids: List<Long>) {
         library.forget(ids)
         _state.update { s ->
-            s.copy(selected = s.selected - s.versionsOfPhotos(ids), unavailableInfo = null, forgetPrompt = null)
+            s.copy(selected = s.selected - s.versionsOfPhotos(ids))
         }
         messages.send(LibraryMessage.Forgotten(ids.size))
     }
 
+    /** "Remove from library" on the selection: asks first. */
     fun removeSelected() {
         val ids = _state.value.selectedPhotoIds
-        if (ids.isEmpty()) return
+        if (ids.isNotEmpty()) _state.update { it.copy(removePhotosPrompt = ids) }
+    }
+
+    fun dismissRemovePhotos() = _state.update { it.copy(removePhotosPrompt = null) }
+
+    fun confirmRemovePhotos() {
+        val ids = _state.value.removePhotosPrompt ?: return
+        dismissRemovePhotos()
         viewModelScope.launch {
             library.removeFromLibrary(ids)
-            _state.update { it.copy(selected = emptySet()) }
+            _state.update { s -> s.copy(selected = s.selected - s.versionsOfPhotos(ids)) }
             messages.send(LibraryMessage.Removed(ids.size))
         }
     }

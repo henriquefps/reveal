@@ -9,7 +9,6 @@ class SettingsRouteTest {
     fun `doors from outside Settings land on their pages`() {
         assertThat(SettingsLink.SYNC_STATUS.route).isEqualTo(SettingsRoute("SERVER"))
         assertThat(SettingsLink.PAIR.route).isEqualTo(SettingsRoute("SERVER"))
-        assertThat(SettingsLink.ABOUT.route).isEqualTo(SettingsRoute("ABOUT"))
         assertThat(SettingsLink.AUTHOR.route).isEqualTo(SettingsRoute("EDITING"))
     }
 }

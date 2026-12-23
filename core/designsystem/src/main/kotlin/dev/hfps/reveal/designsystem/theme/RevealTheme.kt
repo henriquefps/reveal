@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 
 /** Entry point to the hfps tokens: `RevealTheme.colors`, `.typography`, `.shapes`. */
@@ -99,7 +100,7 @@ private fun RevealColors.toMaterial(): ColorScheme {
         onErrorContainer = destructive,
         outline = input,
         outlineVariant = border,
-        scrim = background,
+        scrim = Color.Black,
         surfaceBright = card,
         surfaceDim = background,
         surfaceContainerLowest = card,

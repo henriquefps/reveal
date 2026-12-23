@@ -172,7 +172,12 @@ sealed interface XmpExportRequest {
 }
 
 /** The open Export XMP sheet: the photos it covers and what the destinations may be. */
-data class XmpExportSheetState(val photoIds: List<Long>, val scope: dev.hfps.reveal.data.library.XmpExportScope)
+data class XmpExportSheetState(
+    val photoIds: List<Long>,
+    val scope: dev.hfps.reveal.data.library.XmpExportScope,
+    /** The folder just picked to write next to the photos does not hold them: nothing was written. */
+    val wrongFolder: Boolean = false,
+)
 
 /** The kind of photo a grid says on its cells: the exception where photos with and without a RAW mix (ADR 0028 A). */
 enum class KindMark {
@@ -236,18 +241,22 @@ data class LibraryUiState(
     val pasteChooser: Set<RecipeGroup>? = null,
     /** The explanation of a tapped unavailable photo; null = closed. */
     val unavailableInfo: UnavailableInfo? = null,
-    /** Asking before "Remove from Reveal" forgets photos that have edits; null = not asking. */
+    /** Asking before "Remove from Reveal" forgets photos; null = not asking. */
     val forgetPrompt: ForgetPrompt? = null,
     /** A folder picked while paired waits for its backup choice (its tree URI); null = not asking. */
     val addFolderPrompt: String? = null,
     /** Asking before a folder is removed (and, while paired, about its photos on the server); null = not asking. */
     val removePrompt: RemovePrompt? = null,
-    /** Asking before "Delete from server" deletes this many selected Server photos; null = not asking. */
-    val deleteServerPrompt: Int? = null,
+    /** Asking before "Delete from server" deletes these Server photos; null = not asking. */
+    val deleteServerPrompt: List<Long>? = null,
     /** The conflict chooser of a tapped conflict copy (ADR 0018 FIX/W); null = closed. */
     val conflictChoice: ConflictChoice? = null,
     /** Asking before deleting the selected virtual copies (their edits go too); null = not asking. */
     val deleteCopiesPrompt: List<Long>? = null,
+    /** Asking before "Remove from library" stops showing these photos; null = not asking. */
+    val removePhotosPrompt: List<Long>? = null,
+    /** Asking before deleting these sync conflict copies; null = not asking. */
+    val deleteConflictsPrompt: List<Long>? = null,
     /** The Export XMP destination sheet (ADR 0026), null when closed. */
     val xmpExport: XmpExportSheetState? = null,
 ) {
@@ -337,7 +346,10 @@ data class LibraryActions(
     val onSelectionChange: (Set<Long>) -> Unit = {},
     val onRate: (Int) -> Unit = {},
     val onFlag: (dev.hfps.reveal.data.model.PickFlag) -> Unit = {},
+    /** "Remove from library" (asks first). */
     val onRemovePhotos: () -> Unit = {},
+    val onRemovePhotosConfirm: () -> Unit = {},
+    val onRemovePhotosDismiss: () -> Unit = {},
     /** Copies the edit of the one selected photo. */
     val onCopyEdits: () -> Unit = {},
     /** Opens the paste chooser for the selection. */
@@ -353,8 +365,10 @@ data class LibraryActions(
     val onApplyPreset: () -> Unit = {},
     /** Export XMP (ADR 0026): opens the destination sheet for the selection, a folder or the filter's results. */
     val onExportXmp: (XmpExportRequest) -> Unit = {},
-    /** Deletes the sync conflict copies of the selected photos, here and on the other devices. */
+    /** Deletes the sync conflict copies of the selected photos, here and on the other devices (asks first). */
     val onDeleteConflictCopies: () -> Unit = {},
+    val onDeleteConflictsConfirm: () -> Unit = {},
+    val onDeleteConflictsDismiss: () -> Unit = {},
     /** A virtual copy of every selected cell's edit (docs/adr/0025). */
     val onCreateCopies: () -> Unit = {},
     /** Deletes the selected virtual copies (asks first). */
@@ -372,7 +386,7 @@ data class LibraryActions(
     val onOpenSender: () -> Unit = {},
     /** Re-checks access to these photos now. */
     val onTryAgain: (List<Long>) -> Unit = {},
-    /** "Remove from Reveal" for these unavailable photos (asks first when any has edits). */
+    /** "Remove from Reveal" for these unavailable photos (asks first). */
     val onForget: (List<Long>) -> Unit = {},
     val onForgetConfirm: () -> Unit = {},
     val onForgetDismiss: () -> Unit = {},

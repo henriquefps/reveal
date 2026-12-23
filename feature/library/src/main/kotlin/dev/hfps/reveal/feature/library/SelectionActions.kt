@@ -32,8 +32,8 @@ import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 
 private const val MAX_STARS = 5
 
-/** Whether the bar copies: one cell, and nothing copied yet (then pasting has the place). */
-private val LibraryUiState.barCopies: Boolean get() = selected.size == 1 && clipboard == null
+/** Whether the bar copies: nothing copied yet (then pasting has the place). */
+private val LibraryUiState.barCopies: Boolean get() = clipboard == null
 
 @Composable
 internal fun SelectionActionBar(
@@ -43,12 +43,13 @@ internal fun SelectionActionBar(
     onMore: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val edits = if (state.clipboard == null) {
+    val edits = if (state.barCopies) {
         HfpsAction(
             stringResource(R.string.library_action_copy_short),
             PhosphorRegular.Copy,
             LibraryTags.COPY_EDITS,
-            shown = state.barCopies,
+            // From one photo: with more it is muted in its place.
+            disabledHint = stringResource(R.string.library_action_copy_one).takeIf { state.selected.size != 1 },
             onClick = actions.onCopyEdits,
         )
     } else {

@@ -290,6 +290,28 @@ class SyncPolishTest {
         assertThat(phone.pending()).isEqualTo(0)
     }
 
+    /** The chooser was open while another device resolved it: the answer comes too late and must change nothing. */
+    @Test
+    fun `keeping a copy another device already deleted changes nothing anywhere`() {
+        val (phone, tablet, ids) = conflict(11)
+        val copy = phone.versions(ids.first).single { it.copyOf != null }
+        val open = checkNotNull(runBlocking { phone.store.conflict(copy.id) })
+        val there = tablet.versions(ids.second).single { it.copyOf != null }
+        tablet.now += 5_000
+        runBlocking { tablet.store.keep(checkNotNull(tablet.store.conflict(there.id)), keepCopy = false) }
+        tablet.sync()
+        phone.sync()
+        assertThat(phone.versions(ids.first).map { it.copyOf }).containsExactly(null)
+        phone.now += 10_000
+        assertThat(runBlocking { phone.store.keep(open, keepCopy = true) }).isFalse()
+        phone.sync()
+        tablet.sync()
+        for ((device, photo) in listOf(phone to ids.first, tablet to ids.second)) {
+            assertThat(device.recipe(device.version(photo)).light.exposureEv).isEqualTo(1.5f)
+        }
+        assertThat(runBlocking { phone.edits.history(phone.version(ids.first)) }.steps).isNotEmpty()
+    }
+
     @Test
     fun `a photo without a conflict has nothing to choose`() {
         val phone = device("Phone")

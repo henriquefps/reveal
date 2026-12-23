@@ -22,8 +22,7 @@
     </plurals>
     <string name="library_source_subtitle">%1$s · %2$s</string>
     <string name="library_remove_folder_title">Remove “%1$s”?</string>
-    <string name="library_remove_folder_body">Reveal forgets this folder, its thumbnails and the edits made here. The files on the device are not touched.</string>
-    <string name="library_remove_folder_confirm">Remove</string>
+    <string name="library_remove_folder_body">Reveal forgets this folder, its thumbnails and the edits, stars and flags made here. The files on the device are not touched.</string>
     <string name="library_cancel">Cancel</string>
     <string name="library_add_folder_failed">That folder could not be read.</string>
     <string name="library_add_folder_exists">That folder is already in the library.</string>
@@ -69,7 +68,7 @@
     <string name="library_action_rate">Rate</string>
     <string name="library_action_pick">Pick</string>
     <string name="library_action_reject">Reject</string>
-    <string name="library_action_unflag">Clear marks</string>
+    <string name="library_action_unflag">Clear flag</string>
     <string name="library_action_remove">Remove from library</string>
     <string name="library_action_copy_edits">Copy edits</string>
     <string name="library_action_preset">Preset</string>
@@ -81,7 +80,7 @@
 
     <!-- Empty states -->
     <string name="library_empty_title">Add your photos</string>
-    <string name="library_empty_body">Add a folder from this device, an SD card or a USB drive. Reveal reads the photos where they are and never copies or changes them.</string>
+    <string name="library_empty_body">Add a folder from this device, an SD card or a USB drive. Reveal reads the photos where they are and never changes them.</string>
     <string name="library_empty_open">Open a single photo</string>
     <string name="library_folder_empty_title">No photos here</string>
     <string name="library_folder_empty_body">This folder has no JPEG, HEIF or RAW photos.</string>
@@ -96,7 +95,6 @@
     <!-- Viewer -->
     <string name="viewer_position">%1$d of %2$d</string>
     <string name="viewer_info_close">Close info</string>
-    <string name="viewer_info">Info</string>
     <string name="viewer_edit">Edit</string>
     <string name="viewer_unavailable">This photo’s folder is not available right now.</string>
     <string name="viewer_load_failed">This photo could not be shown.</string>
@@ -112,20 +110,18 @@
     <string name="info_date">Captured</string>
     <string name="info_dimensions">Dimensions</string>
     <string name="info_files">Files</string>
-    <string name="info_rating">Rating</string>
-    <string name="info_unknown">Unknown</string>
+    <string name="info_rating">Stars</string>
     <string name="info_focal_value">%1$s mm</string>
     <string name="info_focal_value_35">%1$s mm (%2$d mm in 35 mm)</string>
     <string name="info_shutter_value">%1$s s</string>
     <string name="info_dimensions_value">%1$d × %2$d · %3$s MP</string>
-    <string name="info_file_value">%1$s · %2$s</string>
     <string name="info_original">Original</string>
     <string name="info_original_device">On this device</string>
-    <string name="info_original_backed_up">On this device, and backed up on your sync server</string>
-    <string name="info_original_server">Only on your sync server: it opens from there, full quality</string>
+    <string name="info_original_backed_up">On this device, and backed up on the photo server</string>
+    <string name="info_original_server">Only on the photo server: it opens from there, full quality</string>
     <string name="info_original_elsewhere">On another device: this one has a smart preview to view and edit; exports wait until its backup reaches the server</string>
-    <string name="info_original_handoff_server">Reveal can no longer read the file the app shared, so it opens the copy on your sync server, full quality</string>
-    <string name="info_original_handoff_preview">Preview only: Reveal can no longer read the file the app shared and your sync server has no copy. Edits work; exports are at preview size (2560 px). Share it to Reveal again for the full photo</string>
+    <string name="info_original_handoff_server">Reveal can no longer read the file the app shared, so it opens the copy on the photo server, full quality</string>
+    <string name="info_original_handoff_preview">Preview only: Reveal can no longer read the file the app shared and the photo server has no copy. Edits work; exports are at preview size (2560 px). Share it to Reveal again for the full photo</string>
     <string name="info_original_handoff_unreadable">Reveal can no longer read the file the app shared, and there is no copy or preview to open instead. Share it to Reveal again</string>
     <string name="library_edits_copied">Edits copied</string>
     <plurals name="library_edits_pasted">
@@ -134,7 +130,6 @@
     </plurals>
     <string name="library_paste_all">All</string>
     <string name="library_paste_confirm">Paste</string>
-    <string name="library_paste_no_change">No change (pasting resets it)</string>
     <plurals name="library_paste_title_count">
         <item quantity="one">Paste onto %1$d photo</item>
         <item quantity="other">Paste onto %1$d photos</item>
@@ -145,6 +140,7 @@
         <item quantity="other">Edits reset on %1$d photos</item>
     </plurals>
     <string name="library_menu_settings">Settings</string>
+    <!-- A cell has no room for the whole name (conflict_copy); its description says it. -->
     <string name="library_badge_conflict">Conflict</string>
     <string name="library_badge_copy">Copy</string>
     <string name="library_conflict_copy_from">Conflict copy from %1$s</string>
@@ -154,10 +150,10 @@
     <string name="library_cloud_elsewhere">Only on another device: the server has no preview of it. Edit it there to send one</string>
     <string name="library_local_preview">Preview only: Reveal can no longer read the original. Share it to Reveal again for the full photo</string>
     <string name="library_gallery_access_title">Keep reading photos from your gallery?</string>
-    <string name="library_gallery_access_body">Photos shared from the gallery can only be read while Reveal is open, so some now show their preview only. Allow access to photos and Reveal can read them again any time: full thumbnails, full-size exports and backups. Selected photos only is fine. Reveal only reads them, it never changes them. You can change this later in Settings.</string>
+    <string name="library_gallery_access_body">Photos the gallery shared open only for a while. With access Reveal opens them in full again; only the selected ones will do. Reveal only reads, never changes them.</string>
     <string name="library_gallery_access_hoard_title">Allow access to all your photos?</string>
-    <string name="library_gallery_access_hoard_body">To open photos from Hoard, Reveal needs access to all your photos. The photos you just received open now; with access they stay openable later, with full thumbnails, full-size exports and backups. Reveal only reads them, it never changes them. You can change this later in Settings.</string>
-    <string name="library_gallery_access_hoard_body_partial">Reveal can read only the photos you selected, so photos from Hoard that you did not select can show a preview only. To open every photo from Hoard, allow access to all your photos. Reveal only reads them, it never changes them. You can change this later in Settings.</string>
+    <string name="library_gallery_access_hoard_body">The photos from Hoard open now; with access they go on opening in full later. Reveal only reads, never changes them.</string>
+    <string name="library_gallery_access_hoard_body_partial">Only the photos you selected open in full; the others from Hoard may show only a preview. Reveal only reads, never changes them.</string>
     <string name="library_gallery_access_allow">Allow access to photos</string>
     <string name="library_gallery_access_decline">Not now</string>
     <string name="library_action_delete_conflicts">Delete conflict copies</string>
@@ -197,17 +193,16 @@
     <string name="library_unavailable_title">This photo is unavailable</string>
     <string name="library_unavailable_reason_sender_named">%1$s shared it with Reveal and no longer gives access to it. Photos from other apps can only be read for a while.</string>
     <string name="library_unavailable_reason_sender">The app that shared it with Reveal no longer gives access to it. Photos from other apps can only be read for a while.</string>
-    <string name="library_unavailable_reason_file">The file is gone or was moved, so Reveal cannot read it. Its rating, flag and edits are kept.</string>
+    <string name="library_unavailable_reason_file">The file is gone or was moved, so Reveal cannot read it.</string>
     <string name="library_unavailable_reason_folder">Its folder is not mounted right now. Plug the drive back in and try again.</string>
-    <string name="library_unavailable_keeps">Reveal never copies your photos, so it has nothing to show. Its rating, flag and edits are kept.</string>
+    <string name="library_unavailable_keeps">Its edits, stars and flags are kept.</string>
     <string name="library_unavailable_open_app">Open %1$s to share it again</string>
     <string name="library_unavailable_gallery">Allow access to photos</string>
     <string name="library_unavailable_try_again">Try again</string>
     <string name="library_unavailable_remove">Remove from Reveal</string>
     <string name="library_unavailable_checked">Checked again. Readable now: %1$d. Still unavailable: %2$d.</string>
     <string name="library_forget_title">Remove from Reveal?</string>
-    <string name="library_forget_body_edited">Their edits go too, and this cannot be undone.</string>
-    <string name="library_forget_confirm">Remove</string>
+    <string name="library_forget_body_edited">Stars, flags and edits go too, and this cannot be undone. The original file is not touched.</string>
     <plurals name="library_forget_question">
         <item quantity="one">Remove %1$d photo from Reveal?</item>
         <item quantity="other">Remove %1$d photos from Reveal?</item>
@@ -220,22 +215,21 @@
     <string name="viewer_unavailable_body">Reveal can no longer read this photo and has no preview of it.</string>
     <string name="viewer_unavailable_details">What can I do?</string>
     <!-- The server's view (ADR 0018, FIX/V) -->
-    <string name="library_backup_title">Back up this folder to your sync server?</string>
-    <string name="library_backup_body">Edits, ratings and flags always sync. Originals are uploaded once, over Wi-Fi by default. You can change this later in Settings → Backup and sync.</string>
+    <string name="library_backup_title">What to back up</string>
+    <string name="library_backup_body">Edits, stars and flags always sync. You can change this later in the folder’s ⋯.</string>
     <string name="library_backup_edited">Only photos you edit</string>
     <string name="library_backup_edited_detail">A photo’s original goes up the first time you edit it.</string>
     <string name="library_backup_everything">Everything</string>
     <string name="library_backup_everything_detail">Every photo of this folder the server does not have yet.</string>
     <string name="library_remove_folder_server">Also delete from the server</string>
-    <string name="library_remove_folder_server_on">Its photos, edits and backed-up originals leave the server and your other devices.</string>
-    <string name="library_remove_folder_server_off">Photos backed up there stay under Server, with their edits, and open from the server copy.</string>
+    <string name="library_remove_folder_server_on">The photos leave the server and your other devices, with their edits, stars, flags and backed-up originals.</string>
+    <string name="library_remove_folder_server_off">Photos backed up there stay in Reveal, opened from the server, with their edits, stars and flags. Edited ones without a backup are kept and come back with the folder. The others may lose their stars and flags.</string>
     <string name="library_action_delete_server">Delete from server</string>
     <plurals name="library_delete_server_title">
         <item quantity="one">Delete %1$d photo from the server?</item>
         <item quantity="other">Delete %1$d photos from the server?</item>
     </plurals>
-    <string name="library_delete_server_body">Their edits, ratings and backed-up originals are deleted from the server and from your other devices. Files in folders on your devices and in the server’s NAS folders are not touched.</string>
-    <string name="library_delete_server_confirm">Delete</string>
+    <string name="library_delete_server_body">Edits, stars, flags and backed-up originals are deleted from the server and from your other devices. Files in folders on your devices and on the NAS are not touched. If a photo is in none of your folders, this is its last copy. This cannot be undone.</string>
     <plurals name="library_deleted_server">
         <item quantity="one">%1$d photo deleted from the server</item>
         <item quantity="other">%1$d photos deleted from the server</item>
@@ -252,12 +246,11 @@
     <string name="library_unavailable_reason_server">Its file is no longer on the server: it was deleted from the NAS or emptied from Hoard\'s trash.</string>
     <string name="library_backed_up_by_hoard">Backed up by Hoard</string>
     <string name="conflict_title">Two versions of this photo</string>
-    <string name="conflict_body">It was edited on two devices at the same time. Keep one: the other is deleted on every device.</string>
+    <string name="conflict_body">It was edited on two devices at the same time. Pick the one to keep: the other is deleted on every device. The original file does not change.</string>
     <string name="conflict_main">Main version</string>
     <string name="conflict_copy">Conflict copy</string>
     <string name="conflict_this_device">This device</string>
     <string name="conflict_device_unknown">Unknown device</string>
-    <string name="conflict_keep">Keep this one</string>
     <string name="viewer_resolve_conflict">Resolve conflict</string>
 
     <!-- FIX/L: one library home with combinable filters -->
@@ -269,7 +262,6 @@
     <string name="library_filters">Filters</string>
     <string name="library_filters_count">Filters · %1$d</string>
     <string name="library_filters_clear_all">Clear all</string>
-    <string name="library_filters_done">Done</string>
     <string name="library_filter_group_source">Source</string>
     <string name="library_filter_group_culling">Rating</string>
     <string name="library_filter_group_edits">Edits</string>
@@ -299,11 +291,11 @@
         <item quantity="other">%1$d copies deleted</item>
     </plurals>
     <string name="versions_title">Versions</string>
-    <string name="versions_hint">Each virtual copy has its own edit, history and exports. Ratings and flags belong to the photo.</string>
+    <string name="versions_hint">Each virtual copy has its own edit, history and exports. Stars and flags belong to the photo.</string>
     <string name="versions_main">Main version</string>
     <string name="versions_on_screen">On screen</string>
-    <string name="versions_copy_current">Copy this edit</string>
-    <string name="versions_copy_original">Copy of the original</string>
+    <string name="versions_copy_current">New copy with this edit</string>
+    <string name="versions_copy_original">New copy without edits</string>
     <string name="versions_rename">Rename</string>
     <string name="versions_rename_title">Rename copy</string>
     <string name="versions_name">Name</string>
@@ -334,20 +326,21 @@
     <string name="library_filter_group_camera">Camera</string>
     <string name="library_filter_group_lens">Lens</string>
     <string name="library_date_range_title">Choose dates</string>
+    <string name="library_date_range_hint">Tap the first and the last day</string>
     <string name="library_date_range_apply">Apply</string>
-    <string name="handoff_server_title_not_paired">Open these photos from your server</string>
-    <string name="handoff_server_not_paired">These photos are on your Hoard server. Pair Reveal with it to open them.</string>
-    <string name="handoff_server_title_other">Another server</string>
-    <string name="handoff_server_other">Reveal is paired with another server, %1$s, and these photos are on a different one. Reveal does not switch servers by itself.</string>
+    <string name="handoff_server_title_not_paired">Open these photos from the photo server</string>
+    <string name="handoff_server_not_paired">These photos are on a photo server. Pair Reveal with it to open them.</string>
+    <string name="handoff_server_title_other">These photos are on another server</string>
+    <string name="handoff_server_other">Reveal is paired with %1$s. To open them, switch in Settings › Photo server.</string>
     <string name="handoff_server_title_unreachable">Server not answering</string>
-    <string name="handoff_server_unreachable">Reveal could not reach your server. The photos open from what Reveal has and fill in when the server answers.</string>
+    <string name="handoff_server_unreachable">Reveal could not reach your photo server. The photos open from what Reveal has and fill in when it answers.</string>
     <string name="handoff_server_title_missing">Photos not found</string>
     <string name="handoff_server_pair">Pair with the server</string>
     <string name="handoff_server_cancel">Cancel</string>
     <string name="handoff_server_ok">OK</string>
     <plurals name="handoff_server_missing">
-        <item quantity="one">%1$d photo could not be found on the server.</item>
-        <item quantity="other">%1$d photos could not be found on the server.</item>
+        <item quantity="one">%1$d photo is not on %2$s.</item>
+        <item quantity="other">%1$d photos are not on %2$s.</item>
     </plurals>
     <!-- Export XMP (W4, ADR 0026): the only way sidecars are written -->
     <string name="library_action_export_xmp">Export XMP…</string>
@@ -368,7 +361,7 @@
     <string name="xmp_export_choose">Choose a folder…</string>
     <string name="xmp_export_choose_note">Flat .xmp files, named after each photo, in a folder you pick.</string>
     <string name="xmp_export_choose_only_note">Flat .xmp files, named after each photo, in a folder you pick. Photos that only the server holds, or that other apps handed over, go here.</string>
-    <string name="xmp_export_what">Ratings, labels, flags and the edit. A sidecar that is not valid XMP is never overwritten.</string>
+    <string name="xmp_export_what">Stars, labels, flags and the edit. A sidecar that is not valid XMP is never overwritten.</string>
     <string name="xmp_export_wrong_folder">That folder does not hold these photos. Nothing was written: pick the photos’ folder (or one above it).</string>
     <string name="xmp_export_cancel">Cancel</string>
     <string name="xmp_export_channel">XMP export</string>
@@ -403,7 +396,37 @@
         <item quantity="other">Uploading %1$s photos</item>
     </plurals>
     <plurals name="library_unavailable_delete">
-        <item quantity="one">Delete %1$d unavailable photo and its edits</item>
-        <item quantity="other">Delete %1$d unavailable photos and their edits</item>
+        <item quantity="one">Remove %1$d unavailable photo from Reveal</item>
+        <item quantity="other">Remove %1$d unavailable photos from Reveal</item>
     </plurals>
+
+    <!-- ADR 0028 B: viewer and sheets -->
+    <string name="library_action_copy_one">Copies from one photo</string>
+    <string name="library_remove_folder_confirm_server">Remove here and on the server</string>
+    <string name="library_forget_body">Stars and flags go too, and this cannot be undone. The original file is not touched.</string>
+    <plurals name="library_remove_photos_question">
+        <item quantity="one">Remove %1$d photo from the library?</item>
+        <item quantity="other">Remove %1$d photos from the library?</item>
+    </plurals>
+    <string name="library_remove_photos_body">This only takes them out of the library, here and on your other synced devices: the files stay where they are. The library cannot undo it. To see a photo again, share it to Reveal, or remove its folder and add it again: it may come back without its edits, stars and flags.</string>
+    <plurals name="library_delete_conflicts_question">
+        <item quantity="one">Delete %1$d conflict copy?</item>
+        <item quantity="other">Delete %1$d conflict copies?</item>
+    </plurals>
+    <string name="library_delete_conflicts_body">Their edits go too, on every synced device. The photos and their main versions stay.</string>
+    <string name="conflict_delete_other">Delete the other one</string>
+    <plurals name="library_paste_unchanged">
+        <item quantity="one">%d without changes</item>
+        <item quantity="other">%d without changes</item>
+    </plurals>
+    <string name="library_paste_resets_none">None ticked: they stay as they are in the photo</string>
+    <string name="conflict_already_resolved">This conflict was already resolved</string>
+    <string name="library_remove_folder_body_paired">Reveal forgets this folder and its thumbnails. The files on the device are not touched.</string>
+    <string name="library_forget_body_hidden">Reveal only stops showing this, here and on your other synced devices: edits, stars and flags are kept.</string>
+    <string name="library_forget_body_mixed">Photos another app sent lose their edits, stars and flags, and this cannot be undone. Reveal only stops showing the others: what you did to them is kept.</string>
+    <plurals name="library_paste_loses">
+        <item quantity="one">%1$d photo loses what it has in: %2$s</item>
+        <item quantity="other">%1$d photos lose what they have in: %2$s</item>
+    </plurals>
+    <string name="handoff_server_name">the photo server</string>
 </resources>

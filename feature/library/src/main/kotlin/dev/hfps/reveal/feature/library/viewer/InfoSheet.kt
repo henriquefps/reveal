@@ -1,55 +1,64 @@
 package dev.hfps.reveal.feature.library.viewer
 
 import android.text.format.Formatter
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.hfps.image.format.ExifTime
 import dev.hfps.image.format.PhotoMetadata
 import dev.hfps.reveal.data.library.OriginalPlace
 import dev.hfps.reveal.data.library.PhotoDetail
-import dev.hfps.reveal.designsystem.components.Eyebrow
-import dev.hfps.reveal.designsystem.components.RevealBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsGroup
+import dev.hfps.reveal.designsystem.components.HfpsListRow
+import dev.hfps.reveal.designsystem.components.LARGE_FONT_SCALE
 import dev.hfps.reveal.designsystem.components.RevealIconButton
+import dev.hfps.reveal.designsystem.components.RowPadding
+import dev.hfps.reveal.designsystem.components.TopBarHeight
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.library.R
 import java.text.DateFormat
 import java.util.Date
-import java.util.Locale
 import java.util.TimeZone
 
 /** The photo's details read from its files: camera, lens, exposure, date, dimensions, file names and sizes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun InfoSheet(photoId: Long, pages: ViewerPages, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
-    val loaded by produceState<LoadedInfo?>(null, photoId) {
-        val detail = pages.detail(photoId)
-        value = detail?.let { LoadedInfo(it, pages.metadata(it), pages.originalPlace(photoId)) }
-    }
-    RevealBottomSheet(onDismissRequest = onDismiss, modifier = modifier.testTag(ViewerTags.INFO_SHEET)) {
-        val info = loaded
-        InfoContent(info?.detail, info?.metadata, place = info?.place)
+    val info = loadInfo(photoId, pages)
+    HfpsBottomSheet(onDismiss, modifier, title = stringResource(R.string.info_title)) {
+        Column(
+            Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).testTag(ViewerTags.INFO_SHEET),
+        ) { InfoContent(info) }
     }
 }
 
@@ -59,84 +68,83 @@ fun InfoSheet(photoId: Long, pages: ViewerPages, onDismiss: () -> Unit, modifier
  */
 @Composable
 fun InfoPanel(photoId: Long, pages: ViewerPages, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val loaded by produceState<LoadedInfo?>(null, photoId) {
-        val detail = pages.detail(photoId)
-        value = detail?.let { LoadedInfo(it, pages.metadata(it), pages.originalPlace(photoId)) }
-    }
+    val info = loadInfo(photoId, pages)
     val colors = RevealTheme.colors
-    Surface(
-        modifier = modifier
-            .padding(8.dp)
-            .testTag(ViewerTags.INFO_SHEET),
-        shape = RevealTheme.shapes.card,
-        color = colors.card,
-        contentColor = colors.cardForeground,
-        border = BorderStroke(1.dp, colors.hairline),
-    ) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 20.dp)) {
-                Eyebrow(stringResource(R.string.viewer_info), Modifier.weight(1f))
+    Row(modifier.background(colors.background)) {
+        VerticalDivider(color = colors.hairline)
+        Column(
+            Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.End))
+                .testTag(ViewerTags.INFO_SHEET),
+        ) {
+            Row(
+                Modifier.heightIn(min = TopBarHeight).padding(start = 18.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.info_title),
+                    style = RevealTheme.typography.sheetTitle,
+                    color = colors.foreground,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
                 RevealIconButton(
                     icon = PhosphorRegular.X,
                     contentDescription = stringResource(R.string.viewer_info_close),
                     onClick = onClose,
                 )
             }
-            val info = loaded
-            InfoContent(info?.detail, info?.metadata, place = info?.place)
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 16.dp)) {
+                InfoContent(info)
+            }
         }
     }
 }
 
 private class LoadedInfo(val detail: PhotoDetail, val metadata: PhotoMetadata?, val place: OriginalPlace?)
 
-/** Stateless info rows (screenshots). [place]: where the original is (the "Original" line, ADR 0011 "Fallbacks"). */
 @Composable
-fun InfoContent(
-    detail: PhotoDetail?,
-    metadata: PhotoMetadata?,
-    modifier: Modifier = Modifier,
-    place: OriginalPlace? = null,
-) {
-    val unknown = stringResource(R.string.info_unknown)
+private fun loadInfo(photoId: Long, pages: ViewerPages): LoadedInfo? = produceState<LoadedInfo?>(null, photoId) {
+    value = pages.detail(photoId)?.let { LoadedInfo(it, pages.metadata(it), pages.originalPlace(photoId)) }
+}.value
+
+/** What the files say, and only that; then where the original is (ADR 0011 "Fallbacks") and the files. */
+@Suppress("CyclomaticComplexMethod")
+@Composable
+private fun InfoContent(info: LoadedInfo?) {
+    if (info == null) return
     val context = LocalContext.current
-    Column(
-        modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp)
-            .navigationBarsPadding()
-            .padding(bottom = 16.dp),
-    ) {
-        Eyebrow(stringResource(R.string.info_title), Modifier.padding(bottom = 8.dp))
-        val m = metadata
-        val camera = listOfNotNull(m?.make?.trim(), m?.model?.trim()).filter {
-            it.isNotEmpty()
-        }.joinToString(" ").ifEmpty { unknown }
-        InfoRow(stringResource(R.string.info_camera), camera)
-        InfoRow(stringResource(R.string.info_lens), m?.lens?.takeIf { it.isNotBlank() } ?: unknown)
-        InfoRow(
-            stringResource(R.string.info_shutter),
-            m?.exposureLabel?.let { stringResource(R.string.info_shutter_value, it) } ?: unknown,
-        )
-        InfoRow(
-            stringResource(R.string.info_aperture),
-            m?.fNumber?.let { "f/" + String.format(Locale.getDefault(), "%.1f", it) } ?: unknown,
-        )
-        InfoRow(stringResource(R.string.info_iso), m?.iso?.toString() ?: unknown)
-        InfoRow(stringResource(R.string.info_focal_length), focal(m) ?: unknown)
-        InfoRow(stringResource(R.string.info_date), date(m) ?: unknown)
-        InfoRow(stringResource(R.string.info_dimensions), dimensions(m) ?: unknown)
-        detail?.photo?.rating?.takeIf { it > 0 }?.let { stars ->
-            InfoRow(stringResource(R.string.info_rating), pluralStringResource(R.plurals.library_stars, stars, stars))
+    val locale = LocalConfiguration.current.locales[0]
+    val m = info.metadata
+    val stars = info.detail.photo.rating
+    val rows = listOf(
+        R.string.info_camera to
+            listOfNotNull(m?.make?.trim(), m?.model?.trim()).filter { it.isNotEmpty() }.joinToString(" "),
+        R.string.info_lens to m?.lens?.trim(),
+        R.string.info_shutter to m?.exposureLabel?.let { stringResource(R.string.info_shutter_value, it) },
+        R.string.info_aperture to m?.fNumber?.let { "f/" + String.format(locale, "%.1f", it) },
+        R.string.info_iso to m?.iso?.toString(),
+        R.string.info_focal_length to focal(m),
+        R.string.info_date to date(m),
+        R.string.info_dimensions to dimensions(m),
+        R.string.info_rating to if (stars > 0) pluralStringResource(R.plurals.library_stars, stars, stars) else null,
+    ).filter { !it.second.isNullOrEmpty() }
+    if (rows.isNotEmpty()) {
+        HfpsGroup { for ((label, value) in rows) InfoRow(stringResource(label), value.orEmpty()) }
+    }
+    info.place?.let {
+        HfpsGroup {
+            HfpsListRow(
+                stringResource(R.string.info_original),
+                Modifier.testTag(ViewerTags.INFO_ORIGINAL),
+                subtitle = stringResource(it.meaning()),
+            )
         }
-        place?.let {
-            InfoRow(stringResource(R.string.info_original), stringResource(it.meaning()), ViewerTags.INFO_ORIGINAL)
-        }
-        detail?.files?.forEachIndexed { index, file ->
-            InfoRow(
-                if (index == 0) stringResource(R.string.info_files) else "",
-                stringResource(R.string.info_file_value, file.name, Formatter.formatShortFileSize(context, file.size)),
+    }
+    HfpsGroup(title = stringResource(R.string.info_files)) {
+        for (file in info.detail.files) {
+            HfpsListRow(
+                file.name,
+                value = Formatter.formatShortFileSize(context, file.size),
             )
         }
     }
@@ -190,19 +198,25 @@ private fun OriginalPlace.meaning(): Int = when (this) {
     OriginalPlace.HANDOFF_UNREADABLE -> R.string.info_original_handoff_unreadable
 }
 
+/** A detail: its value wraps, never cut; with large fonts it goes under its label. */
 @Composable
-private fun InfoRow(label: String, value: String, tag: String? = null) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).then(if (tag != null) Modifier.testTag(tag) else Modifier)) {
-        Text(
-            label,
-            style = RevealTheme.typography.ui,
-            color = RevealTheme.colors.mutedForeground,
-            modifier = Modifier.width(120.dp),
-        )
+private fun InfoRow(label: String, value: String) {
+    val row = Modifier.fillMaxWidth().padding(horizontal = RowPadding, vertical = 10.dp)
+    val style = RevealTheme.typography.body
+    if (LocalDensity.current.fontScale > LARGE_FONT_SCALE) {
+        Column(row) {
+            Text(label, style = style, color = RevealTheme.colors.mutedForeground)
+            Text(value, style = style, color = RevealTheme.colors.cardForeground)
+        }
+        return
+    }
+    Row(row, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(label, style = style, color = RevealTheme.colors.mutedForeground)
         Text(
             value,
-            style = RevealTheme.typography.ui,
-            color = RevealTheme.colors.foreground,
+            style = style,
+            color = RevealTheme.colors.cardForeground,
+            textAlign = TextAlign.End,
             modifier = Modifier.weight(1f),
         )
     }

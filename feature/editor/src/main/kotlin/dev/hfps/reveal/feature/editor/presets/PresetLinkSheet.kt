@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.hfps.reveal.data.preset.PresetLinks
 import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.SecondaryButton
+import dev.hfps.reveal.designsystem.components.WaitForSheets
 import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.EditorTags
@@ -54,13 +55,17 @@ fun PresetLinkHost(viewModel: PresetLinkViewModel = hiltViewModel()) {
             toaster?.show(resources.getString(problemText(problem)), long = true)
         }
     }
-    PresetLinkSheet(
-        state = state,
-        onText = viewModel::onText,
-        onSubmit = viewModel::submit,
-        onConfirm = viewModel::confirm,
-        onCancel = viewModel::cancel,
-    )
+    if (state is PresetLinkState.Closed) return
+    // A link another app sent may find a sheet open.
+    WaitForSheets {
+        PresetLinkSheet(
+            state = state,
+            onText = viewModel::onText,
+            onSubmit = viewModel::submit,
+            onConfirm = viewModel::confirm,
+            onCancel = viewModel::cancel,
+        )
+    }
 }
 
 private fun problemText(problem: LinkProblem): Int = when (problem) {

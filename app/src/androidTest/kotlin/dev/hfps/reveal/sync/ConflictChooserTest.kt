@@ -90,6 +90,7 @@ class ConflictChooserTest {
             compose.onNodeWithTag(LibraryTags.copy(copy)).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(ConflictTags.SHEET), TIMEOUT_MS)
             compose.onNodeWithTag(ConflictTags.KEEP_COPY).performClick()
+            compose.onNodeWithTag(ConflictTags.CONFIRM).performClick()
             waitForVersions(photoId, 1)
         }
         val left = versions(photoId).single()
@@ -108,6 +109,7 @@ class ConflictChooserTest {
             compose.onNodeWithTag(ConflictTags.VIEWER_RESOLVE).performClick()
             compose.waitUntilAtLeastOneExists(hasTestTag(ConflictTags.SHEET), TIMEOUT_MS)
             compose.onNodeWithTag(ConflictTags.KEEP_MAIN).performClick()
+            compose.onNodeWithTag(ConflictTags.CONFIRM).performClick()
             waitForVersions(photoId, 1)
             compose.waitUntilDoesNotExist(hasTestTag(ConflictTags.VIEWER_RESOLVE), TIMEOUT_MS)
         }

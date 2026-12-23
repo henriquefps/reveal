@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -21,18 +20,22 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.hfps.reveal.designsystem.R
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 
-/** One labelled action of an [HfpsActionBar]; [tag] for tests. Not [shown], it keeps its place empty. */
+/**
+ * One labelled action of an [HfpsActionBar]; [tag] for tests. One that does not apply for now keeps its place, muted,
+ * and TalkBack says why ([disabledHint]); null: it applies.
+ */
 data class HfpsAction(
     val label: String,
     val icon: ImageVector,
     val tag: String,
-    val shown: Boolean = true,
+    val disabledHint: String? = null,
     val onClick: () -> Unit,
 )
 
@@ -48,7 +51,7 @@ object SelectionTags {
  * The bottom bar of what is selected: up to four labelled [actions] and "More" ([onMore]: a sheet with the rest). It
  * takes the place of the navigation while something is selected, with an [HfpsSelectionBar] at the top. On wide windows
  * the actions stay together in the middle. Labels are one word: the bar has one height, and an action that does not
- * apply for now leaves its place empty, so that the others stay under the finger.
+ * apply for now is muted in its place, so that the others stay under the finger.
  */
 @Composable
 fun HfpsActionBar(actions: List<HfpsAction>, onMore: () -> Unit, modifier: Modifier = Modifier) {
@@ -61,19 +64,17 @@ fun HfpsActionBar(actions: List<HfpsAction>, onMore: () -> Unit, modifier: Modif
         HorizontalDivider(color = c.hairline)
         BottomRow(items.map { it.label }, maxPlace = 144.dp) { labelSize, places ->
             items.forEachIndexed { index, action ->
-                if (!action.shown) {
-                    Spacer(Modifier.width(places[index]))
-                    return@forEachIndexed
-                }
+                val hint = action.disabledHint
                 LabelledIcon(
                     icon = action.icon,
                     label = action.label,
                     labelSize = labelSize,
-                    tint = c.foreground,
+                    tint = if (hint == null) c.foreground else c.mutedForeground.copy(alpha = DISABLED_ALPHA),
                     modifier = Modifier
                         .testTag(action.tag)
                         .width(places[index])
-                        .clickable(role = Role.Button, onClick = action.onClick),
+                        .clickable(enabled = hint == null, role = Role.Button, onClick = action.onClick)
+                        .then(if (hint != null) Modifier.semantics { stateDescription = hint } else Modifier),
                 )
             }
         }
@@ -81,6 +82,7 @@ fun HfpsActionBar(actions: List<HfpsAction>, onMore: () -> Unit, modifier: Modif
 }
 
 private const val MAX_ACTIONS = 4
+private const val DISABLED_ALPHA = 0.38f
 
 /** Above this font scale the words "Select all" would leave no room for the count. */
 private const val LARGE_FONT = 1.3f

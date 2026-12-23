@@ -84,35 +84,33 @@ handle and hfps radius). Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `t
 
 ## Grouped structure (lists, settings, sheets)
 
-Every list page, settings page and bottom sheet uses the grouped structure of the owner's Orca Agents phone app
-(hfps-kit `settings/GUIDE.md`), with the Compose components ported from Murmur's `core/designsystem` under the same
-names, on Reveal's theme objects:
+Lists, settings pages and bottom sheets use Hoard's grouped components (`android/core/designsystem` there) under the
+same names, on Reveal's theme objects:
 
-- `HfpsGroupedScaffold(topBar, intro)`: one scrolling column on `background` (16 dp sides, at most 640 dp wide,
-  centred on tablets) that opens with `HfpsIntro`, a short line saying what the page is for, then its groups.
-- `HfpsGroup(title, footnote, cardModifier)`: an eyebrow heading (uppercase 12, tracking 0.08em), one `card` of rows
-  with a hairline border and the `group` radius (12 dp), and an optional `HfpsFootnote` (13/18, muted; `footnoteColor` `warning` when it warns, `footnoteModifier`
-  for a test tag) under it. The
-  group draws the dividers between its rows, inset to where each row's text starts (`DividerInset`).
-- Rows, at least 48 dp with 8 dp vertical padding, subtitles wrap: `HfpsListRow` (leading icon or `leading`, title,
-  subtitle, `value` muted at the end, `RowMark.Screen` chevron or `RowMark.External`, `RowTone.Action` in the accent or
-  `RowTone.Danger` in red, `trailing`, `enabled`: false mutes the row and announces it disabled, for a busy action
-  or a setting that does not apply; a row without `onClick` is one TalkBack item); `HfpsSwitchRow` (`enabled` greys
-  the switch) (title, subtitle, switch; the whole row toggles, no icon);
-  `HfpsChoiceRow` (title, subtitle, a check mark at the end of the chosen one; put the options in their own group with
-  `cardModifier = Modifier.selectableGroup()`; no radio buttons, no dropdowns). A navigation row has an icon, its
-  current value and a chevron; info rows (Version) and choice and switch rows have no icon.
-- A destructive action sits alone in the last group, with its own eyebrow and a footnote saying what it does. It is
-  confirmed in an `HfpsBottomSheet(title, subtitle)` with `HfpsSheetActions { SecondaryButton(Cancel);
-  DestructiveButton(…) }`; a confirmation that is not destructive uses a `PrimaryButton`.
-- `HfpsBottomSheet`: a 36 x 4 handle, 16 dp top radius, its body on `background` with 16 dp sides, the title (17
-  semibold) and a muted subtitle, then grouped rows (one line under each action, the destructive one in its own group
-  below) or `HfpsSheetActions`. It opens fully expanded and scrolls when taller than the window; from `DialogMinWidth`
-  (840 dp) it is a centred dialog, like `RevealBottomSheet`.
+- `HfpsGroupedScaffold(topBar)`: one scrolling column on `background` (16 dp sides, at most 640 dp wide, centred).
+- `HfpsGroup(title, footnote, action, cardModifier)`: an optional eyebrow heading, one `card` of rows with a hairline
+  border and the `group` radius (12 dp), an optional `HfpsFootnote` (13/18, muted). The group draws the dividers, inset
+  to where each row's text starts (`DividerInset`).
+- Rows, at least 48 dp: `HfpsListRow` (leading icon or `leading`, title, `value` muted at the end, `RowMark.Screen`
+  chevron or `RowMark.External`, `RowTone.Action` in the accent, `RowTone.Danger` in red, `trailing`, `supporting`
+  content under the title); `HfpsSwitchRow` (the whole row toggles); `HfpsChoiceRow` (a check mark on the chosen one,
+  in a group with `cardModifier = Modifier.selectableGroup()`). Above 130 % font (`LARGE_FONT_SCALE`) a row's value goes
+  under its title, uncut. Reveal adds `enabled` to `HfpsListRow` (false mutes the row and announces it disabled: a busy
+  action, a setting that does not apply), and a row without `onClick` is one TalkBack item.
+- `HfpsBottomSheet(title, subtitle)`: a 36 x 4 handle, 16 dp radius, its body on `background` with 16 dp sides. It opens
+  fully expanded; from `DialogMinWidth` (840 dp) it is a centred dialog. **It does not scroll by itself**: content that
+  can be taller than the window goes in a `Column(Modifier.weight(1f, fill = false).verticalScroll(...))` or a lazy
+  list, with `HfpsSheetActions` (cancel first, confirm last) under it.
+- `HfpsConfirmSheet(title, body, confirmLabel, cancelLabel, destructive)`: a question as a sheet (Hoard's
+  `ConfirmDialog`), its button red when `destructive`.
 
-Settings (`:feature:settings`, About) moved first (Grouped structure 1/3); the library's sheets and confirmations
-(2/3) and the editor's sheets (3/3) follow, and 3/3 removes `RevealListRow`, `RevealRowDivider` and the other old
-pieces once nothing calls them. `RevealDropdown` is gone: a single choice is a group of `HfpsChoiceRow`s. Component
+What the rows say: a title and its value. A choice is one row that opens a sheet with its options, applied on tap. No
+intros and no subtitles on a page; a sentence stays only for a loss, an exposure or something broken, and what is worth
+explaining is in the sheet where the user decides (ADR 0028 E). A destructive action is alone in the last group and is
+confirmed in a sheet.
+
+The library's and the editor's sheets move to these components with ADR 0028 B and C; the last of them removes
+`RevealBottomSheet`, `RevealListRow`, `RevealRowDivider` and the other old pieces once nothing calls them. Component
 goldens: `:core:designsystem` `gallery/GroupedScreenshots.kt` (`phone_grouped*`, `tablet_grouped*`).
 
 ## RevealSlider (M1)

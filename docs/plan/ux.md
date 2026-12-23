@@ -128,21 +128,14 @@ slightly lighter than the surround, with the hfps hairline border and radius.
   and, while paired, Sync (Synced, Not synced), each choice with its count. OR within a group, AND across groups. The
   last combination is remembered. Unreadable photos keep their in-place "Unavailable" placeholder (no filter).
 - Empty states with a single clear action ("Add a folder", "Open from Hoard").
-- Settings: a hub of short entries, the structure of Hoard's Configurações, in the grouped layout (ADR 0005 "Grouped
-  structure"). Every page opens with one intro line saying what it is for, then its groups: an eyebrow, a card of
-  rows (12 dp radius, hairline dividers inset to the row text), an optional footnote. The hub groups its entries into
-  Sync (Photo server, value: the server's name or "Not paired"; Backup and sync), Library (Folders and photo access;
-  Cache and storage, value: the space used) and App (Appearance and language; Editing and
-  XMP; About), each a navigation row (Phosphor icon, title, value, chevron) that opens its own screen; Back returns
-  to the hub. On/off settings are switch rows (title, one line saying what changes, switch); single choices are their
-  own group of choice rows with a check mark at the end of the chosen one (Appearance and language: theme System /
-  Light / Dark, applied at once, the editor stays dark; language System / English / Português (Brasil), the app's own
-  language; Cache and storage: the maximum cache size). A destructive action (Unpair, Clear cache) is alone in the
-  last group with its eyebrow and a footnote, and asks in a bottom sheet (title, explanation, Cancel, red button);
-  other questions (same server at a new address, switch server, same phone, pair with a new code) are sheets too,
-  with a primary button. Pages are one column, at most 640 dp wide, centred on tablets, where sheets are centred
-  dialogs. Doors from elsewhere land on the screen directly: the sync badge and the hand-off sheet's Pair on Photo
-  server.
+- Settings (ADR 0028 E): a list of pages (Photo server, Backup and sync, Folders and access, Cache and storage;
+  Appearance and language, Editing and XMP; About), each a row with its icon and, where one value sums the page up, that
+  value. A row on a page is a title and its value; a choice or a text is one row that opens a sheet, applied on tap (a
+  text with Save); on/off is a switch; the theme is a segmented control. No intros and no subtitles: a sentence stays
+  only for a loss (Unpair), an exposure (plain HTTP) or something broken (a failed sync); the rest is in the sheet where
+  the user decides. A destructive action is alone at the end and confirmed in a sheet. Every page fits a phone without
+  scrolling, except folders and licences, which grow. From 840 dp the list and the page are side by side, the first page
+  selected.
 - Export: a bottom sheet on phones (format, size, quality, metadata, destination, export preset) with
   a live estimated file size; progress in the sheet and a notification for batches.
 

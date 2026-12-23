@@ -20,7 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -31,13 +31,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import dev.hfps.reveal.designsystem.components.DestructiveButton
 import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsIntro
 import dev.hfps.reveal.designsystem.components.HfpsListRow
-import dev.hfps.reveal.designsystem.components.HfpsSheetActions
-import dev.hfps.reveal.designsystem.components.PrimaryButton
 import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowPadding
 import dev.hfps.reveal.designsystem.components.RowTone
@@ -46,7 +44,9 @@ import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.settings.GroupTextField
 import dev.hfps.reveal.feature.settings.R
+import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.SettingsPage
+import dev.hfps.reveal.feature.settings.SettingsWarning
 import dev.hfps.reveal.sync.ClaimException
 import dev.hfps.reveal.sync.PairException
 import dev.hfps.reveal.sync.PairProblem
@@ -58,8 +58,8 @@ import dev.hfps.reveal.sync.account.PairingLink
 import dev.hfps.reveal.sync.account.SyncAccount
 import dev.hfps.reveal.sync.api.DeviceCandidate
 import dev.hfps.reveal.sync.work.SyncScheduler
-import java.net.URI
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -99,12 +99,14 @@ data class SyncUiState(
     val pairing: PairingState = PairingState.Idle,
     /** Right after pairing: phones of the same model another app paired from (Hoard ADR 0017's one question). */
     val samePhone: List<DeviceCandidate> = emptyList(),
+    /** The server's version, asked when its sheet opens; null until it answers. */
+    val serverVersion: String? = null,
 )
 
 /** What the Photo server screen can ask for. */
 @Immutable
 data class SyncActions(
-    val onBack: () -> Unit = {},
+    val onBack: (() -> Unit)? = {},
     val onScan: () -> Unit = {},
     val onScanned: (String) -> Unit = {},
     val onCancelScan: () -> Unit = {},
@@ -112,6 +114,7 @@ data class SyncActions(
     val onSyncNow: () -> Unit = {},
     val onUnpair: () -> Unit = {},
     val onThisDevice: () -> Unit = {},
+    val onServerDetails: () -> Unit = {},
     val onSamePhone: (String) -> Unit = {},
     val onNotSamePhone: () -> Unit = {},
     /** The answer to [PairingState.ConfirmKeyReuse]: true = same server, false = pair as a new device. */
@@ -135,7 +138,12 @@ object SyncTags {
     const val PAIR = "sync_pair"
     const val PAIR_ERROR = "sync_pair_error"
     const val SERVER = "sync_server"
+    const val SERVER_SHEET = "sync_server_sheet"
+
+    /** "Pair" of an unpaired phone: opens the sheet with the scanner and the link. */
+    const val PAIR_OPEN = "sync_pair_open"
     const val STATUS = "sync_status"
+    const val PROBLEM = "sync_problem"
     const val PREVIEWS = "sync_previews"
     const val ORIGINALS = "sync_originals"
     const val EDITED_PREVIEWS = "sync_edited_previews"
@@ -146,12 +154,11 @@ object SyncTags {
     const val UNPAIR_CONFIRM = "sync_unpair_confirm"
 
     const val HANDOFF_BACKUP = "sync_handoff_backup"
-    const val THIS_DEVICE = "sync_this_device"
     const val SAME_PHONE = "sync_same_phone"
     const val SAME_PHONE_YES = "sync_same_phone_yes"
     const val SAME_PHONE_NO = "sync_same_phone_no"
     const val PAIR_AGAIN = "sync_pair_again"
-    const val PAIR_AGAIN_SHEET = "sync_pair_again_sheet"
+    const val PAIR_SHEET = "sync_pair_sheet"
     const val KEY_REUSE = "sync_key_reuse"
     const val KEY_REUSE_YES = "sync_key_reuse_yes"
     const val KEY_REUSE_NO = "sync_key_reuse_no"
@@ -169,15 +176,25 @@ class SyncSettingsViewModel @Inject constructor(
     private val sync: SyncRepository,
 ) : ViewModel() {
     private val pairing = MutableStateFlow<PairingState>(PairingState.Idle)
+    private val serverVersion = MutableStateFlow<String?>(null)
 
     val state: StateFlow<SyncUiState> = combine(
         sync.account,
         sync.status,
         pairing,
         sync.pairCandidates,
-    ) { account, status, pairingState, samePhone ->
-        SyncUiState(account = account, status = status, pairing = pairingState, samePhone = samePhone)
+        serverVersion,
+    ) { account, status, pairingState, samePhone, version ->
+        SyncUiState(account, status, pairingState, samePhone, version)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_MS), SyncUiState())
+
+    /** Asks the server its version (`GET /v1/server`), for the server's sheet; offline: none is shown. */
+    fun loadServer() {
+        serverVersion.value = null
+        viewModelScope.launch(Dispatchers.IO) {
+            serverVersion.value = runCatching { sync.api()?.server()?.version }.getOrNull()
+        }
+    }
 
     fun scan() = pairing.update { PairingState.Scanning }
 
@@ -310,7 +327,7 @@ class SyncSettingsViewModel @Inject constructor(
 
 @Composable
 fun PhotoServerScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     onThisDevice: () -> Unit = {},
     viewModel: SyncSettingsViewModel = hiltViewModel(),
@@ -327,6 +344,7 @@ fun PhotoServerScreen(
             onSyncNow = viewModel::syncNow,
             onUnpair = viewModel::unpair,
             onThisDevice = onThisDevice,
+            onServerDetails = viewModel::loadServer,
             onSamePhone = viewModel::samePhone,
             onNotSamePhone = viewModel::notSamePhone,
             onKeyReuse = viewModel::answerKeyReuse,
@@ -338,10 +356,7 @@ fun PhotoServerScreen(
     )
 }
 
-/**
- * Stateless Photo server screen (screenshots, tests). [now] formats "last sync" (fixed in screenshots);
- * [confirmUnpair] and [pairAgainOpen] open it with that sheet shown.
- */
+/** Stateless Photo server screen (screenshots, tests). [now] formats "last sync" (fixed in screenshots). */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun PhotoServerContent(
@@ -349,38 +364,44 @@ fun PhotoServerContent(
     actions: SyncActions,
     modifier: Modifier = Modifier,
     now: Long = System.currentTimeMillis(),
-    confirmUnpair: Boolean = false,
-    pairAgainOpen: Boolean = false,
 ) {
     val account = state.account
     val pairing = state.pairing
-    var unpair by rememberSaveable { mutableStateOf(confirmUnpair) }
+    var unpair by rememberSaveable { mutableStateOf(false) }
     // The Unpair confirmation opened by "Switch server": confirming it also pairs with the other server's code.
     var switchServer by rememberSaveable { mutableStateOf(false) }
-    // "Pair with a new code" (the same server at a new address, ADR 0018 "W5 (f)"): closes once the account changes.
-    var pairAgain by rememberSaveable(account?.url, account?.deviceId) { mutableStateOf(pairAgainOpen) }
+    // The pairing sheet, also for a new code (the same server at a new address, ADR 0018 "W5 (f)"): closes once the
+    // account changes.
+    var pair by rememberSaveable(account?.url, account?.deviceId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     LaunchedEffect(pairing) {
         // A pairing that went through closes the sheet; a failure keeps it open with its error.
-        if (busy && pairing == PairingState.Idle) pairAgain = false
+        if (busy && pairing == PairingState.Idle) pair = false
         busy = pairing == PairingState.Working
     }
     SettingsPage(
         title = stringResource(R.string.server_title),
-        intro = stringResource(if (account == null) R.string.sync_intro else R.string.server_intro_paired),
         onBack = actions.onBack,
         tag = SyncTags.SCREEN,
         modifier = modifier,
     ) {
         if (account == null) {
-            PairControls(pairing, actions)
+            HfpsIntro(stringResource(R.string.sync_intro), Modifier.padding(top = 8.dp))
+            HfpsGroup {
+                HfpsListRow(
+                    title = stringResource(R.string.sync_pair_open),
+                    tone = RowTone.Action,
+                    onClick = { pair = true },
+                    modifier = Modifier.testTag(SyncTags.PAIR_OPEN),
+                )
+            }
         } else {
             Paired(
                 account = account,
-                status = state.status,
+                state = state,
                 actions = actions,
                 now = now,
-                onPairAgain = { pairAgain = true },
+                onPairAgain = { pair = true },
                 onUnpair = {
                     switchServer = false
                     unpair = true
@@ -388,28 +409,29 @@ fun PhotoServerContent(
             )
         }
     }
+    val asking = pairing is PairingState.ConfirmKeyReuse || pairing is PairingState.ConfirmSwitch
+    if (pair && !unpair && !asking) {
+        PairSheet(
+            again = account != null,
+            pairing = pairing,
+            actions = actions,
+            onSwitchServer = {
+                switchServer = true
+                unpair = true
+            },
+            onDismiss = {
+                pair = false
+                if (pairing == PairingState.Scanning) actions.onCancelScan()
+            },
+        )
+    }
     if (account != null) {
-        val asking = pairing is PairingState.ConfirmKeyReuse || pairing is PairingState.ConfirmSwitch
-        if (pairAgain && !unpair && !asking) {
-            PairAgainSheet(
-                pairing = pairing,
-                actions = actions,
-                onSwitchServer = {
-                    switchServer = true
-                    unpair = true
-                },
-                onDismiss = {
-                    pairAgain = false
-                    if (pairing == PairingState.Scanning) actions.onCancelScan()
-                },
-            )
-        }
         if (unpair) {
             UnpairSheet(
                 onConfirm = {
                     unpair = false
                     if (switchServer) {
-                        pairAgain = false
+                        pair = false
                         actions.onSwitchServer()
                     } else {
                         actions.onUnpair()
@@ -429,26 +451,79 @@ fun PhotoServerContent(
     }
 }
 
-/**
- * Scan or paste a pairing link (unpaired, or pairing again with a new code): two groups, then the error.
- * [onSwitchServer] offers "Switch server" when the code is for another server (only while paired).
- */
-@Suppress("LongMethod")
+/** Unpair, confirmed: what Reveal forgets and what stays. */
 @Composable
-private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchServer: (() -> Unit)? = null) {
+private fun UnpairSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = stringResource(R.string.sync_unpair_title),
+        body = stringResource(R.string.sync_unpair_body),
+        confirmLabel = stringResource(R.string.sync_unpair),
+        cancelLabel = stringResource(R.string.sync_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        destructive = true,
+        modifier = Modifier.testTag(SyncTags.UNPAIR_SHEET),
+        confirmModifier = Modifier.testTag(SyncTags.UNPAIR_CONFIRM),
+    )
+}
+
+/**
+ * Scan or paste a pairing link, then its error. [again]: this phone is paired already (the same server at a new address
+ * keeps its history, ADR 0018 "W5 (f)"); a code for another server then offers "Switch server" ([onSwitchServer]).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PairSheet(
+    again: Boolean,
+    pairing: PairingState,
+    actions: SyncActions,
+    onSwitchServer: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    HfpsBottomSheet(
+        onDismissRequest = onDismiss,
+        title = stringResource(if (again) R.string.sync_pair_again else R.string.sync_pair_title),
+        subtitle = stringResource(if (again) R.string.sync_pair_again_hint else R.string.sync_intro_server),
+        modifier = Modifier.testTag(SyncTags.PAIR_SHEET),
+    ) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+            PairControls(pairing, actions)
+            if (pairing is PairingState.Failed) {
+                Text(
+                    stringResource(pairing.problem.text()),
+                    style = RevealTheme.typography.small,
+                    color = RevealTheme.colors.destructive,
+                    modifier = Modifier
+                        .padding(start = RowPadding, end = RowPadding, top = 8.dp)
+                        .testTag(SyncTags.PAIR_ERROR),
+                )
+                if (again && pairing.problem == PairProblem.PAIRED_ELSEWHERE) {
+                    HfpsGroup {
+                        HfpsListRow(
+                            title = stringResource(R.string.sync_switch_server),
+                            tone = RowTone.Action,
+                            onClick = onSwitchServer,
+                            modifier = Modifier.testTag(SyncTags.SWITCH_SERVER),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** The scanner, and the link with its button. */
+@Composable
+private fun PairControls(pairing: PairingState, actions: SyncActions) {
     var link by rememberSaveable { mutableStateOf("") }
     val busy = pairing == PairingState.Working || pairing is PairingState.ConfirmKeyReuse ||
         pairing is PairingState.ConfirmSwitch
-    HfpsGroup(
-        title = stringResource(R.string.sync_section_pair),
-        footnote = stringResource(R.string.sync_intro_server),
-    ) {
+    HfpsGroup {
         if (pairing == PairingState.Scanning) {
             PairingScanner(onLink = actions.onScanned, onClose = actions.onCancelScan)
         } else {
             HfpsListRow(
                 title = stringResource(R.string.sync_scan),
-                subtitle = stringResource(R.string.sync_scan_subtitle),
                 icon = PhosphorRegular.QrCode,
                 tone = RowTone.Action,
                 onClick = actions.onScan,
@@ -457,7 +532,7 @@ private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchSe
             )
         }
     }
-    HfpsGroup(title = stringResource(R.string.sync_section_link)) {
+    HfpsGroup {
         Column(Modifier.padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             GroupTextField(
                 label = stringResource(R.string.sync_link_label),
@@ -475,176 +550,116 @@ private fun PairControls(pairing: PairingState, actions: SyncActions, onSwitchSe
             )
         }
     }
-    if (pairing is PairingState.Failed) {
-        Text(
-            stringResource(pairing.problem.text()),
-            style = RevealTheme.typography.small,
-            color = RevealTheme.colors.destructive,
-            modifier = Modifier.padding(start = RowPadding, end = RowPadding, top = 8.dp).testTag(SyncTags.PAIR_ERROR),
-        )
-        if (pairing.problem == PairProblem.PAIRED_ELSEWHERE && onSwitchServer != null) {
-            HfpsGroup {
-                HfpsListRow(
-                    title = stringResource(R.string.sync_switch_server),
-                    icon = PhosphorRegular.Swap,
-                    tone = RowTone.Action,
-                    onClick = onSwitchServer,
-                    modifier = Modifier.testTag(SyncTags.SWITCH_SERVER),
-                )
-            }
-        }
-    }
 }
 
-@Suppress("LongParameterList", "LongMethod")
 @Composable
 private fun Paired(
     account: SyncAccount,
-    status: SyncStatus,
+    state: SyncUiState,
     actions: SyncActions,
     now: Long,
     onPairAgain: () -> Unit,
     onUnpair: () -> Unit,
 ) {
-    HfpsGroup(
-        title = stringResource(R.string.sync_section_server),
-        footnote = if (account.url.startsWith("http://", ignoreCase = true)) {
-            stringResource(R.string.sync_cleartext)
-        } else {
-            null
-        },
-        footnoteColor = RevealTheme.colors.warning,
-    ) {
+    val status = state.status
+    var details by rememberSaveable { mutableStateOf(false) }
+    HfpsGroup {
         HfpsListRow(
-            title = account.serverName.ifBlank { stringResource(R.string.sync_server_unnamed) },
-            subtitle = host(account.url),
+            title = stringResource(R.string.sync_section_server),
+            value = account.serverName.ifBlank { stringResource(R.string.sync_server_unnamed) },
+            mark = RowMark.Screen,
+            onClick = {
+                actions.onServerDetails()
+                details = true
+            },
             modifier = Modifier.testTag(SyncTags.SERVER),
         )
         HfpsListRow(
-            title = statusTitle(status, now),
-            subtitle = statusSubtitle(status),
-            icon = when {
-                status.problem != null -> PhosphorRegular.CloudSlash
-                status.pending > 0 || status.running -> PhosphorRegular.CloudArrowUp
-                else -> PhosphorRegular.CloudCheck
-            },
-            iconTint = if (status.problem != null) RevealTheme.colors.warning else null,
+            title = stringResource(R.string.sync_last),
+            value = lastSync(status, now),
             modifier = Modifier.testTag(SyncTags.STATUS),
         )
         HfpsListRow(
             title = stringResource(R.string.sync_now),
-            subtitle = stringResource(R.string.sync_now_subtitle),
-            icon = PhosphorRegular.ArrowsClockwise,
             tone = RowTone.Action,
             onClick = actions.onSyncNow,
             enabled = !status.running,
             modifier = Modifier.testTag(SyncTags.SYNC_NOW),
         )
     }
-    HfpsGroup(title = stringResource(R.string.sync_section_device)) {
+    status.problem?.let { SettingsWarning(stringResource(it.text()), Modifier.testTag(SyncTags.PROBLEM)) }
+    if (account.cleartext) SettingsWarning(stringResource(R.string.sync_cleartext))
+    HfpsGroup {
         HfpsListRow(
             title = stringResource(R.string.device_title),
-            subtitle = stringResource(R.string.device_row_subtitle),
-            icon = PhosphorRegular.DeviceMobile,
             mark = RowMark.Screen,
             onClick = actions.onThisDevice,
-            modifier = Modifier.testTag(SyncTags.THIS_DEVICE),
+            modifier = Modifier.testTag(SettingsEntry.THIS_PHONE.tag),
         )
         HfpsListRow(
             title = stringResource(R.string.sync_pair_again),
-            subtitle = stringResource(R.string.sync_pair_again_subtitle),
-            icon = PhosphorRegular.QrCode,
+            mark = RowMark.Screen,
             onClick = onPairAgain,
             modifier = Modifier.testTag(SyncTags.PAIR_AGAIN),
         )
     }
-    HfpsGroup(
-        title = stringResource(R.string.sync_section_unpair),
-        footnote = stringResource(R.string.sync_unpair_body),
-    ) {
+    HfpsGroup(footnote = stringResource(R.string.sync_unpair_note)) {
         HfpsListRow(
             title = stringResource(R.string.sync_unpair),
-            icon = PhosphorRegular.LinkBreak,
             tone = RowTone.Danger,
             onClick = onUnpair,
             modifier = Modifier.testTag(SyncTags.UNPAIR),
         )
     }
+    if (details) ServerSheet(account, state, onDismiss = { details = false })
 }
 
-/** "Pair with a new code": the same server at a new address keeps this device's history (ADR 0018 "W5 (f)"). */
+/** The server's address and version, and what it holds of this device. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun PairAgainSheet(
-    pairing: PairingState,
-    actions: SyncActions,
-    onSwitchServer: () -> Unit,
-    onDismiss: () -> Unit,
-) {
+private fun ServerSheet(account: SyncAccount, state: SyncUiState, onDismiss: () -> Unit) {
+    val status = state.status
     HfpsBottomSheet(
         onDismissRequest = onDismiss,
-        title = stringResource(R.string.sync_pair_again),
-        subtitle = stringResource(R.string.sync_pair_again_hint),
-        modifier = Modifier.testTag(SyncTags.PAIR_AGAIN_SHEET),
+        title = account.serverName.ifBlank { stringResource(R.string.sync_server_unnamed) },
+        modifier = Modifier.testTag(SyncTags.SERVER_SHEET),
     ) {
         Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
-            PairControls(pairing, actions, onSwitchServer)
+            HfpsGroup(footnote = if (account.cleartext) stringResource(R.string.sync_cleartext_advice) else null) {
+                HfpsListRow(title = stringResource(R.string.sync_address), subtitle = account.url)
+                state.serverVersion?.let { HfpsListRow(title = stringResource(R.string.sync_version), value = it) }
+                if (status.pending > 0) {
+                    HfpsListRow(
+                        title = stringResource(R.string.sync_waiting),
+                        value = pluralStringResource(R.plurals.sync_pending, status.pending, status.pending),
+                    )
+                }
+                HfpsListRow(
+                    title = stringResource(R.string.backup_uploaded),
+                    value = size(LocalContext.current, status.uploadedBytes),
+                )
+                HfpsListRow(
+                    title = stringResource(R.string.backup_server_only),
+                    value = pluralStringResource(R.plurals.backup_photos, status.serverPhotos, status.serverPhotos),
+                )
+            }
         }
     }
 }
 
-/** Unpair, confirmed: what Reveal forgets and what stays. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** When the last sync was: "2 minutes ago", "Syncing…", "Never". */
 @Composable
-private fun UnpairSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    HfpsBottomSheet(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.sync_unpair_title),
-        subtitle = stringResource(R.string.sync_unpair_body),
-        modifier = Modifier.testTag(SyncTags.UNPAIR_SHEET),
-    ) {
-        HfpsSheetActions {
-            SecondaryButton(stringResource(R.string.sync_cancel), onDismiss)
-            DestructiveButton(
-                text = stringResource(R.string.sync_unpair),
-                onClick = onConfirm,
-                icon = PhosphorRegular.LinkBreak,
-                modifier = Modifier.testTag(SyncTags.UNPAIR_CONFIRM),
-            )
-        }
-    }
-}
-
-@Composable
-internal fun statusTitle(status: SyncStatus, now: Long): String {
+private fun lastSync(status: SyncStatus, now: Long): String {
     val last = status.lastSyncAt
-    val locale = LocalConfiguration.current.locales[0]
     return when {
         status.running -> stringResource(R.string.sync_running)
-
         last == null -> stringResource(R.string.sync_never)
-
-        else -> {
-            val relative = DateUtils.getRelativeTimeSpanString(last, now, DateUtils.MINUTE_IN_MILLIS).toString()
-            // Mid-sentence: "Última sincronização há 2 minutos" (Android capitalises "Há"). Within a week the span is a
-            // phrase ("2 minutes ago", "Ontem"), never a date whose month name keeps its capital.
-            val phrase = if (now - last < DateUtils.WEEK_IN_MILLIS) {
-                relative.replaceFirstChar { it.lowercase(locale) }
-            } else {
-                relative
-            }
-            stringResource(R.string.sync_last, phrase)
-        }
+        now - last < DateUtils.MINUTE_IN_MILLIS -> stringResource(R.string.sync_just_now)
+        else -> DateUtils.getRelativeTimeSpanString(last, now, DateUtils.MINUTE_IN_MILLIS).toString()
     }
 }
 
-@Composable
-internal fun statusSubtitle(status: SyncStatus): String = status.problem?.let { stringResource(it.text()) }
-    ?: if (status.pending > 0) {
-        pluralStringResource(R.plurals.sync_pending, status.pending, status.pending)
-    } else {
-        stringResource(R.string.sync_up_to_date)
-    }
+private val SyncAccount.cleartext: Boolean get() = url.startsWith("http://", ignoreCase = true)
 
 internal fun SyncProblem.text(): Int = when (this) {
     SyncProblem.OFFLINE -> R.string.sync_problem_offline
@@ -663,48 +678,26 @@ private fun PairProblem.text(): Int = when (this) {
     PairProblem.PAIRED_ELSEWHERE -> R.string.sync_pair_paired_elsewhere
 }
 
-private fun host(url: String): String = runCatching {
-    URI(url).let { uri ->
-        uri.host +
-            (if (uri.port > 0) ":${uri.port}" else "")
-    }
-}
-    .getOrDefault(url)
-
 internal fun size(context: Context, bytes: Long): String = Formatter.formatShortFileSize(context, bytes)
 
 private const val MAX_LINK = 2000
 
 /** "Same server at <host>?": reuse this device's key at another host (a warning when not https nor private). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun KeyReuseSheet(question: PairingState.ConfirmKeyReuse, onAnswer: (Boolean) -> Unit, onDismiss: () -> Unit) {
-    HfpsBottomSheet(
-        onDismissRequest = onDismiss,
+    HfpsConfirmSheet(
         title = stringResource(R.string.sync_key_reuse_title, question.host),
-        subtitle = stringResource(R.string.sync_key_reuse_body),
+        body = stringResource(R.string.sync_key_reuse_body),
+        confirmLabel = stringResource(R.string.sync_key_reuse_yes),
+        cancelLabel = stringResource(R.string.sync_key_reuse_no),
+        onConfirm = { onAnswer(true) },
+        onCancel = { onAnswer(false) },
+        onDismiss = onDismiss,
         modifier = Modifier.testTag(SyncTags.KEY_REUSE),
+        confirmModifier = Modifier.testTag(SyncTags.KEY_REUSE_YES),
+        cancelModifier = Modifier.testTag(SyncTags.KEY_REUSE_NO),
     ) {
-        if (!question.protected) {
-            Text(
-                stringResource(R.string.sync_key_reuse_cleartext),
-                style = RevealTheme.typography.small,
-                color = RevealTheme.colors.warning,
-                modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
-            )
-        }
-        HfpsSheetActions {
-            SecondaryButton(
-                text = stringResource(R.string.sync_key_reuse_no),
-                onClick = { onAnswer(false) },
-                modifier = Modifier.testTag(SyncTags.KEY_REUSE_NO),
-            )
-            PrimaryButton(
-                text = stringResource(R.string.sync_key_reuse_yes),
-                onClick = { onAnswer(true) },
-                modifier = Modifier.testTag(SyncTags.KEY_REUSE_YES),
-            )
-        }
+        if (!question.protected) SettingsWarning(stringResource(R.string.sync_key_reuse_cleartext))
     }
 }
 
@@ -713,34 +706,25 @@ private fun KeyReuseSheet(question: PairingState.ConfirmKeyReuse, onAnswer: (Boo
  * "W5 (g)"). Switch = forget this server's sync state and keep the new pairing; Cancel = keep the paired server (the
  * device the other server registered stays there: the sheet says so).
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SwitchServerSheet(question: PairingState.ConfirmSwitch, account: SyncAccount, onAnswer: (Boolean) -> Unit) {
     val unnamed = stringResource(R.string.sync_server_unnamed)
     val current = account.serverName.ifBlank { unnamed }
     val other = question.serverName.ifBlank { unnamed }
-    HfpsBottomSheet(
-        onDismissRequest = { onAnswer(false) },
+    HfpsConfirmSheet(
         title = stringResource(R.string.sync_switch_title),
-        subtitle = stringResource(R.string.sync_switch_body, other, current),
+        body = stringResource(R.string.sync_switch_body, other, current),
+        confirmLabel = stringResource(R.string.sync_switch_yes),
+        cancelLabel = stringResource(R.string.sync_cancel),
+        onConfirm = { onAnswer(true) },
+        onDismiss = { onAnswer(false) },
         modifier = Modifier.testTag(SyncTags.SWITCH),
+        confirmModifier = Modifier.testTag(SyncTags.SWITCH_YES),
+        cancelModifier = Modifier.testTag(SyncTags.SWITCH_NO),
     ) {
         HfpsIntro(
             stringResource(R.string.sync_switch_registered, question.deviceName, other),
             Modifier.padding(top = 8.dp),
         )
-        HfpsSheetActions {
-            SecondaryButton(
-                text = stringResource(R.string.sync_cancel),
-                onClick = { onAnswer(false) },
-                modifier = Modifier.testTag(SyncTags.SWITCH_NO),
-            )
-            PrimaryButton(
-                text = stringResource(R.string.sync_switch_yes),
-                onClick = { onAnswer(true) },
-                icon = PhosphorRegular.Swap,
-                modifier = Modifier.testTag(SyncTags.SWITCH_YES),
-            )
-        }
     }
 }

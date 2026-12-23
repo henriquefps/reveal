@@ -2,38 +2,14 @@ package dev.hfps.reveal.feature.settings
 
 import com.google.common.truth.Truth.assertThat
 import dev.hfps.reveal.feature.settings.appearance.LanguageChoice
-import kotlinx.serialization.serializer
 import org.junit.Test
 
 class SettingsRouteTest {
     @Test
-    fun `routes have stable serial names`() {
-        assertThat(serializer<SettingsRoute>().descriptor.serialName)
-            .isEqualTo("dev.hfps.reveal.feature.settings.SettingsRoute")
-        assertThat(serializer<PhotoServerRoute>().descriptor.serialName)
-            .isEqualTo("dev.hfps.reveal.feature.settings.PhotoServerRoute")
-        assertThat(serializer<StorageRoute>().descriptor.serialName)
-            .isEqualTo("dev.hfps.reveal.feature.settings.StorageRoute")
-    }
-
-    @Test
-    fun `doors from outside Settings land on their screens`() {
-        assertThat(SettingsLink.SYNC_STATUS.route).isEqualTo(PhotoServerRoute)
-        assertThat(SettingsLink.PAIR.route).isEqualTo(PhotoServerRoute)
-    }
-
-    @Test
-    fun `the hub lists the seven entries in order, each with its own tag`() {
-        assertThat(SettingsEntry.entries).containsExactly(
-            SettingsEntry.SERVER,
-            SettingsEntry.BACKUP,
-            SettingsEntry.FOLDERS,
-            SettingsEntry.STORAGE,
-            SettingsEntry.APPEARANCE,
-            SettingsEntry.EDITING,
-            SettingsEntry.ABOUT,
-        ).inOrder()
-        assertThat(SettingsEntry.entries.map { it.tag }.toSet()).hasSize(SettingsEntry.entries.size)
+    fun `doors from outside Settings land on their pages`() {
+        assertThat(SettingsLink.SYNC_STATUS.route).isEqualTo(SettingsRoute("SERVER"))
+        assertThat(SettingsLink.PAIR.route).isEqualTo(SettingsRoute("SERVER"))
+        assertThat(SettingsLink.ABOUT.route).isEqualTo(SettingsRoute("ABOUT"))
     }
 }
 

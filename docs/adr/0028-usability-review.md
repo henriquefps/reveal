@@ -157,6 +157,18 @@ apart. Theme is a segmented control. From 840 dp the list and the page are side 
 | Editing and XMP | Read edits from XMP, Author, Copyright (each a row with its value and a sheet to edit it) |
 | About | Version, Privacy (its own page, the text as today), Licence, Open source licences |
 
+What building it settled:
+
+- The switches of Backup and sync have names only, and a name does not say what a smart preview is. The last row, "What
+  goes to the server", opens a sheet with one paragraph per switch.
+- Reading edits from XMP is a row like Author and Copyright (On / Off), so that its sheet can say what an imported edit
+  becomes and that Reveal never writes `.xmp` files on its own.
+- What the server holds of this device (uploaded, only there, waiting to sync) is in the server's sheet, with the address
+  and the version. The version is asked when the sheet opens.
+- This phone shows its name on the server and the apps grouped with it; joining or leaving a phone is asked in a sheet.
+- Settings is one navigation destination with its own stack of pages, so that turning or folding the device keeps the page
+  and what is typed in it.
+
 This departs from the hfps kit's settings guide on purpose, as Hoard does.
 
 ## Delivery

@@ -28,11 +28,10 @@ object SettingsSteps {
         if (entry != null) openEntry(entry, timeoutMs)
     }
 
-    /** From the hub: [entry]'s row. */
+    /** From the list: [entry]'s row (on a wide window the list stays; wait for the page's own tag). */
     fun ComposeTestRule.openEntry(entry: SettingsEntry, timeoutMs: Long = 20_000L) {
         waitUntilAtLeastOneExists(hasTestTag(entry.tag), timeoutMs)
         onNodeWithTag(entry.tag).performScrollTo().performClick()
-        waitUntilDoesNotExist(hasTestTag(SettingsTags.SCREEN), timeoutMs)
     }
 
     /** Presses Back until the node tagged [tag] shows (the library's settings button by default). */

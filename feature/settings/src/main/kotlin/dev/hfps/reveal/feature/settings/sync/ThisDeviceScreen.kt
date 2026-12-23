@@ -1,10 +1,16 @@
 package dev.hfps.reveal.feature.settings.sync
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -14,21 +20,23 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.hfps.reveal.designsystem.components.HfpsBottomSheet
+import dev.hfps.reveal.designsystem.components.HfpsConfirmSheet
 import dev.hfps.reveal.designsystem.components.HfpsGroup
 import dev.hfps.reveal.designsystem.components.HfpsListRow
 import dev.hfps.reveal.designsystem.components.HfpsSheetActions
 import dev.hfps.reveal.designsystem.components.PrimaryButton
+import dev.hfps.reveal.designsystem.components.RowMark
 import dev.hfps.reveal.designsystem.components.RowTone
 import dev.hfps.reveal.designsystem.components.SecondaryButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
 import dev.hfps.reveal.feature.settings.R
 import dev.hfps.reveal.feature.settings.SettingsPage
+import dev.hfps.reveal.feature.settings.SettingsWarning
 import dev.hfps.reveal.sync.ClaimException
 import dev.hfps.reveal.sync.ClaimProblem
 import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.ThisDevice
 import dev.hfps.reveal.sync.api.DeviceCandidate
-import dev.hfps.reveal.sync.api.DeviceEntry
 import java.io.IOException
 import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,7 +59,7 @@ sealed interface ThisDeviceState {
 /** What the This device screen can ask for. */
 @Immutable
 data class ThisDeviceActions(
-    val onBack: () -> Unit = {},
+    val onBack: (() -> Unit)? = {},
     val onRetry: () -> Unit = {},
     val onJoin: (String) -> Unit = {},
     val onLeave: () -> Unit = {},
@@ -64,6 +72,7 @@ object ThisDeviceTags {
     const val DEVICE = "this_device_row"
     const val CULLING = "this_device_culling"
     const val LEAVE = "this_device_leave"
+    const val LEAVE_CONFIRM = "this_device_leave_confirm"
     const val RETRY = "this_device_retry"
     const val UNSUPPORTED = "this_device_unsupported"
     const val CLAIM_FAILED = "this_device_claim_failed"
@@ -111,7 +120,7 @@ class ThisDeviceViewModel @Inject constructor(private val sync: SyncRepository) 
 
 @Composable
 fun ThisDeviceScreen(
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     modifier: Modifier = Modifier,
     viewModel: ThisDeviceViewModel = hiltViewModel(),
 ) {
@@ -136,7 +145,6 @@ fun ThisDeviceScreen(
 fun ThisDeviceContent(state: ThisDeviceState, actions: ThisDeviceActions, modifier: Modifier = Modifier) {
     SettingsPage(
         title = stringResource(R.string.device_title),
-        intro = stringResource(R.string.device_intro),
         onBack = actions.onBack,
         tag = ThisDeviceTags.SCREEN,
         modifier = modifier,
@@ -146,14 +154,16 @@ fun ThisDeviceContent(state: ThisDeviceState, actions: ThisDeviceActions, modifi
                 HfpsListRow(title = stringResource(R.string.device_loading))
             }
 
-            ThisDeviceState.Unreachable -> HfpsGroup(footnote = stringResource(R.string.device_unreachable)) {
-                HfpsListRow(
-                    title = stringResource(R.string.device_retry),
-                    icon = PhosphorRegular.ArrowsClockwise,
-                    tone = RowTone.Action,
-                    onClick = actions.onRetry,
-                    modifier = Modifier.testTag(ThisDeviceTags.RETRY),
-                )
+            ThisDeviceState.Unreachable -> {
+                HfpsGroup {
+                    HfpsListRow(
+                        title = stringResource(R.string.device_retry),
+                        tone = RowTone.Action,
+                        onClick = actions.onRetry,
+                        modifier = Modifier.testTag(ThisDeviceTags.RETRY),
+                    )
+                }
+                SettingsWarning(stringResource(R.string.device_unreachable))
             }
 
             is ThisDeviceState.Loaded -> Loaded(state, actions)
@@ -175,83 +185,148 @@ fun ThisDeviceContent(state: ThisDeviceState, actions: ThisDeviceActions, modifi
 @Composable
 private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
     val device = state.device
-    val note = when {
-        !device.supported -> stringResource(R.string.device_unsupported) to ThisDeviceTags.UNSUPPORTED
-        "culling" in device.features -> stringResource(R.string.device_culling) to ThisDeviceTags.CULLING
-        else -> null
-    }
-    HfpsGroup(
-        title = stringResource(R.string.device_section_this),
-        footnote = note?.first,
-        footnoteModifier = note?.let { Modifier.testTag(it.second) } ?: Modifier,
-    ) {
-        HfpsListRow(
-            title = device.name.ifBlank { stringResource(R.string.device_unnamed) },
-            subtitle = listOfNotNull(device.app?.let { appName(it) }, device.model).joinToString(" · ")
-                .ifBlank { null },
-            modifier = Modifier.testTag(ThisDeviceTags.DEVICE),
-        )
-    }
-    if (!device.supported) return
-
-    HfpsGroup(
-        title = stringResource(R.string.device_section_phone),
-        footnote = stringResource(R.string.device_phone_hint),
-    ) {
-        val others = device.others
-        if (others.isEmpty()) {
-            HfpsListRow(title = stringResource(R.string.device_alone))
-        } else {
-            for (other in others) OtherApp(other)
+    val others = device.others
+    HfpsGroup {
+        NameRow(device)
+        if (device.supported && others.isEmpty()) {
             HfpsListRow(
-                title = stringResource(R.string.device_leave),
-                subtitle = stringResource(R.string.device_leave_subtitle),
-                icon = PhosphorRegular.LinkBreak,
-                tone = RowTone.Action,
-                onClick = actions.onLeave,
-                enabled = !state.working,
-                modifier = Modifier.testTag(ThisDeviceTags.LEAVE),
+                title = stringResource(R.string.device_section_phone),
+                value = stringResource(R.string.device_alone),
             )
         }
     }
-
+    if (!device.supported) {
+        SettingsWarning(stringResource(R.string.device_unsupported), Modifier.testTag(ThisDeviceTags.UNSUPPORTED))
+        return
+    }
+    if (others.isNotEmpty()) {
+        HfpsGroup(title = stringResource(R.string.device_section_phone)) {
+            for (other in others) {
+                HfpsListRow(
+                    title = other.app?.let { appName(it) } ?: stringResource(R.string.device_app_unknown),
+                    value = other.name.ifBlank { null },
+                    modifier = Modifier.testTag(ThisDeviceTags.app(other.id)),
+                )
+            }
+            LeaveRow(enabled = !state.working, onLeave = actions.onLeave)
+        }
+    }
     if (device.candidates.isNotEmpty()) {
-        HfpsGroup(
-            title = stringResource(R.string.device_section_candidates),
-            footnote = stringResource(R.string.device_candidates_hint),
-        ) {
+        HfpsGroup(title = stringResource(R.string.device_section_candidates)) {
             for (candidate in device.candidates) Candidate(candidate, enabled = !state.working, onJoin = actions.onJoin)
         }
     }
 }
 
+/** This installation's name on the server; its sheet has the app, the model and what syncs with the other apps. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OtherApp(entry: DeviceEntry) {
+private fun NameRow(device: ThisDevice) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val name = device.name.ifBlank { stringResource(R.string.device_unnamed) }
     HfpsListRow(
-        title = entry.app?.let { appName(it) } ?: stringResource(R.string.device_app_unknown),
-        subtitle = listOfNotNull(
-            entry.name.takeIf { it.isNotBlank() },
-            listOfNotNull(entry.manufacturer, entry.model).joinToString(" ").takeIf { it.isNotBlank() },
-        ).joinToString(" · ").ifBlank { null },
-        modifier = Modifier.testTag(ThisDeviceTags.app(entry.id)),
+        title = stringResource(R.string.device_name),
+        value = name,
+        mark = if (device.supported) RowMark.Screen else null,
+        onClick = if (device.supported) ({ open = true }) else null,
+        modifier = Modifier.testTag(ThisDeviceTags.DEVICE),
+    )
+    if (open) {
+        HfpsBottomSheet(onDismissRequest = { open = false }, title = name) {
+            Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                HfpsGroup(
+                    footnote = stringResource(R.string.device_culling).takeIf { "culling" in device.features },
+                    footnoteModifier = Modifier.testTag(ThisDeviceTags.CULLING),
+                ) {
+                    device.app?.let { HfpsListRow(title = stringResource(R.string.device_app), value = appName(it)) }
+                    device.model?.let { HfpsListRow(title = stringResource(R.string.device_model), value = it) }
+                }
+            }
+        }
+    }
+}
+
+/** "Not the same phone": leaves the group, confirmed in a sheet that says what a group is. */
+@Composable
+private fun LeaveRow(enabled: Boolean, onLeave: () -> Unit) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    HfpsListRow(
+        title = stringResource(R.string.device_leave),
+        tone = RowTone.Action,
+        onClick = { open = true },
+        enabled = enabled,
+        modifier = Modifier.testTag(ThisDeviceTags.LEAVE),
+    )
+    if (open) {
+        LeaveSheet(
+            onConfirm = {
+                open = false
+                onLeave()
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** What leaving the group does. */
+@Composable
+private fun LeaveSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = stringResource(R.string.device_leave_title),
+        body = stringResource(R.string.device_leave_body),
+        confirmLabel = stringResource(R.string.device_leave_confirm),
+        cancelLabel = stringResource(R.string.sync_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmModifier = Modifier.testTag(ThisDeviceTags.LEAVE_CONFIRM),
     )
 }
 
+/** A phone this one could be; its sheet asks, and says what a yes does. */
 @Composable
 private fun Candidate(candidate: DeviceCandidate, enabled: Boolean, onJoin: (String) -> Unit) {
+    val id = candidate.physicalDeviceId
+    var open by rememberSaveable(id) { mutableStateOf(false) }
     HfpsListRow(
         title = candidate.name.ifBlank { stringResource(R.string.device_unnamed) },
         subtitle = candidateSubtitle(candidate),
-        modifier = Modifier.testTag(ThisDeviceTags.candidate(candidate.physicalDeviceId)),
-        trailing = {
-            SecondaryButton(
-                text = stringResource(R.string.device_join),
-                onClick = { onJoin(candidate.physicalDeviceId) },
-                enabled = enabled,
-                modifier = Modifier.testTag(ThisDeviceTags.join(candidate.physicalDeviceId)),
-            )
-        },
+        mark = RowMark.Screen,
+        onClick = { open = true },
+        enabled = enabled,
+        modifier = Modifier.testTag(ThisDeviceTags.candidate(id)),
     )
+    if (open) {
+        JoinSheet(
+            candidate,
+            onConfirm = {
+                open = false
+                onJoin(id)
+            },
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/** Asks whether [candidate] is this phone, and says what a yes does. */
+@Composable
+private fun JoinSheet(candidate: DeviceCandidate, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    HfpsConfirmSheet(
+        title = stringResource(R.string.device_same_phone_title),
+        body = samePhoneQuestion(candidate) + " " + stringResource(R.string.device_phone_hint),
+        confirmLabel = stringResource(R.string.device_same_phone_yes),
+        cancelLabel = stringResource(R.string.sync_cancel),
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+        confirmModifier = Modifier.testTag(ThisDeviceTags.join(candidate.physicalDeviceId)),
+    )
+}
+
+/** "Is this the same phone as Hoard on Pixel 8?" */
+@Composable
+private fun samePhoneQuestion(candidate: DeviceCandidate): String {
+    val apps = candidate.devices.mapNotNull { it.app }.distinct().map { appName(it) }
+        .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }
+    return stringResource(R.string.device_same_phone_one, apps.joinToString(", "), candidate.name)
 }
 
 /** "Hoard · Google Pixel 8 · same model". */
@@ -299,20 +374,27 @@ fun SamePhoneSheet(
 ) {
     if (candidates.isEmpty()) return
     val single = candidates.singleOrNull()
-    val question = if (single != null) {
-        val apps = single.devices.mapNotNull { it.app }.distinct().map { appName(it) }
-            .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }
-        stringResource(R.string.device_same_phone_one, apps.joinToString(", "), single.name)
-    } else {
-        stringResource(R.string.device_same_phone_many)
+    if (single != null) {
+        HfpsConfirmSheet(
+            title = stringResource(R.string.device_same_phone_title),
+            body = samePhoneQuestion(single),
+            confirmLabel = stringResource(R.string.device_same_phone_yes),
+            cancelLabel = stringResource(R.string.device_same_phone_no),
+            onConfirm = { onJoin(single.physicalDeviceId) },
+            onDismiss = onDismiss,
+            modifier = modifier.testTag(SyncTags.SAME_PHONE),
+            confirmModifier = Modifier.testTag(SyncTags.SAME_PHONE_YES),
+            cancelModifier = Modifier.testTag(SyncTags.SAME_PHONE_NO),
+        )
+        return
     }
     HfpsBottomSheet(
         onDismissRequest = onDismiss,
         title = stringResource(R.string.device_same_phone_title),
-        subtitle = question,
+        subtitle = stringResource(R.string.device_same_phone_many),
         modifier = modifier.testTag(SyncTags.SAME_PHONE),
     ) {
-        if (single == null) {
+        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
             HfpsGroup {
                 for (candidate in candidates) {
                     HfpsListRow(
@@ -327,19 +409,10 @@ fun SamePhoneSheet(
         }
         HfpsSheetActions {
             SecondaryButton(
-                text = stringResource(
-                    if (single != null) R.string.device_same_phone_no else R.string.device_same_phone_none,
-                ),
+                text = stringResource(R.string.device_same_phone_none),
                 onClick = onDismiss,
                 modifier = Modifier.testTag(SyncTags.SAME_PHONE_NO),
             )
-            if (single != null) {
-                PrimaryButton(
-                    text = stringResource(R.string.device_same_phone_yes),
-                    onClick = { onJoin(single.physicalDeviceId) },
-                    modifier = Modifier.testTag(SyncTags.SAME_PHONE_YES),
-                )
-            }
         }
     }
 }

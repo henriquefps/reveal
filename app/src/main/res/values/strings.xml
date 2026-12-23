@@ -4,6 +4,7 @@
 
     <!-- About -->
     <string name="about_version">Version</string>
+    <string name="about_source">Source code</string>
     <string name="about_licence">Licence</string>
     <string name="about_licence_title">Free and open source</string>
     <string name="about_licence_name" translatable="false">AGPL-3.0</string>

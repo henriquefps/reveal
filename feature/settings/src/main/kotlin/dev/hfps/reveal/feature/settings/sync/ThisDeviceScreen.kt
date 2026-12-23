@@ -208,11 +208,12 @@ private fun Loaded(state: ThisDeviceState.Loaded, actions: ThisDeviceActions) {
                     modifier = Modifier.testTag(ThisDeviceTags.app(other.id)),
                 )
             }
-            LeaveRow(enabled = !state.working, onLeave = actions.onLeave)
+            LeaveRow(appNames(others.map { it.app }), enabled = !state.working, onLeave = actions.onLeave)
         }
     }
     if (device.candidates.isNotEmpty()) {
-        HfpsGroup(title = stringResource(R.string.device_section_candidates)) {
+        val apps = appNames(device.candidates.flatMap { it.devices }.map { it.app })
+        HfpsGroup(title = stringResource(R.string.device_section_candidates, apps)) {
             for (candidate in device.candidates) Candidate(candidate, enabled = !state.working, onJoin = actions.onJoin)
         }
     }
@@ -227,8 +228,8 @@ private fun NameRow(device: ThisDevice) {
     HfpsListRow(
         title = stringResource(R.string.device_name),
         value = name,
-        mark = if (device.supported) RowMark.Screen else null,
-        onClick = if (device.supported) ({ open = true }) else null,
+        mark = RowMark.Screen,
+        onClick = { open = true },
         modifier = Modifier.testTag(ThisDeviceTags.DEVICE),
     )
     if (open) {
@@ -246,12 +247,12 @@ private fun NameRow(device: ThisDevice) {
     }
 }
 
-/** "Not the same phone": leaves the group, confirmed in a sheet that says what a group is. */
+/** "Separate from Hoard" ([apps]): leaves the phone's group, confirmed in a sheet that says what changes. */
 @Composable
-private fun LeaveRow(enabled: Boolean, onLeave: () -> Unit) {
+private fun LeaveRow(apps: String, enabled: Boolean, onLeave: () -> Unit) {
     var open by rememberSaveable { mutableStateOf(false) }
     HfpsListRow(
-        title = stringResource(R.string.device_leave),
+        title = stringResource(R.string.device_leave, apps),
         tone = RowTone.Action,
         onClick = { open = true },
         enabled = enabled,
@@ -259,6 +260,7 @@ private fun LeaveRow(enabled: Boolean, onLeave: () -> Unit) {
     )
     if (open) {
         LeaveSheet(
+            apps,
             onConfirm = {
                 open = false
                 onLeave()
@@ -270,10 +272,10 @@ private fun LeaveRow(enabled: Boolean, onLeave: () -> Unit) {
 
 /** What leaving the group does. */
 @Composable
-private fun LeaveSheet(onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun LeaveSheet(apps: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     HfpsConfirmSheet(
-        title = stringResource(R.string.device_leave_title),
-        body = stringResource(R.string.device_leave_body),
+        title = stringResource(R.string.device_leave_title, apps),
+        body = stringResource(R.string.device_leave_body, apps),
         confirmLabel = stringResource(R.string.device_leave_confirm),
         cancelLabel = stringResource(R.string.sync_cancel),
         onConfirm = onConfirm,
@@ -312,7 +314,7 @@ private fun Candidate(candidate: DeviceCandidate, enabled: Boolean, onJoin: (Str
 private fun JoinSheet(candidate: DeviceCandidate, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     HfpsConfirmSheet(
         title = stringResource(R.string.device_same_phone_title),
-        body = samePhoneQuestion(candidate) + " " + stringResource(R.string.device_phone_hint),
+        body = samePhoneQuestion(candidate),
         confirmLabel = stringResource(R.string.device_same_phone_yes),
         cancelLabel = stringResource(R.string.sync_cancel),
         onConfirm = onConfirm,
@@ -321,13 +323,18 @@ private fun JoinSheet(candidate: DeviceCandidate, onConfirm: () -> Unit, onDismi
     )
 }
 
-/** "Is this the same phone as Hoard on Pixel 8?" */
+/** 'Hoard is paired as "Pixel 8". Is that this phone?', and what a yes does. */
 @Composable
 private fun samePhoneQuestion(candidate: DeviceCandidate): String {
-    val apps = candidate.devices.mapNotNull { it.app }.distinct().map { appName(it) }
-        .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }
-    return stringResource(R.string.device_same_phone_one, apps.joinToString(", "), candidate.name)
+    val apps = appNames(candidate.devices.map { it.app })
+    return stringResource(R.string.device_same_phone_one, apps, candidate.name) + "\n\n" +
+        stringResource(R.string.device_phone_hint, apps)
 }
+
+/** The names of [apps], each once: "Hoard"; "Another app" when none is known. */
+@Composable
+private fun appNames(apps: List<String?>): String = apps.filterNotNull().distinct().map { appName(it) }
+    .ifEmpty { listOf(stringResource(R.string.device_app_unknown)) }.joinToString(", ")
 
 /** "Hoard · Google Pixel 8 · same model". */
 @Composable
@@ -362,7 +369,7 @@ private fun ClaimProblem.text(): Int = when (this) {
 
 /**
  * The one question of Hoard ADR 0017 right after pairing: one phone of the same model has another app (Hoard) paired
- * -> "Is this the same phone as Hoard on Pixel 8?"; several -> which one, or none.
+ * -> 'Hoard is paired as "Pixel 8". Is that this phone?'; several -> which one, or none.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

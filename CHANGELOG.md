@@ -28,13 +28,18 @@ All notable changes to Reveal are documented here. The format follows
 - With large fonts, a row's value goes under its name instead of being cut.
 - Theme is a three-part control; language, cache size, each folder's backup, photos from other apps and reading edits from
   XMP are one row each. Author and Copyright are edited in a sheet, with Save.
-- Settings › Photo server: the server's address and version, what waits to sync, what this device uploaded and what only
-  the server has are in the sheet of the server's name. Pairing opens in a sheet.
+- Settings › Photo server: the address has its own row; the server's version, what waits to sync, what this device
+  uploaded and what only the server has are in the sheet of the server's name. Pairing opens in a sheet, and Unpair says
+  how many changes the server has not received yet.
+- "Upload over Wi-Fi only" says that it rules the edited photos too, and stays on hand while either kind goes up.
 - Settings › Cache and storage lists only what takes space; a tap says what it holds. Clearing the library's thumbnails is
   in their sheet.
-- Settings › About: Privacy and the open source licences have their own pages.
+- Settings › About: a link to the source code; Privacy and the open source licences have their own pages.
 - Unpair, Clear cache and the Photo server's other questions (same server at a new address, switch server, same phone)
-  open as sheets, with Unpair and Clear cache alone at the end of their page.
+  open as sheets.
+
+### Fixed
+- Settings › This phone shows the app and the model with an older photo server too.
 
 ## [0.11.0] - 2026-11-26
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -23,6 +24,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -60,6 +62,7 @@ import dev.hfps.reveal.sync.SyncRepository
 import dev.hfps.reveal.sync.SyncStatus
 import dev.hfps.reveal.sync.files.ServerFiles
 import dev.hfps.reveal.sync.thumbs.LibraryThumbs
+import java.text.NumberFormat
 import javax.inject.Inject
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -98,6 +101,8 @@ data class SettingsHubState(
     /** What Reveal stores on this device; null while measuring. */
     val storageBytes: Long? = null,
     val theme: ThemeMode = ThemeMode.System,
+    /** "Back up originals" is on. */
+    val originals: Boolean = true,
     /** The app's version name (About). */
     val version: String = "",
 )
@@ -116,8 +121,9 @@ class SettingsViewModel @Inject constructor(
         sync.status,
         storage.lastUsage,
         themes.mode,
-    ) { a, status, usage, theme ->
-        SettingsHubState(a?.let { it.serverName.ifBlank { it.url } }, status, usage?.total, theme)
+        sync.options,
+    ) { a, status, usage, theme, options ->
+        SettingsHubState(a?.let { it.serverName.ifBlank { it.url } }, status, usage?.total, theme, options.originals)
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(STOP_MS),
@@ -189,6 +195,7 @@ fun NavController.navigateToSettings(link: SettingsLink) = navigate(link.route)
  * one when none is. [start] is the page a door opened (null = the list); going back from it leaves through [onClose].
  * [detail] draws a page with its back (null when the list is next to it) and what opens another page over it.
  */
+@Suppress("CyclomaticComplexMethod")
 @Composable
 fun SettingsPanes(
     state: SettingsHubState,
@@ -199,13 +206,17 @@ fun SettingsPanes(
 ) {
     // The pages opened one over the other, the shown one last; empty: the list.
     var stack by rememberSaveable { mutableStateOf(listOfNotNull(start?.parent, start)) }
+    // Whether back from the first page leaves Settings: it was opened by a door, and not from the list since.
+    var door by rememberSaveable { mutableStateOf(start != null) }
     val pages = rememberSaveableStateHolder()
     BoxWithConstraints(modifier.fillMaxSize().background(RevealTheme.colors.background)) {
         val wide = maxWidth >= DialogMinWidth
         val page = stack.lastOrNull() ?: SettingsEntry.SERVER.takeIf { wide }
-        val inside = stack.size > 1 || (!wide && start == null && stack.isNotEmpty())
+        val inside = stack.size > 1 || (!wide && !door && stack.isNotEmpty())
         val up = { stack = stack.dropLast(1) }
         BackHandler(enabled = inside, onBack = up)
+        // The page shown by default is open like any other: narrowing the window keeps it.
+        LaunchedEffect(wide) { if (wide && stack.isEmpty()) stack = listOf(SettingsEntry.SERVER) }
         // The list and the page each have one place in the composition, whatever the width: what is typed or scrolled
         // in a page stays when the window changes.
         Row(Modifier.fillMaxSize()) {
@@ -213,7 +224,10 @@ fun SettingsPanes(
                 SettingsContent(
                     state = state,
                     onBack = onClose,
-                    onEntry = { stack = listOf(it) },
+                    onEntry = {
+                        stack = listOf(it)
+                        door = false
+                    },
                     selected = page?.let { it.parent ?: it },
                     modifier = if (wide) {
                         Modifier
@@ -310,8 +324,30 @@ object SettingsTags {
 @Composable
 private fun value(entry: SettingsEntry, state: SettingsHubState): String? = when (entry) {
     SettingsEntry.SERVER -> state.server ?: stringResource(R.string.hub_server_off)
+    SettingsEntry.BACKUP -> backupValue(state)
     SettingsEntry.STORAGE -> state.storageBytes?.let { Formatter.formatShortFileSize(LocalContext.current, it) }
     SettingsEntry.APPEARANCE -> stringResource(state.theme.label())
     SettingsEntry.ABOUT -> state.version.ifEmpty { null }
     else -> null
+}
+
+/** The backup in a word or two: what waits, else that originals are left out, else "Up to date" when known. */
+@Composable
+private fun backupValue(state: SettingsHubState): String? {
+    val status = state.status
+    val waiting = status.pending + status.uploadsPending
+    return when {
+        state.server == null -> null
+
+        waiting > 0 -> {
+            val numbers = NumberFormat.getIntegerInstance(LocalConfiguration.current.locales[0])
+            stringResource(R.string.backup_state_waiting, numbers.format(waiting))
+        }
+
+        !state.originals -> stringResource(R.string.backup_state_no_originals)
+
+        status.problem != null || status.lastSyncAt == null -> null
+
+        else -> stringResource(R.string.backup_state_done)
+    }
 }

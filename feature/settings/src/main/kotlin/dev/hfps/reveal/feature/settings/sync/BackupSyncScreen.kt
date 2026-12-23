@@ -161,13 +161,6 @@ private fun Paired(state: BackupUiState, actions: BackupActions) {
             onCheckedChange = { actions.onOptions(options.copy(originals = it)) },
             modifier = Modifier.testTag(SyncTags.ORIGINALS),
         )
-        HfpsSwitchRow(
-            title = stringResource(R.string.sync_wifi_only),
-            checked = options.originalsWifiOnly,
-            enabled = options.originals,
-            onCheckedChange = { actions.onOptions(options.copy(originalsWifiOnly = it)) },
-            modifier = Modifier.testTag(SyncTags.WIFI_ONLY),
-        )
         // Hand-offs: the folders' two modes; a choice only with originals on.
         BackupModeRow(
             title = stringResource(R.string.sync_handoff_backup),
@@ -177,16 +170,24 @@ private fun Paired(state: BackupUiState, actions: BackupActions) {
             tag = SyncTags.HANDOFF_BACKUP,
         )
         HfpsSwitchRow(
-            title = stringResource(R.string.sync_previews),
-            checked = options.previews,
-            onCheckedChange = { actions.onOptions(options.copy(previews = it)) },
-            modifier = Modifier.testTag(SyncTags.PREVIEWS),
-        )
-        HfpsSwitchRow(
             title = stringResource(R.string.sync_edited_previews),
             checked = options.editedPreviews,
             onCheckedChange = { actions.onOptions(options.copy(editedPreviews = it)) },
             modifier = Modifier.testTag(SyncTags.EDITED_PREVIEWS),
+        )
+        // Rules both kinds of upload above; smart previews and edits go over any network.
+        HfpsSwitchRow(
+            title = stringResource(R.string.sync_wifi_only),
+            checked = options.originalsWifiOnly,
+            enabled = options.originals || options.editedPreviews,
+            onCheckedChange = { actions.onOptions(options.copy(originalsWifiOnly = it)) },
+            modifier = Modifier.testTag(SyncTags.WIFI_ONLY),
+        )
+        HfpsSwitchRow(
+            title = stringResource(R.string.sync_previews),
+            checked = options.previews,
+            onCheckedChange = { actions.onOptions(options.copy(previews = it)) },
+            modifier = Modifier.testTag(SyncTags.PREVIEWS),
         )
     }
     HfpsGroup {
@@ -235,6 +236,7 @@ private fun WhatSyncsRow() {
 private val WHAT_SYNCS = listOf(
     R.string.backup_edits to R.string.sync_edits_always,
     R.string.backup_section_originals to R.string.sync_originals_subtitle,
-    R.string.sync_previews to R.string.sync_previews_subtitle,
     R.string.sync_edited_previews to R.string.sync_edited_previews_subtitle,
+    R.string.sync_wifi_only to R.string.sync_wifi_only_subtitle,
+    R.string.sync_previews to R.string.sync_previews_subtitle,
 )

@@ -23,10 +23,10 @@ import dev.hfps.reveal.data.model.PickFlag
 import dev.hfps.reveal.debug.DebugAccess
 import dev.hfps.reveal.feature.library.LibraryTags
 import dev.hfps.reveal.feature.library.R as LibraryR
+import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.feature.settings.sync.SyncTags
 import dev.hfps.reveal.feature.settings.sync.ThisDeviceTags
 import dev.hfps.reveal.library.SyntheticFolder
-import dev.hfps.reveal.feature.settings.SettingsEntry
 import dev.hfps.reveal.settings.SettingsSteps.backTo
 import dev.hfps.reveal.settings.SettingsSteps.openSettings
 import dev.hfps.reveal.sync.account.PairingLink

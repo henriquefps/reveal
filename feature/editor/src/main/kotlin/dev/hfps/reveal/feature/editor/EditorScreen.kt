@@ -61,9 +61,9 @@ import dev.hfps.reveal.data.handoff.GalleryAccess
 import dev.hfps.reveal.designsystem.components.Eyebrow
 import dev.hfps.reveal.designsystem.components.RevealIconButton
 import dev.hfps.reveal.designsystem.icons.PhosphorRegular
+import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.EditorTheme
 import dev.hfps.reveal.designsystem.theme.RevealMotion
-import dev.hfps.reveal.designsystem.shell.LocalToaster
 import dev.hfps.reveal.designsystem.theme.RevealTheme
 import dev.hfps.reveal.feature.editor.canvas.PhotoController
 import dev.hfps.reveal.feature.editor.canvas.PhotoSlot

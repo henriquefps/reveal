@@ -7,6 +7,20 @@ All notable changes to Reveal are documented here. The format follows
 ## [Unreleased]
 
 ### Changed
+- Photos, Recent and Folders are the three places of the app, in a floating bar at the bottom of a phone (it steps aside
+  while you scroll down) and in a rail on tablets and in landscape.
+- The photos fill the screen, without a frame. The bar at the top has search, filters and ⋯; the active filters are a row
+  above the first photo that scrolls away with it; the sync speaks only while it uploads, is offline or has a problem.
+- Folders is a page: a tap on a folder shows its photos, ⋯ has its backup mode, Export XMP and Remove, and Add folder is
+  at the bottom. Photos from other apps and photos only on the server are listed there too.
+- Selecting: long press and drag, sideways drags once something is selected, and the grid scrolls by itself at its edges.
+  The photos stay under the finger. Export, Preset, Rate and Copy or Paste edits are named buttons at the bottom; the
+  rest is in More, with what removes at the end.
+- Marks in the grid are exceptions: the format only on photos without a RAW in a grid that has both, one cloud mark at a
+  time (a failed upload or a photo Reveal can no longer read first), a sliders icon on edited photos.
+- Messages show above the bar at the bottom, or in one line under the top bar in the viewer and the editor, and no longer
+  cover controls.
+- Sort and group have their own sheet, in ⋯. About is in Settings.
 - Settings pages in the grouped layout: each page opens with a line saying what it is for, then groups of rows with
   a heading and a note under them. The hub shows the paired server and the space Reveal uses
   next to their entries.

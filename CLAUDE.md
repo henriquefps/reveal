@@ -19,6 +19,11 @@ Start with `docs/plan/README.md` (the brief), then `docs/plan/` and `docs/adr/`.
   On the phone always install with `adb install --user 0` (it has a Dual App profile, user 95: a plain
   `adb install` adds a second icon there), and uninstall `dev.hfps.reveal.debug` after a test run.
 - Code, identifiers, comments and ADRs in English.
+- Shell, selecting, messages (ADR 0028 A, `designsystem/shell`): a list of a main destination ends its padding with
+  `LocalBottomCover` (`HfpsMediaScaffold` gives it) and calls `HideNavigationWith(state)`; a grid selects with
+  `Modifier.dragToSelect` and shows `ScreenBottomBar { HfpsActionBar(…) }` + `HfpsSelectionBar`. Messages go through
+  `LocalToaster.current?.show(text)`, never a toast on a Reveal screen; a full-screen photo puts `MessagePill()` under its
+  top bar, a bar at the bottom gets `Modifier.keepMessagesAbove()`; never position a message with a constant.
 - Design system (`:core:designsystem`, ADR 0005): wrap screens in `RevealTheme` (the editor in `EditorTheme`), build
   them with `RevealScaffold`/`RevealTopBar`/`Eyebrow`/`RevealButtons`/`RevealIconButton`/`RevealChip`; lists, settings
   pages and sheets with the grouped components (`HfpsGroupedScaffold`/`HfpsGroup`/`HfpsListRow`/`HfpsSwitchRow`/
@@ -171,11 +176,18 @@ from other apps.
 
 Grid speed (W2/P, ADR 0006 "W2/P"): the grid asks for thumbnails at its cell width (`ThumbnailSource.cached/load(row,
 edge)` -> `ThumbnailRepository.thumbnail(..., edge)`: power-of-two reductions of the 512 px thumbnail with their own
-memory key, decoded with `inSampleSize`); a cell draws its bitmap itself (`cropImage`) and composes its badges only
-when it has one (`hasBadges`). Measure the grid on the bench build (`LibraryScrollBenchmark`, below), not the debug
+memory key, decoded with `inSampleSize`); a cell draws its bitmap itself (`cropImage`) and composes its marks only
+when it has one (`hasMarks`). Measure the grid on the bench build (`LibraryScrollBenchmark`, below), not the debug
 build.
 
-One home with combinable filters (FIX/L, ADR 0006 "Filters"): the start destination is one grid of every photo
+Shell (ADR 0028 A): `LibraryRoute` is one screen with three destinations, `LibraryUiState.tab` (`LibraryTab.Photos/Recent/
+Folders`, saved state), inside the design system's `TabbedLayout`; nothing outside the library shows the navigation.
+`setTab`, `showSource(SourceFilter)` (a row of Folders, a folder just added: Photos narrowed to it). `LibraryContent.kt` =
+the shell, top bars, `SyncLine`, `SortChoices`; `SelectionActions.kt` = the action bar, `RateChoices`, `MoreActions`;
+`FoldersPage.kt`. Each destination hoists its own grid state; a new query (`entriesQuery`) shows Photos' top, a reload never
+moves it. Marks: `hasMarks`/`Marks`, `cloudState` (one mark, a problem first), `GridModel.mixed` (formats).
+
+One home with combinable filters (FIX/L, ADR 0006 "Filters"): Photos is one grid of every photo
 (`LibraryScope.All` = this device's photos + the Server photos that open; `Recent` is its own view). Everything else is
 `PhotoFilters` (sealed groups: `SourceFilter.Folder/FromApps/ServerOnly`, `CullingFilter`, `EditFilter`, `TypeFilter`,
 `SyncFilter` while paired): `PhotoQuerySql.build` ORs within a group and ANDs across, bound args, indexed plans
@@ -183,9 +195,8 @@ One home with combinable filters (FIX/L, ADR 0006 "Filters"): the start destinat
 `PhotoListCodec` (format 2; format 1 and the old `library.lastSelection` still decode), its option in
 `feature/library/LibraryFilters.kt` (`filterGroups`), its count in `PhotoDao.observeFilterCounts`, strings in both
 languages. The last filters live in `meta` `library.filters` (`LibraryRepository.lastFilters`); a multi-photo hand-off
-opens on `PhotoFilters.FROM_APPS`. UI: `LibraryContent` (top bar: `SyncBadge` status -> Settings' Photo server, Recent, Folders,
-Settings, ⋯), `FilterBar` + `FilterSheet` (`LibraryFilters.kt`), `ManageFoldersSheet` (`ManageFolders.kt`: show a
-folder = `LibraryViewModel.showFolder`, backup mode, remove). The viewer and the filmstrip get the grid's query
+opens on `PhotoFilters.FROM_APPS`. UI: `FilterChips` (the grid's first entry, `GridEntry.Filters`, so `DateIndex` counts it) +
+`FilterSheet` (`LibraryFilters.kt`). The viewer and the filmstrip get the grid's query
 (`PhotoListCodec.encode(state.gridQuery)`). Pending uploads: `CloudState.UPLOADING`. Instrumented steps that work in
 any language: `library/LibraryFilterSteps` (`showOnly`, `openFolder`, `activeTokens`).
 
@@ -265,7 +276,7 @@ a sidecar automatically**; no `EditSidecars`, no `writeEdits` setting, no write 
 and hand-offs get READ grants only; an older rw grant is kept): the only writer is **Export XMP**
 (`library/XmpExport` + `SidecarSync.write` next to the photos / `writeInto` a chosen folder; `XmpDestination`,
 `XmpExportScope` for the sheet; `feature/library/xmpexport/` = `XmpExportSheet`, `XmpExportWorker` with its job file;
-entry points: selection menu, Manage folders ⋯, top bar ⋯; "next to" only for folder photos under a write grant, one
+entry points: the selection's More, a folder's ⋯ in Folders, top bar ⋯; "next to" only for folder photos under a write grant, one
 folder without one can be picked for a one-off write (`XmpGrants.covers` the folder); server-only photos and hand-offs
 only into a chosen folder; picked trees get a persisted READ|WRITE grant released by the job's end, `XmpGrants`; the job
 logs each photo in `files/xmp-jobs/<id>.log` and only the user's Cancel ends it, a system stop resumes; each job is
@@ -460,7 +471,7 @@ it, the compare mode, clipping and histogram flags to the renderer. History (ADR
 `EditState.history` is a pure `EditHistory`; `commit()` / `editAndCommit(action, groups)` add one step and queue a
 `HistoryOp` on the `HistoryWriter` (Room, coalesced, outlives the screen); undo/redo/`goTo` move the cursor. A new
 committing control calls `onCommit` once on release, never per frame. The history list is `EditorTools.history`
-(opened from More ⋯, not in the strip); copy/paste/Previous/resets are in More ⋯ and in the library's selection menu.
+(opened from More ⋯, not in the strip); copy/paste/Previous/resets are in More ⋯ and in the library's action bar and its More sheet.
 Goldens: `app/src/test/screenshots/editor/` (`EditorScreenshotTest`, `SliderScreenshotTest`; the photo is the
 pipeline's synthetic scene developed on the CPU). Instrumented: `EditorInteractionTest` (synthetic JPEG, any
 emulator), `EditorHistoryTest` (undo/redo/jump/branch, reopen restores from Room), `:core:pipeline`
@@ -682,7 +693,7 @@ of `PresetCellModel`, strength slider), `PresetSheets.kt` (create, options, ⋯ 
 `PresetSession.kt` (`PresetSession.isCurrent`, `PresetSteps.commit`, `PreviewInput` 360 px box downscale),
 `PresetThumbnails.kt` (own offscreen `GpuDevelopRenderer`, newest request first, LRU 40 MB). ViewModel:
 `applyPreset` (replaces the session's step while current), `setPresetStrength` (per frame) /
-`commitPresetStrength` (replaces the step; 0 undoes it). Library: selection menu → `presets/ApplyPresetSheet.kt` →
+`commitPresetStrength` (replaces the step; 0 undoes it). Library: the action bar's Preset → `presets/ApplyPresetSheet.kt` →
 `PresetBatchWorker` (WorkManager, job file `files/preset-jobs`, 25 photos per transaction, notification + Cancel;
 the `SmartCorrection` binding). Goldens: `phone_presets*`, `landscape_presets`, `tablet_presets`,
 `tablet_portrait_presets` (placeholder presets in `EditorScreenshotTest.TestPresets`, tests only).
@@ -1039,7 +1050,7 @@ space used from `AppStorage.lastUsage`, measured once per hub visit) opening its
 pair again and Unpair, both sheets, like the key-reuse, switch and same-phone questions; `SyncTags`),
 `sync/BackupSyncScreen` (the `SyncOptions` switches, hand-offs, the upload summary; not paired -> a row to Photo
 server), `folders/FoldersAccessScreen` (each folder's mode through `LibraryRepository.setBackup`, the same state as the
-library's Manage folders; gallery access), `storage/StorageScreen`, `appearance/` (`ThemeModeStore`:
+library's Folders; gallery access), `storage/StorageScreen`, `appearance/` (`ThemeModeStore`:
 SharedPreferences read when made, so the first frame has it, and `UiModeManager.setApplicationNightMode` on 12+;
 `ThemeModeStore.applyNightMode` at every app start; below 12 `MainActivity.attachBaseContext` overrides its night mode
 from `ThemeModeStore.stored` (no flash) and a new choice recreates it; `AppLanguage`: `LocaleManager` per-app

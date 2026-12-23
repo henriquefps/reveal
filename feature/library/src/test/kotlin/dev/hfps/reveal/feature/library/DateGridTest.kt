@@ -39,6 +39,8 @@ class DateGridTest {
 
     private fun shape(entries: List<GridEntry>) = entries.map {
         when (it) {
+            GridEntry.Filters -> "filters"
+
             is GridEntry.Month -> "M${if (it.month == DateIndex.NO_DATE) {
                 "-"
             } else {

@@ -82,6 +82,20 @@ content description + long-press tooltip), `PrimaryButton`/`SecondaryButton`/`Gh
 `RevealChip`, `RevealListRow` (56 dp min), `Eyebrow` (`maxLines`), `RevealBottomSheet` (Material modal sheet with drag
 handle and hfps radius). Motion: `RevealMotion` (150 / 200 / 250 ms, ease-out `tween`s, so every change is interruptible).
 
+Hoard's shell pieces, under its names (ADR 0028 A):
+
+- `HfpsMediaScaffold(topBar) { padding -> }`: a photo grid edge to edge on `background`; the padding is what is left of
+  the bottom inset and `LocalBottomCover` (what floats over the content), for the list's `contentPadding`.
+- `HfpsNavigationPill` / `HfpsNavigationRail` over `HfpsDestination`s, on `HfpsFloatingSurface` (opaque `card`, hairline, soft
+  shadow). Reveal's tabs are 12 dp from their edges with 6 dp between icon and label, so that three fit a phone.
+- `HfpsActionBar(actions, onMore)`: up to four labelled actions and "More", which opens a sheet; `HfpsSelectionBar` at the
+  top, as tall as `RevealTopBar`. All labels of a bar have one size, which goes down before a word is broken (never under
+  12 dp).
+- `HfpsMedia`: the scrim of the marks on a photo and what is readable on it; it does not follow the theme.
+- `shell/`: `TabbedLayout` (the pill or rail around the content), `HideNavigationWith(list)`, `ScreenBottomBar`,
+  `Modifier.dragToSelect` over a pure model, and the messages (`Toaster`, `MessageHost`, `MessagePill`,
+  `Modifier.keepMessagesAbove`).
+
 ## Grouped structure (lists, settings, sheets)
 
 Every list page, settings page and bottom sheet uses the grouped structure of the owner's Orca Agents phone app

@@ -102,16 +102,13 @@ internal object LibrarySamples {
         SourceItem(1, "2026-08-07 Beach day", "SanDisk SD card", true, SourceState.AVAILABLE, true, 412, null),
         SourceItem(2, "Camera", "Internal storage", false, SourceState.AVAILABLE, true, 1284, null),
         SourceItem(3, "Trip to the coast", "USB drive", true, SourceState.UNPLUGGED, true, 96, null),
-        SourceItem(
-            4,
-            "Downloads",
-            "Internal storage",
-            false,
-            SourceState.AVAILABLE,
-            false,
-            0,
-            IndexProgress(IndexPhase.LISTING, 820, 0),
-        ),
+        SourceItem(4, "Downloads", "Internal storage", false, SourceState.AVAILABLE, false, 37, null),
+    )
+
+    /** [sources] while the last one is indexed. */
+    val indexing = sources.dropLast(1) + sources.last().copy(
+        photoCount = 0,
+        indexing = IndexProgress(IndexPhase.LISTING, 820, 0),
     )
 
     private fun time(text: String) = checkNotNull(ExifTime.localMillis(text))
@@ -524,8 +521,12 @@ abstract class LibraryScreenshotBase(private val device: String) {
         composeRule.mainClock.autoAdvance = true
     }
 
-    protected fun folders(name: String, dark: Boolean, fontScale: Float = 1f) =
-        shoot(name, dark, LibrarySamples.grid(paired = true).copy(tab = LibraryTab.Folders), fontScale)
+    protected fun folders(name: String, dark: Boolean, fontScale: Float = 1f) = shoot(
+        name,
+        dark,
+        LibrarySamples.grid(paired = true).copy(tab = LibraryTab.Folders, sources = LibrarySamples.indexing),
+        fontScale,
+    )
 
     /** A sheet that [taps] open over [state]: the whole screen (the sheet is its own window). */
     @OptIn(com.github.takahirom.roborazzi.ExperimentalRoborazziApi::class)
@@ -916,7 +917,7 @@ class PhoneLibraryScreenshotTest : LibraryScreenshotBase("phone") {
         "indexing_light",
         dark = false,
         state = LibrarySamples.grid(query = PhotoQuery(filters = PhotoFilters.folder(4)))
-            .copy(entries = emptyList(), photoCount = 0),
+            .copy(sources = LibrarySamples.indexing, entries = emptyList(), photoCount = 0),
     )
 }
 

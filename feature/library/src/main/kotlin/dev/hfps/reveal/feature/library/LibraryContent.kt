@@ -40,6 +40,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -130,7 +131,9 @@ fun LibraryContent(
                 onMore = { sheet = LibrarySheet.More },
             )
         }
-        HfpsMediaScaffold(topBar = { LibraryTopBar(state, actions, onSort = { sheet = LibrarySheet.Sort }) }) { padding ->
+        HfpsMediaScaffold(topBar = {
+            LibraryTopBar(state, actions, onSort = { sheet = LibrarySheet.Sort })
+        }) { padding ->
             when {
                 state.tab == LibraryTab.Folders -> FoldersPage(state, actions, contentPadding = padding)
 
@@ -234,7 +237,7 @@ private fun FilterButton(count: Int, onClick: () -> Unit) {
     val on = count > 0
     Box {
         RevealIconButton(
-            icon = if (on) PhosphorFill.FunnelSimple else PhosphorRegular.FunnelSimple,
+            icon = if (on) PhosphorFill.Funnel else PhosphorRegular.Funnel,
             contentDescription = if (on) {
                 stringResource(R.string.library_filters_count, count)
             } else {
@@ -247,7 +250,10 @@ private fun FilterButton(count: Int, onClick: () -> Unit) {
         if (on) {
             Text(
                 count.toString(),
-                style = RevealTheme.typography.eyebrow,
+                // One size at every font scale, so that it does not cover the icon; the button says it too.
+                style = with(LocalDensity.current) {
+                    RevealTheme.typography.eyebrow.copy(fontSize = 12.dp.toSp(), lineHeight = 16.dp.toSp())
+                },
                 color = RevealTheme.colors.primaryForeground,
                 modifier = Modifier
                     .align(Alignment.TopEnd)

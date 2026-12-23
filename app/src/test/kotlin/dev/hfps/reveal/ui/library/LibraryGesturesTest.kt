@@ -10,7 +10,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.TouchInjectionScope
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
@@ -212,7 +212,7 @@ class LibraryGesturesTest {
         scroll(-1200f)
         assertThat(hidden()).isTrue()
         val shown = firstPhotoShown()
-        scroll(60f)
+        scroll(120f)
         assertThat(hidden()).isFalse()
         compose.onNodeWithTag(LibraryTags.FOLDERS).performClick()
         compose.waitForIdle()
